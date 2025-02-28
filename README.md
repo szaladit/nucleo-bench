@@ -1,0 +1,2 @@
+# MscThesis
+szakdolgozat dokumentumok

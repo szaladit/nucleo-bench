@@ -30,8 +30,8 @@ class DiceLoss(nn.Module):
     def forward(self, pred, target, eps=1e-6):
         pred = torch.sigmoid(pred)
 
-        pred = pred.view(-1)
-        target = target.view(-1)
+        pred = pred.reshape(-1)
+        target = target.reshape(-1)
 
         intersection = (pred * target).sum()
         dice = (2. * intersection + eps) / (pred.sum() + target.sum() + eps)
@@ -133,14 +133,14 @@ def main():
     print("DEVICE:", DEVICE)
 
     # dataset
-    train_dataset = load_dataset(DATASET_NAME, "Train")
+    train_dataset = load_dataset(DATASET_NAME, "datasets", SPLIT)
 
     # simple wrapper for batching
     def collate(batch):
         imgs, masks = zip(*batch)
 
-        imgs = [preprocess(i, m)[0] for i, m in zip(imgs, masks)]
-        masks = [preprocess(i, m)[1] for i, m in zip(imgs, masks)]
+        batch = [preprocess(i, m) for i, m in zip(imgs, masks)]
+        imgs, masks = zip(*batch)
 
         return torch.stack(imgs), torch.stack(masks)
 
@@ -151,7 +151,7 @@ def main():
         collate_fn=collate
     )
 
-    val_dataset = load_dataset(DATASET_NAME, "Test")
+    val_dataset = load_dataset(DATASET_NAME, "datasets", "Test")
     val_loader = DataLoader(
         val_dataset,
         batch_size=1,

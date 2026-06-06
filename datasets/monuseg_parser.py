@@ -1,68 +1,49 @@
 import os
 import numpy as np
+from PIL import Image
 import xml.etree.ElementTree as ET
-from PIL import Image, ImageDraw
+import cv2
 
 
 class MoNuSegParser:
-    def __init__(self, annotations_dir, images_dir):
-        self.annotations_dir = annotations_dir
-        self.images_dir = images_dir
+    def __init__(self, root):
+        self.root = root
 
-        self.files = self._collect_files()
+        self.image_dir = os.path.join(root, "TissueImages")
+        self.ann_dir = os.path.join(root, "Annotations")
 
-    def _collect_files(self):
-        files = []
-
-        for f in os.listdir(self.images_dir):
-            if f.endswith(".tif"):
-                img_path = os.path.join(self.images_dir, f)
-                xml_path = os.path.join(
-                    self.annotations_dir,
-                    f.replace(".tif", ".xml")
-                )
-
-                if os.path.exists(xml_path):
-                    files.append((img_path, xml_path))
-
-        return sorted(files)
+        self.images = sorted([
+            f for f in os.listdir(self.image_dir)
+            if f.endswith(".tif")
+        ])
 
     def __len__(self):
-        return len(self.files)
+        return len(self.images)
 
     def load_image(self, idx):
-        img_path, _ = self.files[idx]
-        return np.array(Image.open(img_path))
+        path = os.path.join(self.image_dir, self.images[idx])
+        img = Image.open(path).convert("RGB")
+        return np.array(img)
 
     def load_mask(self, idx):
-        img_path, xml_path = self.files[idx]
-
-        image = Image.open(img_path)
-        width, height = image.size
-
-        mask = np.zeros((height, width), dtype=np.uint16)
+        img_name = self.images[idx]
+        xml_name = img_name.replace(".tif", ".xml")
+        xml_path = os.path.join(self.ann_dir, xml_name)
 
         tree = ET.parse(xml_path)
         root = tree.getroot()
 
-        instance_id = 1
+        mask = np.zeros((1000, 1000), dtype=np.uint8)
 
         for region in root.iter("Region"):
-
-            vertices = []
+            points = []
 
             for vertex in region.iter("Vertex"):
-                x = float(vertex.attrib["X"])
-                y = float(vertex.attrib["Y"])
-                vertices.append((x, y))
+                x = int(float(vertex.attrib["X"]))
+                y = int(float(vertex.attrib["Y"]))
+                points.append([x, y])
 
-            if len(vertices) > 2:
-                img = Image.fromarray(mask)
-                draw = ImageDraw.Draw(img)
-
-                draw.polygon(vertices, outline=instance_id, fill=instance_id)
-
-                mask = np.array(img)
-                instance_id += 1
+            points = np.array(points, dtype=np.int32)
+            cv2.fillPoly(mask, [points], 1)
 
         return mask

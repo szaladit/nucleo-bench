@@ -1,0 +1,88 @@
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+
+# virtual env
+venv/
+.env/
+ENV/
+env/
+
+# pip
+pip-log.txt
+pip-delete-this-directory.txt
+
+# =========================
+# VS Code
+# =========================
+.vscode/
+*.code-workspace
+
+# =========================
+# OS files
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# Logs / outputs
+# =========================
+logs/
+*.log
+outputs/
+results/
+runs/
+checkpoints/
+models/
+
+# =========================
+# ML / Deep Learning
+# =========================
+*.pth
+*.pt
+*.h5
+*.ckpt
+
+# tensorboard
+runs/
+tensorboard/
+
+# =========================
+# Jupyter (ha később használsz)
+# =========================
+.ipynb_checkpoints/
+
+# =========================
+# Dataset (FONTOS!)
+# =========================
+datasets/**/cache/
+datasets/**/temp/
+datasets/**/processed/
+datasets/**/augmented/
+
+# ha később generálsz preprocesselt adatot
+data_processed/
+data_cache/
+
+# =========================
+# MATLAB (ha maradnak .mat generált dolgok)
+# =========================
+*.asv
+*.m~
+
+# =========================
+# experiment outputs (nagyon fontos diplomához)
+# =========================
+experiments/
+*.csv
+*.json
+*.png
+*.pdf
+
+# (ha mégis szeretnéd képeket menteni repo-ba, ezt vedd ki)

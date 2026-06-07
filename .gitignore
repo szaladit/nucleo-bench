@@ -10,6 +10,8 @@ __pycache__/
 
 # virtual env
 venv/
+.venv/
+.env
 .env/
 ENV/
 env/
@@ -39,7 +41,7 @@ outputs/
 results/
 runs/
 checkpoints/
-models/
+experiments/
 
 # =========================
 # ML / Deep Learning
@@ -50,39 +52,27 @@ models/
 *.ckpt
 
 # tensorboard
-runs/
 tensorboard/
 
 # =========================
-# Jupyter (ha később használsz)
+# Jupyter
 # =========================
 .ipynb_checkpoints/
 
 # =========================
-# Dataset (FONTOS!)
+# Dataset generated files
 # =========================
 datasets/**/cache/
 datasets/**/temp/
 datasets/**/processed/
 datasets/**/augmented/
 
-# ha később generálsz preprocesselt adatot
+# generated preprocessed data
 data_processed/
 data_cache/
 
 # =========================
-# MATLAB (ha maradnak .mat generált dolgok)
+# MATLAB backup files
 # =========================
 *.asv
 *.m~
-
-# =========================
-# experiment outputs (nagyon fontos diplomához)
-# =========================
-experiments/
-*.csv
-*.json
-*.png
-*.pdf
-
-# (ha mégis szeretnéd képeket menteni repo-ba, ezt vedd ki)

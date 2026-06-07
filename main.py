@@ -32,11 +32,11 @@ def parse_args():
 # PREPROCESS (FIXED)
 # -----------------------------
 def preprocess(image, mask):
-    # numpy → float32
+    # Convert NumPy arrays to float32.
     image = image.astype(np.float32) / 255.0
     mask = mask.astype(np.float32)
 
-    # HWC → CHW
+    # Convert image layout from HWC to CHW.
     if image.ndim == 3:
         image = np.transpose(image, (2, 0, 1))
 

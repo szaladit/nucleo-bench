@@ -8,6 +8,7 @@ import numpy as np
 from datasets.dataset_loader import load_dataset
 from models.unet import UNet
 from evaluation.dice import dice_score
+from preprocessing.normalization import normalize
 from config import CONFIG
 
 
@@ -53,7 +54,7 @@ def compute_loss(pred, mask):
 # PREPROCESS
 # =========================
 def preprocess(image, mask):
-    image = image.astype(np.float32) / 255.0
+    image = normalize(image)
     image = np.transpose(image, (2, 0, 1))
 
     image = torch.tensor(image)

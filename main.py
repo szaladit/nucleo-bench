@@ -7,6 +7,7 @@ from datasets.dataset_loader import load_dataset
 from models.unet import UNet
 from evaluation.metrics import compute_metrics, normalize_metric_names
 from evaluation.visualization import save_prediction_visualization
+from preprocessing.normalization import normalize
 from config import CONFIG
 
 
@@ -33,7 +34,7 @@ def parse_args():
 # -----------------------------
 def preprocess(image, mask):
     # Convert NumPy arrays to float32.
-    image = image.astype(np.float32) / 255.0
+    image = normalize(image)
     mask = mask.astype(np.float32)
 
     # Convert image layout from HWC to CHW.

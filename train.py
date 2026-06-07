@@ -8,17 +8,19 @@ import numpy as np
 from datasets.dataset_loader import load_dataset
 from models.unet import UNet
 from evaluation.dice import dice_score
+from config import CONFIG
 
 
 # =========================
 # CONFIG
 # =========================
-DATASET_NAME = "consep"   # or "monuseg"
-SPLIT = "Train"
+DATASET_NAME = CONFIG["dataset"]
+SPLIT = CONFIG["train_split"]
+VAL_SPLIT = CONFIG["eval_split"]
 
-EPOCHS = 10
-BATCH_SIZE = 2
-LR = 1e-4
+EPOCHS = CONFIG["epochs"]
+BATCH_SIZE = CONFIG["batch_size"]
+LR = CONFIG["learning_rate"]
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -133,7 +135,7 @@ def main():
     print("DEVICE:", DEVICE)
 
     # dataset
-    train_dataset = load_dataset(DATASET_NAME, "datasets", SPLIT)
+    train_dataset = load_dataset(DATASET_NAME, CONFIG["dataset_root"], SPLIT)
 
     # simple wrapper for batching
     def collate(batch):
@@ -151,7 +153,7 @@ def main():
         collate_fn=collate
     )
 
-    val_dataset = load_dataset(DATASET_NAME, "datasets", "Test")
+    val_dataset = load_dataset(DATASET_NAME, CONFIG["dataset_root"], VAL_SPLIT)
     val_loader = DataLoader(
         val_dataset,
         batch_size=1,
@@ -172,7 +174,7 @@ def main():
         print(f"Train Loss: {train_loss:.4f}")
         print(f"Val Dice:   {val_dice:.4f}")
 
-        save_checkpoint(model, optimizer, epoch)
+        save_checkpoint(model, optimizer, epoch, CONFIG["checkpoint_path"])
 
 
 if __name__ == "__main__":

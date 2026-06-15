@@ -10,4 +10,7 @@ class Dataset:
         image = self.backend.load_image(idx)
         mask = self.backend.load_mask(idx)
 
+        if self.transform is not None:
+            image, mask = self.transform(image, mask)
+
         return image, mask

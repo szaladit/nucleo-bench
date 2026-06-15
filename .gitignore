@@ -62,6 +62,7 @@ tensorboard/
 # =========================
 # Dataset generated files
 # =========================
+datasets/processed/
 datasets/**/cache/
 datasets/**/temp/
 datasets/**/processed/

@@ -1,13 +1,15 @@
 import argparse
 import os
 import torch
-import numpy as np
 
 from datasets.dataset_loader import load_dataset
 from models.unet import UNet
-from evaluation.metrics import compute_metrics, normalize_metric_names
-from evaluation.visualization import save_prediction_visualization
-from preprocessing.normalization import normalize
+from evaluation.evaluator import evaluate
+from evaluation.metrics import normalize_metric_names
+from evaluation.resource_monitor import ResourceMonitor
+from preprocessing.preprocess_dataset import save_preprocessed_dataset
+from train import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
+from utils.run_paths import create_run_paths
 from config import CONFIG
 
 
@@ -17,7 +19,7 @@ from config import CONFIG
 def parse_args():
     parser = argparse.ArgumentParser()
 
-    parser.add_argument("--mode", type=str, default=CONFIG["mode"], choices=["train", "eval", "both"])
+    parser.add_argument("--mode", nargs="+", default=CONFIG["mode"], choices=["preprocess", "train", "eval", "process", "all"])
     parser.add_argument("--dataset", type=str, default=CONFIG["dataset"])
     parser.add_argument("--split", type=str, default=None)
     parser.add_argument("--model", type=str, default=CONFIG["model"])
@@ -29,109 +31,87 @@ def parse_args():
     return parser.parse_args()
 
 
-# -----------------------------
-# PREPROCESS (FIXED)
-# -----------------------------
-def preprocess(image, mask):
-    # Convert NumPy arrays to float32.
-    image = normalize(image)
-    mask = mask.astype(np.float32)
+def normalize_modes(mode):
+    if not isinstance(mode, list):
+        raise TypeError("CONFIG['mode'] must be a list, for example ['train'] or ['all'].")
 
-    # Convert image layout from HWC to CHW.
-    if image.ndim == 3:
-        image = np.transpose(image, (2, 0, 1))
+    mode = [item.lower() for item in mode]
 
-    return image, mask
+    if "all" in mode:
+        return ["preprocess", "train", "eval"]
 
+    if "process" in mode:
+        mode = [item for item in mode if item != "process"] + ["train", "eval"]
 
-# -----------------------------
-# TRAIN LOOP
-# -----------------------------
-def train(model, dataset, device, learning_rate):
-    model.train()
+    valid_modes = {"preprocess", "train", "eval"}
+    unknown_modes = [item for item in mode if item not in valid_modes]
+    if unknown_modes:
+        available = ", ".join(sorted(valid_modes | {"all"}))
+        raise ValueError(f"Unknown mode(s): {unknown_modes}. Available: {available}")
 
-    optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-    criterion = torch.nn.BCEWithLogitsLoss()
-    total_loss = 0.0
+    ordered_modes = []
+    for item in ["preprocess", "train", "eval"]:
+        if item in mode:
+            ordered_modes.append(item)
 
-    for i in range(len(dataset)):
-        image, mask = dataset[i]
-
-        image, mask = preprocess(image, mask)
-
-        x = torch.tensor(image, dtype=torch.float32).unsqueeze(0).to(device)
-        y = torch.tensor(mask, dtype=torch.float32).unsqueeze(0).unsqueeze(0).to(device)
-
-        pred = model(x)
-
-        loss = criterion(pred, y)
-
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-        total_loss += loss.item()
-
-        if i % 5 == 0:
-            print(f"[{i}/{len(dataset)}] loss = {loss.item():.4f}")
-
-    return total_loss / len(dataset)
+    return ordered_modes
 
 
-# -----------------------------
-# EVAL LOOP
-# -----------------------------
-def evaluate(model, dataset, device, metric_names):
-    model.eval()
+def load_pipeline_dataset(dataset_name, split, use_augmentation=False):
+    return load_dataset(
+        dataset_name,
+        CONFIG["dataset_root"],
+        split,
+        use_tiling=CONFIG["use_tiling"],
+        tile_size=CONFIG["tile_size"],
+        tile_stride=CONFIG["tile_stride"],
+        use_augmentation=use_augmentation,
+        augmentation_flip_probability=CONFIG["augmentation_flip_probability"],
+        use_preprocessed=CONFIG["use_preprocessed_data"],
+        preprocessed_root=CONFIG["preprocessed_root"],
+    )
 
-    metric_names = normalize_metric_names(metric_names)
-    scores = {name: [] for name in metric_names}
-    save_visuals = CONFIG["save_eval_visuals"]
-    visuals_dir = CONFIG["eval_visuals_dir"]
-    visuals_limit = CONFIG["eval_visuals_limit"]
-    threshold = CONFIG["prediction_threshold"]
 
-    with torch.no_grad():
-        for i in range(len(dataset)):
-            image, mask = dataset[i]
-            original_image = image.copy()
-            image, mask = preprocess(image, mask)
+def run_preprocessing(dataset_name, output_paths, split=None):
+    splits = [split] if split else CONFIG["preprocess_splits"]
 
-            x = torch.tensor(image, dtype=torch.float32).unsqueeze(0).to(device)
-            y = mask
+    for current_split in splits:
+        dataset = load_dataset(
+            dataset_name,
+            CONFIG["dataset_root"],
+            current_split,
+            use_tiling=CONFIG["use_tiling"],
+            tile_size=CONFIG["tile_size"],
+            tile_stride=CONFIG["tile_stride"],
+            use_augmentation=False,
+        )
 
-            pred = model(x)
-            pred = torch.sigmoid(pred).cpu().numpy()[0, 0]
+        if current_split == CONFIG["train_split"] and CONFIG["use_augmentation"]:
+            variants = CONFIG["offline_augmentation_variants"]
+        else:
+            variants = ["original"]
 
-            metric_values = compute_metrics(pred, y, metric_names)
-            for name, score in metric_values.items():
-                scores[name].append(score)
+        output_dir = os.path.join(CONFIG["preprocessed_root"], dataset_name.lower(), current_split)
+        monitor = ResourceMonitor(
+            output_paths["resource_usage"],
+            stage="preprocess",
+            split=current_split,
+            sample_interval=CONFIG["resource_sample_interval"],
+        )
+        monitor.start()
+        saved_count = save_preprocessed_dataset(
+            dataset,
+            output_dir,
+            variants=variants,
+            overwrite=CONFIG["preprocess_overwrite"],
+            progress_prefix=f"Preprocessing {current_split}",
+            resource_monitor=monitor,
+        )
+        monitor.stop(saved_count)
 
-            values = ", ".join(
-                f"{name.upper()} = {score:.4f}"
-                for name, score in metric_values.items()
-            )
-            print(f"{i}: {values}")
-
-            if save_visuals and i < visuals_limit:
-                output_path = os.path.join(visuals_dir, f"sample_{i:03d}.png")
-                save_prediction_visualization(
-                    original_image,
-                    y,
-                    pred,
-                    output_path,
-                    threshold=threshold,
-                )
-
-    avg_scores = {
-        name: np.mean(metric_scores)
-        for name, metric_scores in scores.items()
-    }
-
-    print()
-    for name, score in avg_scores.items():
-        print(f"AVG {name.upper()}: {score:.4f}")
-
-    return avg_scores
+        print(f"Preprocessed split: {current_split}")
+        print(f"Output directory: {output_dir}")
+        print(f"Saved samples: {saved_count}\n")
 
 
 # -----------------------------
@@ -139,11 +119,20 @@ def evaluate(model, dataset, device, metric_names):
 # -----------------------------
 def main():
     args = parse_args()
+    modes = normalize_modes(args.mode)
+    output_paths = create_run_paths(CONFIG)
 
     print("Dataset:", args.dataset)
-    print("Mode:", args.mode)
+    print("Mode:", ", ".join(modes))
     print("Model:", args.model)
-    print("Evaluation metrics:", ", ".join(normalize_metric_names(args.metrics)))
+    print("Run output:", output_paths["run_dir"])
+    if any(mode in modes for mode in ["train", "eval"]):
+        print("Evaluation metrics:", ", ".join(normalize_metric_names(args.metrics)))
+
+    if "preprocess" in modes:
+        run_preprocessing(args.dataset, output_paths, args.split)
+        if not any(mode in modes for mode in ["train", "eval"]):
+            return
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -152,35 +141,65 @@ def main():
         out_channels=CONFIG["out_channels"]
     ).to(device)
 
-    if args.mode in ["train", "both"]:
+    if "train" in modes:
         train_split = args.split or CONFIG["train_split"]
-        train_dataset = load_dataset(args.dataset, CONFIG["dataset_root"], train_split)
-
-        print("Train split:", train_split)
-        print("Train dataset size:", len(train_dataset), "\n")
+        train_dataset = load_pipeline_dataset(
+            args.dataset,
+            train_split,
+            use_augmentation=CONFIG["use_augmentation"] and not CONFIG["use_preprocessed_data"],
+        )
+        train_loader = create_data_loader(
+            train_dataset,
+            batch_size=CONFIG["batch_size"],
+            shuffle=True,
+        )
+        optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
 
         for epoch in range(args.epochs):
-            avg_loss = train(model, train_dataset, device, args.lr)
-            print(f"\nEpoch {epoch + 1}/{args.epochs}")
-            print(f"Train Loss: {avg_loss:.4f}")
+            print("\nTraining Started:")
+            print(f"Train dataset size: {len(train_dataset)}")
+            print(f"Epoch: {epoch + 1}")
+            train_one_epoch(
+                model,
+                train_loader,
+                optimizer,
+                device,
+                epoch + 1,
+                train_split,
+                output_paths,
+                ResourceMonitor,
+                CONFIG["resource_sample_interval"],
+            )
 
-        torch.save(model.state_dict(), args.checkpoint)
+        save_checkpoint(model, optimizer, args.epochs, args.checkpoint)
         print("Saved checkpoint:", args.checkpoint)
 
-    if args.mode == "eval" and os.path.exists(args.checkpoint):
-        model.load_state_dict(torch.load(args.checkpoint, map_location=device))
+    if "eval" in modes and "train" not in modes and os.path.exists(args.checkpoint):
+        load_checkpoint(model, args.checkpoint, device)
         print("Loaded checkpoint:", args.checkpoint)
-    elif args.mode == "eval":
+    elif "eval" in modes and "train" not in modes:
         print("Checkpoint not found, evaluating an untrained model:", args.checkpoint)
 
-    if args.mode in ["eval", "both"]:
+    if "eval" in modes:
         eval_split = args.split or CONFIG["eval_split"]
-        eval_dataset = load_dataset(args.dataset, CONFIG["dataset_root"], eval_split)
+        eval_dataset = load_pipeline_dataset(args.dataset, eval_split, use_augmentation=False)
 
-        print("\nEval split:", eval_split)
-        print("Eval dataset size:", len(eval_dataset), "\n")
+        print("\nEval Started:")
+        print(f"Eval dataset size: {len(eval_dataset)}")
+        print("Epoch:")
 
-        evaluate(model, eval_dataset, device, args.metrics)
+        evaluate(
+            model,
+            eval_dataset,
+            device,
+            args.metrics,
+            eval_split,
+            output_paths,
+            CONFIG,
+            ResourceMonitor,
+        )
+
+    print("\nEnd of run.")
 
 
 if __name__ == "__main__":

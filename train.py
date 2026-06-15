@@ -1,34 +1,15 @@
-import torch
-import torch.nn as nn
-import torch.optim as optim
-from torch.utils.data import DataLoader
+import time
 
 import numpy as np
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader
 
-from datasets.dataset_loader import load_dataset
-from models.unet import UNet
-from evaluation.dice import dice_score
 from preprocessing.normalization import normalize
-from config import CONFIG
+from utils.csv_logging import append_metric_rows
+from utils.progress import format_elapsed, print_progress
 
 
-# =========================
-# CONFIG
-# =========================
-DATASET_NAME = CONFIG["dataset"]
-SPLIT = CONFIG["train_split"]
-VAL_SPLIT = CONFIG["eval_split"]
-
-EPOCHS = CONFIG["epochs"]
-BATCH_SIZE = CONFIG["batch_size"]
-LR = CONFIG["learning_rate"]
-
-DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-
-# =========================
-# LOSS FUNCTIONS
-# =========================
 class DiceLoss(nn.Module):
     def forward(self, pred, target, eps=1e-6):
         pred = torch.sigmoid(pred)
@@ -37,28 +18,28 @@ class DiceLoss(nn.Module):
         target = target.reshape(-1)
 
         intersection = (pred * target).sum()
-        dice = (2. * intersection + eps) / (pred.sum() + target.sum() + eps)
+        dice = (2.0 * intersection + eps) / (pred.sum() + target.sum() + eps)
 
-        return 1 - dice
-
-
-bce_loss = nn.BCEWithLogitsLoss()
-dice_loss = DiceLoss()
+        return 1.0 - dice
 
 
-def compute_loss(pred, mask):
-    return bce_loss(pred, mask) + dice_loss(pred, mask)
+def compute_loss(pred, target):
+    return BCE_LOSS(pred, target) + DICE_LOSS(pred, target)
 
 
-# =========================
-# PREPROCESS
-# =========================
-def preprocess(image, mask):
+BCE_LOSS = nn.BCEWithLogitsLoss()
+DICE_LOSS = DiceLoss()
+
+
+def preprocess_sample(image, mask):
     image = normalize(image)
-    image = np.transpose(image, (2, 0, 1))
+    mask = mask.astype(np.float32)
 
-    image = torch.tensor(image)
-    mask = torch.tensor(mask).float()
+    if image.ndim == 3:
+        image = np.transpose(image, (2, 0, 1))
+
+    image = torch.tensor(image, dtype=torch.float32)
+    mask = torch.tensor(mask, dtype=torch.float32)
 
     if mask.ndim == 2:
         mask = mask.unsqueeze(0)
@@ -66,117 +47,102 @@ def preprocess(image, mask):
     return image, mask
 
 
-# =========================
-# TRAIN ONE EPOCH
-# =========================
-def train_one_epoch(model, loader, optimizer):
+def collate_samples(batch):
+    images, masks = zip(*batch)
+    batch = [preprocess_sample(image, mask) for image, mask in zip(images, masks)]
+    images, masks = zip(*batch)
+
+    return torch.stack(images), torch.stack(masks)
+
+
+def create_data_loader(dataset, batch_size, shuffle):
+    return DataLoader(
+        dataset,
+        batch_size=batch_size,
+        shuffle=shuffle,
+        collate_fn=collate_samples,
+    )
+
+
+def train_one_epoch(
+    model,
+    loader,
+    optimizer,
+    device,
+    epoch,
+    split,
+    output_paths,
+    resource_monitor_cls,
+    resource_sample_interval,
+):
     model.train()
 
-    total_loss = 0
+    total_loss = 0.0
+    total_steps = len(loader)
+    rows = []
+    start_time = time.perf_counter()
+    monitor = resource_monitor_cls(
+        output_paths["resource_usage"],
+        stage="train",
+        split=split,
+        epoch=epoch,
+        sample_interval=resource_sample_interval,
+    )
+    monitor.start()
 
-    for images, masks in loader:
-        images = images.to(DEVICE)
-        masks = masks.to(DEVICE)
+    print_progress(0, total_steps, prefix="Training", suffix="Elapsed Time: 0.0s")
 
-        preds = model(images)
-        loss = compute_loss(preds, masks)
+    for step, (images, masks) in enumerate(loader, start=1):
+        images = images.to(device)
+        masks = masks.to(device)
+
+        pred = model(images)
+        loss = compute_loss(pred, masks)
 
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
 
         total_loss += loss.item()
+        monitor.sample(step)
+        rows.append({
+            "stage": "train",
+            "split": split,
+            "epoch": epoch,
+            "step": step,
+            "metric": "loss",
+            "value": loss.item(),
+        })
 
-    return total_loss / len(loader)
+        print_progress(
+            step,
+            total_steps,
+            prefix="Training",
+            suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
+        )
 
+    append_metric_rows(rows, output_paths["train_metrics"])
+    monitor.stop(total_steps)
 
-# =========================
-# VALIDATION
-# =========================
-def validate(model, loader):
-    model.eval()
-
-    dices = []
-
-    with torch.no_grad():
-        for images, masks in loader:
-            images = images.to(DEVICE)
-            masks = masks.to(DEVICE)
-
-            preds = model(images)
-            preds = torch.sigmoid(preds)
-
-            preds = (preds > 0.5).float()
-
-            for i in range(len(images)):
-                d = dice_score(
-                    masks[i].cpu().numpy(),
-                    preds[i].cpu().numpy()
-                )
-                dices.append(d)
-
-    return np.mean(dices)
+    return total_loss / total_steps
 
 
-# =========================
-# CHECKPOINT
-# =========================
-def save_checkpoint(model, optimizer, epoch, path="checkpoint.pth"):
+def save_checkpoint(model, optimizer, epoch, path):
     torch.save({
         "epoch": epoch,
         "model_state": model.state_dict(),
-        "optimizer_state": optimizer.state_dict()
+        "optimizer_state": optimizer.state_dict(),
     }, path)
 
 
-# =========================
-# MAIN TRAIN LOOP
-# =========================
-def main():
-    print("DEVICE:", DEVICE)
+def load_checkpoint(model, path, device, optimizer=None):
+    checkpoint = torch.load(path, map_location=device)
 
-    # dataset
-    train_dataset = load_dataset(DATASET_NAME, CONFIG["dataset_root"], SPLIT)
+    if isinstance(checkpoint, dict) and "model_state" in checkpoint:
+        model.load_state_dict(checkpoint["model_state"])
+        if optimizer is not None and "optimizer_state" in checkpoint:
+            optimizer.load_state_dict(checkpoint["optimizer_state"])
+        return checkpoint.get("epoch")
 
-    # simple wrapper for batching
-    def collate(batch):
-        imgs, masks = zip(*batch)
-
-        batch = [preprocess(i, m) for i, m in zip(imgs, masks)]
-        imgs, masks = zip(*batch)
-
-        return torch.stack(imgs), torch.stack(masks)
-
-    loader = DataLoader(
-        train_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=True,
-        collate_fn=collate
-    )
-
-    val_dataset = load_dataset(DATASET_NAME, CONFIG["dataset_root"], VAL_SPLIT)
-    val_loader = DataLoader(
-        val_dataset,
-        batch_size=1,
-        shuffle=False,
-        collate_fn=collate
-    )
-
-    # model
-    model = UNet().to(DEVICE)
-    optimizer = optim.Adam(model.parameters(), lr=LR)
-
-    # training loop
-    for epoch in range(EPOCHS):
-        train_loss = train_one_epoch(model, loader, optimizer)
-        val_dice = validate(model, val_loader)
-
-        print(f"\nEpoch {epoch+1}/{EPOCHS}")
-        print(f"Train Loss: {train_loss:.4f}")
-        print(f"Val Dice:   {val_dice:.4f}")
-
-        save_checkpoint(model, optimizer, epoch, CONFIG["checkpoint_path"])
-
-
-if __name__ == "__main__":
-    main()
+    model.load_state_dict(checkpoint)
+    return None

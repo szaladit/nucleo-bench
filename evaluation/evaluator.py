@@ -4,10 +4,10 @@ import time
 import numpy as np
 import torch
 
-from evaluation.metrics import compute_metrics, normalize_metric_names
+from evaluation.metrics import compute_all_metrics, normalize_metric_names
 from evaluation.visualization import save_prediction_visualization
 from preprocessing.normalization import normalize
-from utils.csv_logging import append_metric_rows
+from utils.csv_logging import append_eval_metric_rows
 from utils.progress import format_elapsed, print_progress
 
 
@@ -69,14 +69,14 @@ def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, th
             )
 
 
-def evaluate(model, dataset, device, metric_names, split, output_paths, config, resource_monitor_cls):
+def evaluate(model, dataset, device, metric_names, epoch, output_paths, config, resource_monitor_cls):
     model.eval()
 
-    metric_names = normalize_metric_names(metric_names)
+    normalize_metric_names(metric_names)
     visual_metric = config["eval_visuals_metric"].lower()
-    if visual_metric not in metric_names:
-        metric_names = normalize_metric_names(metric_names + [visual_metric])
+    normalize_metric_names([visual_metric])
 
+    metric_names = ["dice", "iou", "f1"]
     scores = {name: [] for name in metric_names}
     rows = []
     sample_scores = []
@@ -87,9 +87,8 @@ def evaluate(model, dataset, device, metric_names, split, output_paths, config, 
     total_steps = len(dataset)
     start_time = time.perf_counter()
     monitor = resource_monitor_cls(
-        output_paths["resource_usage"],
-        stage="eval",
-        split=split,
+        output_paths["eval_resource_usage"],
+        epoch=epoch,
         sample_interval=config["resource_sample_interval"],
     )
     monitor.start()
@@ -106,22 +105,22 @@ def evaluate(model, dataset, device, metric_names, split, output_paths, config, 
             pred = model(x)
             pred = torch.sigmoid(pred).cpu().numpy()[0, 0]
 
-            metric_values = compute_metrics(pred, y, metric_names)
+            metric_values = compute_all_metrics(pred, y)
             sample_scores.append({
                 "index": i,
                 "score": metric_values[visual_metric],
             })
             monitor.sample(i + 1)
-            for name, score in metric_values.items():
-                scores[name].append(score)
-                rows.append({
-                    "stage": "eval",
-                    "split": split,
-                    "epoch": "",
-                    "step": i + 1,
-                    "metric": name,
-                    "value": score,
-                })
+            for name in metric_names:
+                scores[name].append(metric_values[name])
+
+            rows.append({
+                "index": i + 1,
+                "epoch": epoch,
+                "dice": metric_values["dice"],
+                "iou": metric_values["iou"],
+                "f1": metric_values["f1"],
+            })
 
             print_progress(
                 i + 1,
@@ -147,7 +146,7 @@ def evaluate(model, dataset, device, metric_names, split, output_paths, config, 
         )
         print(f"Saved evaluation visualizations: {len(selections)}")
 
-    append_metric_rows(rows, output_paths["eval_metrics"])
+    append_eval_metric_rows(rows, output_paths["eval_metrics"])
     monitor.stop(total_steps)
 
     return avg_scores

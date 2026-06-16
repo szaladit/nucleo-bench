@@ -69,10 +69,8 @@ def _get_gpu_memory_mb():
 
 
 class ResourceMonitor:
-    def __init__(self, output_path, stage, split="", epoch="", sample_interval=1):
+    def __init__(self, output_path, epoch="", sample_interval=1):
         self.output_path = output_path
-        self.stage = stage
-        self.split = split
         self.epoch = epoch
         self.sample_interval = max(1, sample_interval)
         self.cpu_count = os.cpu_count() or 1
@@ -85,10 +83,10 @@ class ResourceMonitor:
         self.start_wall_time = time.perf_counter()
         self.last_wall_time = self.start_wall_time
         self.last_process_time = time.process_time()
-        self.sample(step=0, force=True)
+        self.sample(index=0, force=True)
 
-    def sample(self, step, force=False):
-        if not force and step % self.sample_interval != 0:
+    def sample(self, index, force=False):
+        if not force and index % self.sample_interval != 0:
             return
 
         now = time.perf_counter()
@@ -105,10 +103,8 @@ class ResourceMonitor:
         gpu_memory_mb, gpu_peak_memory_mb = _get_gpu_memory_mb()
 
         self.rows.append({
-            "stage": self.stage,
-            "split": self.split,
+            "index": index,
             "epoch": self.epoch,
-            "step": step,
             "elapsed_seconds": now - self.start_wall_time,
             "cpu_percent": cpu_percent,
             "ram_mb": ram_mb if ram_mb is not None else "",
@@ -119,8 +115,8 @@ class ResourceMonitor:
         self.last_wall_time = now
         self.last_process_time = process_now
 
-    def stop(self, step):
-        self.sample(step=step, force=True)
+    def stop(self, index):
+        self.sample(index=index, force=True)
         self.save()
 
     def save(self):
@@ -132,10 +128,8 @@ class ResourceMonitor:
 
         with open(self.output_path, "a", newline="") as csv_file:
             fieldnames = [
-                "stage",
-                "split",
+                "index",
                 "epoch",
-                "step",
                 "elapsed_seconds",
                 "cpu_percent",
                 "ram_mb",

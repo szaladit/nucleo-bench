@@ -6,7 +6,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from preprocessing.normalization import normalize
-from utils.csv_logging import append_metric_rows
+from utils.csv_logging import append_train_metric_rows
 from utils.progress import format_elapsed, print_progress
 
 
@@ -70,7 +70,6 @@ def train_one_epoch(
     optimizer,
     device,
     epoch,
-    split,
     output_paths,
     resource_monitor_cls,
     resource_sample_interval,
@@ -82,9 +81,7 @@ def train_one_epoch(
     rows = []
     start_time = time.perf_counter()
     monitor = resource_monitor_cls(
-        output_paths["resource_usage"],
-        stage="train",
-        split=split,
+        output_paths["train_resource_usage"],
         epoch=epoch,
         sample_interval=resource_sample_interval,
     )
@@ -106,12 +103,9 @@ def train_one_epoch(
         total_loss += loss.item()
         monitor.sample(step)
         rows.append({
-            "stage": "train",
-            "split": split,
+            "index": step,
             "epoch": epoch,
-            "step": step,
-            "metric": "loss",
-            "value": loss.item(),
+            "loss": loss.item(),
         })
 
         print_progress(
@@ -121,7 +115,7 @@ def train_one_epoch(
             suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
         )
 
-    append_metric_rows(rows, output_paths["train_metrics"])
+    append_train_metric_rows(rows, output_paths["train_metrics"])
     monitor.stop(total_steps)
 
     return total_loss / total_steps

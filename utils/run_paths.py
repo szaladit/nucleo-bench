@@ -15,8 +15,11 @@ def create_run_paths(config):
 
     return {
         "run_dir": run_dir,
+        "config_snapshot": os.path.join(run_dir, config["config_snapshot_filename"]),
         "train_metrics": os.path.join(run_dir, config["train_metrics_filename"]),
         "eval_metrics": os.path.join(run_dir, config["eval_metrics_filename"]),
-        "resource_usage": os.path.join(run_dir, config["resource_usage_filename"]),
+        "train_resource_usage": os.path.join(run_dir, config["train_resource_usage_filename"]),
+        "eval_resource_usage": os.path.join(run_dir, config["eval_resource_usage_filename"]),
+        "summary": os.path.join(run_dir, config["summary_filename"]),
         "eval_visuals_dir": os.path.join(run_dir, config["eval_visuals_dirname"]),
     }

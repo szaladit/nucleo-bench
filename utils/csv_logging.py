@@ -2,7 +2,7 @@ import csv
 import os
 
 
-def append_metric_rows(rows, path):
+def append_csv_rows(rows, path, fieldnames):
     if not rows:
         return
 
@@ -10,10 +10,17 @@ def append_metric_rows(rows, path):
     write_header = not os.path.exists(path)
 
     with open(path, "a", newline="") as csv_file:
-        fieldnames = ["stage", "split", "epoch", "step", "metric", "value"]
         writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
 
         if write_header:
             writer.writeheader()
 
         writer.writerows(rows)
+
+
+def append_train_metric_rows(rows, path):
+    append_csv_rows(rows, path, ["index", "epoch", "loss"])
+
+
+def append_eval_metric_rows(rows, path):
+    append_csv_rows(rows, path, ["index", "epoch", "dice", "iou", "f1"])

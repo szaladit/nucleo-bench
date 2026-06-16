@@ -1,12 +1,11 @@
 CONFIG = {
     # preprocess, train, eval, process, or all
-    "mode": ["process"],  # Selects pipeline stages to run. Use ["process"] for train and eval, ["all"] for preprocess, train, and eval, or combine individual stages.
+    "mode": ["all"],  # Selects pipeline stages to run. Use ["process"] for train and eval, ["all"] for preprocess, train, and eval, or combine individual stages.
 
     # dataset settings
-    "dataset": "monuseg",  # Selects which dataset loader to use, such as consep or monuseg. This determines the image and annotation format.
+    "train_dataset": "monuseg",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
+    "eval_dataset": "consep",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
     "dataset_root": "datasets",  # Root directory where the datasets are stored. Keeping this configurable makes the project easier to move.
-    "train_split": "Train",  # Dataset split used for model training. The model updates its weights using samples from this split.
-    "eval_split": "Test",  # Dataset split used for evaluation. This should contain data not used for training to measure generalization.
 
     # preprocess settings
     # tiling settings
@@ -29,8 +28,8 @@ CONFIG = {
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
 
     # training settings
-    "epochs": 10,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
-    "batch_size": 2,  # Number of samples processed before one optimizer update. Larger batches can be faster but require more memory.
+    "epochs": 2,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
+    "batch_size": 10,  # Number of samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings
@@ -42,7 +41,10 @@ CONFIG = {
     "runs_root": "outputs/runs",  # Root directory where each execution gets its own timestamped output folder.
     "train_metrics_filename": "train_metrics.csv",  # CSV file name for per-step training loss values inside the current run folder.
     "eval_metrics_filename": "eval_metrics.csv",  # CSV file name for per-sample evaluation metrics inside the current run folder.
-    "resource_usage_filename": "resource_usage.csv",  # CSV file name for CPU, RAM, elapsed time, and optional GPU memory samples inside the current run folder.
+    "train_resource_usage_filename": "train_resource_usage.csv",  # CSV file name for training CPU, RAM, elapsed time, and optional GPU memory samples.
+    "eval_resource_usage_filename": "eval_resource_usage.csv",  # CSV file name for evaluation CPU, RAM, elapsed time, and optional GPU memory samples.
+    "summary_filename": "summary.json",  # JSON file name for mean loss and evaluation metrics inside the current run folder.
+    "config_snapshot_filename": "config.json",  # JSON file name for the effective configuration used by the current run.
     "eval_visuals_dirname": "eval_visuals",  # Subdirectory name for evaluation overlay images inside the current run folder.
     "resource_sample_interval": 10,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.
 

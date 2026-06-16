@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import torch
 
@@ -20,7 +21,9 @@ def parse_args():
     parser = argparse.ArgumentParser()
 
     parser.add_argument("--mode", nargs="+", default=CONFIG["mode"], choices=["preprocess", "train", "eval", "process", "all"])
-    parser.add_argument("--dataset", type=str, default=CONFIG["dataset"])
+    parser.add_argument("--train-dataset", type=str, default=CONFIG["train_dataset"])
+    parser.add_argument("--eval-dataset", type=str, default=CONFIG["eval_dataset"])
+    parser.add_argument("--preprocess-dataset", type=str, default=None)
     parser.add_argument("--split", type=str, default=None)
     parser.add_argument("--model", type=str, default=CONFIG["model"])
     parser.add_argument("--epochs", type=int, default=CONFIG["epochs"])
@@ -57,11 +60,19 @@ def normalize_modes(mode):
     return ordered_modes
 
 
-def load_pipeline_dataset(dataset_name, split, use_augmentation=False):
+def get_role_split(dataset_name, role):
+    if dataset_name.lower() == "consep":
+        return "Train" if role == "train" else "Test"
+
+    return None
+
+
+def load_pipeline_dataset(dataset_name, role, use_augmentation=False):
+    split = get_role_split(dataset_name, role)
     return load_dataset(
         dataset_name,
         CONFIG["dataset_root"],
-        split,
+        split or "",
         use_tiling=CONFIG["use_tiling"],
         tile_size=CONFIG["tile_size"],
         tile_stride=CONFIG["tile_stride"],
@@ -70,6 +81,28 @@ def load_pipeline_dataset(dataset_name, split, use_augmentation=False):
         use_preprocessed=CONFIG["use_preprocessed_data"],
         preprocessed_root=CONFIG["preprocessed_root"],
     )
+
+
+def save_json(data, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as json_file:
+        json.dump(data, json_file, indent=4, default=float)
+
+
+def build_effective_config(args, modes):
+    effective_config = dict(CONFIG)
+    effective_config.update({
+        "mode": modes,
+        "train_dataset": args.train_dataset,
+        "eval_dataset": args.eval_dataset,
+        "preprocess_dataset": args.preprocess_dataset or args.train_dataset,
+        "model": args.model,
+        "epochs": args.epochs,
+        "learning_rate": args.lr,
+        "checkpoint_path": args.checkpoint,
+        "evaluation_metrics": normalize_metric_names(args.metrics),
+    })
+    return effective_config
 
 
 def run_preprocessing(dataset_name, output_paths, split=None):
@@ -86,28 +119,19 @@ def run_preprocessing(dataset_name, output_paths, split=None):
             use_augmentation=False,
         )
 
-        if current_split == CONFIG["train_split"] and CONFIG["use_augmentation"]:
+        if current_split == "Train" and CONFIG["use_augmentation"]:
             variants = CONFIG["offline_augmentation_variants"]
         else:
             variants = ["original"]
 
         output_dir = os.path.join(CONFIG["preprocessed_root"], dataset_name.lower(), current_split)
-        monitor = ResourceMonitor(
-            output_paths["resource_usage"],
-            stage="preprocess",
-            split=current_split,
-            sample_interval=CONFIG["resource_sample_interval"],
-        )
-        monitor.start()
         saved_count = save_preprocessed_dataset(
             dataset,
             output_dir,
             variants=variants,
             overwrite=CONFIG["preprocess_overwrite"],
-            progress_prefix=f"Preprocessing {current_split}",
-            resource_monitor=monitor,
+            progress_prefix=f"Preprocessing {dataset_name.title()} Dataset",
         )
-        monitor.stop(saved_count)
 
         print(f"Preprocessed split: {current_split}")
         print(f"Output directory: {output_dir}")
@@ -121,16 +145,20 @@ def main():
     args = parse_args()
     modes = normalize_modes(args.mode)
     output_paths = create_run_paths(CONFIG)
+    effective_config = build_effective_config(args, modes)
+    save_json(effective_config, output_paths["config_snapshot"])
 
-    print("Dataset:", args.dataset)
+    print("Train dataset:", args.train_dataset)
+    print("Eval dataset:", args.eval_dataset)
     print("Mode:", ", ".join(modes))
     print("Model:", args.model)
     print("Run output:", output_paths["run_dir"])
     if any(mode in modes for mode in ["train", "eval"]):
         print("Evaluation metrics:", ", ".join(normalize_metric_names(args.metrics)))
+        print()
 
     if "preprocess" in modes:
-        run_preprocessing(args.dataset, output_paths, args.split)
+        run_preprocessing(effective_config["preprocess_dataset"], output_paths, args.split)
         if not any(mode in modes for mode in ["train", "eval"]):
             return
 
@@ -141,11 +169,13 @@ def main():
         out_channels=CONFIG["out_channels"]
     ).to(device)
 
+    train_loss_mean = None
+    last_epoch = ""
+
     if "train" in modes:
-        train_split = args.split or CONFIG["train_split"]
         train_dataset = load_pipeline_dataset(
-            args.dataset,
-            train_split,
+            args.train_dataset,
+            "train",
             use_augmentation=CONFIG["use_augmentation"] and not CONFIG["use_preprocessed_data"],
         )
         train_loader = create_data_loader(
@@ -155,51 +185,68 @@ def main():
         )
         optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
 
+        epoch_losses = []
         for epoch in range(args.epochs):
-            print("\nTraining Started:")
+            if epoch > 0:
+                print()
+            print("Training Started:")
             print(f"Train dataset size: {len(train_dataset)}")
             print(f"Epoch: {epoch + 1}")
-            train_one_epoch(
+            epoch_loss = train_one_epoch(
                 model,
                 train_loader,
                 optimizer,
                 device,
                 epoch + 1,
-                train_split,
                 output_paths,
                 ResourceMonitor,
                 CONFIG["resource_sample_interval"],
             )
+            epoch_losses.append(epoch_loss)
 
         save_checkpoint(model, optimizer, args.epochs, args.checkpoint)
         print("Saved checkpoint:", args.checkpoint)
+        if "eval" in modes:
+            print()
+        train_loss_mean = sum(epoch_losses) / len(epoch_losses) if epoch_losses else None
+        last_epoch = args.epochs
 
     if "eval" in modes and "train" not in modes and os.path.exists(args.checkpoint):
         load_checkpoint(model, args.checkpoint, device)
         print("Loaded checkpoint:", args.checkpoint)
+        print()
     elif "eval" in modes and "train" not in modes:
         print("Checkpoint not found, evaluating an untrained model:", args.checkpoint)
+        print()
 
+    eval_scores = {}
     if "eval" in modes:
-        eval_split = args.split or CONFIG["eval_split"]
-        eval_dataset = load_pipeline_dataset(args.dataset, eval_split, use_augmentation=False)
+        eval_dataset = load_pipeline_dataset(args.eval_dataset, "eval", use_augmentation=False)
 
-        print("\nEval Started:")
+        print("Eval Started:")
         print(f"Eval dataset size: {len(eval_dataset)}")
-        print("Epoch:")
+        print(f"Epoch: {last_epoch}")
 
-        evaluate(
+        eval_scores = evaluate(
             model,
             eval_dataset,
             device,
             args.metrics,
-            eval_split,
+            last_epoch,
             output_paths,
             CONFIG,
             ResourceMonitor,
         )
 
-    print("\nEnd of run.")
+    save_json({
+        "loss_mean": train_loss_mean if train_loss_mean is not None else "",
+        "dice_mean": eval_scores.get("dice", ""),
+        "iou_mean": eval_scores.get("iou", ""),
+        "f1_mean": eval_scores.get("f1", ""),
+    }, output_paths["summary"])
+
+    print()
+    print("End of run.")
 
 
 if __name__ == "__main__":

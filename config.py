@@ -3,8 +3,8 @@ CONFIG = {
     "mode": ["all"],  # Selects pipeline stages to run. Use ["process"] for train and eval, ["all"] for preprocess, train, and eval, or combine individual stages.
 
     # dataset settings
-    "train_dataset": "monuseg",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
-    "eval_dataset": "consep",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
+    "train_dataset": "consep",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
+    "eval_dataset": "monuseg",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
     "dataset_root": "datasets",  # Root directory where the datasets are stored. Keeping this configurable makes the project easier to move.
 
     # preprocess settings
@@ -18,7 +18,7 @@ CONFIG = {
     "offline_augmentation_variants": ["original", "hflip", "vflip", "rot90", "rot270"],  # Fixed variants saved during offline preprocessing. This explicitly increases the number of training samples.
     # preprocessed data settings
     "use_preprocessed_data": False,  # Loads already generated preprocessed images instead of original dataset files. Use this when preprocessing has already been run.
-    "preprocessed_root": "datasets/processed",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.
+    "preprocessed_root": "outputs/preprocessed_dataset",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.
     "preprocess_splits": ["Train", "Test"],  # Dataset splits generated when running preprocess mode. Training variants are augmented, evaluation variants should usually stay original.
     "preprocess_overwrite": True,  # Allows preprocessing to overwrite existing generated files. Disable it to keep manually edited preprocessed outputs.
 

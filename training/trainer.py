@@ -87,7 +87,7 @@ def train_one_epoch(
     )
     monitor.start()
 
-    print_progress(0, total_steps, prefix="Training", suffix="Elapsed Time: 0.0s")
+    print_progress(0, total_steps, prefix="Training batches", suffix="Elapsed Time: 0.0s")
 
     for step, (images, masks) in enumerate(loader, start=1):
         images = images.to(device)
@@ -111,7 +111,7 @@ def train_one_epoch(
         print_progress(
             step,
             total_steps,
-            prefix="Training",
+            prefix="Training batches",
             suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
         )
 

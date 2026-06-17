@@ -69,7 +69,7 @@ def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, th
             )
 
 
-def evaluate(model, dataset, device, metric_names, epoch, output_paths, config, resource_monitor_cls):
+def evaluate(model, dataset, device, metric_names, output_paths, config, resource_monitor_cls):
     model.eval()
 
     normalize_metric_names(metric_names)
@@ -88,8 +88,8 @@ def evaluate(model, dataset, device, metric_names, epoch, output_paths, config, 
     start_time = time.perf_counter()
     monitor = resource_monitor_cls(
         output_paths["eval_resource_usage"],
-        epoch=epoch,
         sample_interval=config["resource_sample_interval"],
+        include_epoch=False,
     )
     monitor.start()
 
@@ -116,7 +116,6 @@ def evaluate(model, dataset, device, metric_names, epoch, output_paths, config, 
 
             rows.append({
                 "index": i + 1,
-                "epoch": epoch,
                 "dice": metric_values["dice"],
                 "iou": metric_values["iou"],
                 "f1": metric_values["f1"],

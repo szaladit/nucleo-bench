@@ -28,8 +28,8 @@ CONFIG = {
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
 
     # training settings
-    "epochs": 4,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
-    "batch_size": 10,  # Number of samples processed before one optimizer update. Larger batches can be faster but require more memory.
+    "epochs": 2,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
+    "batch_size": 20,  # Number of samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings

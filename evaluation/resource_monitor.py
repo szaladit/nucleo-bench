@@ -1,6 +1,7 @@
 import csv
 import ctypes
 import os
+import subprocess
 import time
 
 
@@ -68,10 +69,30 @@ def _get_gpu_memory_mb():
         return None, None
 
 
+def _get_gpu_percent():
+    try:
+        result = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-gpu=utilization.gpu",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            check=True,
+            text=True,
+            timeout=2,
+        )
+        first_value = result.stdout.strip().splitlines()[0]
+        return float(first_value)
+    except Exception:
+        return None
+
+
 class ResourceMonitor:
-    def __init__(self, output_path, epoch="", sample_interval=1):
+    def __init__(self, output_path, epoch="", sample_interval=1, include_epoch=True):
         self.output_path = output_path
         self.epoch = epoch
+        self.include_epoch = include_epoch
         self.sample_interval = max(1, sample_interval)
         self.cpu_count = os.cpu_count() or 1
         self.start_wall_time = None
@@ -100,17 +121,23 @@ class ResourceMonitor:
             cpu_percent = (process_delta / wall_delta / self.cpu_count) * 100
 
         ram_mb = _get_ram_mb()
+        gpu_percent = _get_gpu_percent()
         gpu_memory_mb, gpu_peak_memory_mb = _get_gpu_memory_mb()
 
-        self.rows.append({
+        row = {
             "index": index,
-            "epoch": self.epoch,
             "elapsed_seconds": now - self.start_wall_time,
             "cpu_percent": cpu_percent,
             "ram_mb": ram_mb if ram_mb is not None else "",
+            "gpu_percent": gpu_percent if gpu_percent is not None else "",
             "gpu_memory_mb": gpu_memory_mb if gpu_memory_mb is not None else "",
             "gpu_peak_memory_mb": gpu_peak_memory_mb if gpu_peak_memory_mb is not None else "",
-        })
+        }
+
+        if self.include_epoch:
+            row["epoch"] = self.epoch
+
+        self.rows.append(row)
 
         self.last_wall_time = now
         self.last_process_time = process_now
@@ -127,15 +154,19 @@ class ResourceMonitor:
         write_header = not os.path.exists(self.output_path)
 
         with open(self.output_path, "a", newline="") as csv_file:
-            fieldnames = [
-                "index",
-                "epoch",
+            fieldnames = ["index"]
+
+            if self.include_epoch:
+                fieldnames.append("epoch")
+
+            fieldnames.extend([
                 "elapsed_seconds",
                 "cpu_percent",
                 "ram_mb",
+                "gpu_percent",
                 "gpu_memory_mb",
                 "gpu_peak_memory_mb",
-            ]
+            ])
             writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
 
             if write_header:

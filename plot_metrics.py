@@ -196,6 +196,13 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=Fa
             "Memory (MB)",
             f"{prefix.lower()}_memory_usage.png",
         ),
+        (
+            ["gpu_percent"],
+            f"{prefix} GPU usage",
+            "Elapsed time (seconds)",
+            "GPU (%)",
+            f"{prefix.lower()}_gpu_usage.png",
+        ),
     ]
 
     for columns, title, x_label, y_label, filename in resource_groups:

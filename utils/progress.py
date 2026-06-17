@@ -16,6 +16,7 @@ def print_progress(current, total, prefix="", suffix="", width=30):
 
     if current >= total:
         sys.stdout.write("\n")
+        sys.stdout.flush()
 
 
 def format_elapsed(seconds):

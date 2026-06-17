@@ -23,4 +23,4 @@ def append_train_metric_rows(rows, path):
 
 
 def append_eval_metric_rows(rows, path):
-    append_csv_rows(rows, path, ["index", "epoch", "dice", "iou", "f1"])
+    append_csv_rows(rows, path, ["index", "dice", "iou", "f1"])

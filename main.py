@@ -170,7 +170,6 @@ def main():
     ).to(device)
 
     train_loss_mean = None
-    last_epoch = ""
 
     if "train" in modes:
         train_dataset = load_pipeline_dataset(
@@ -190,7 +189,7 @@ def main():
             if epoch > 0:
                 print()
             print("Training Started:")
-            print(f"Train dataset size: {len(train_dataset)}")
+            print(f"Train dataset size: {len(train_dataset)} samples")
             print(f"Epoch: {epoch + 1}")
             epoch_loss = train_one_epoch(
                 model,
@@ -204,12 +203,12 @@ def main():
             )
             epoch_losses.append(epoch_loss)
 
+        print()
         save_checkpoint(model, optimizer, args.epochs, args.checkpoint)
         print("Saved checkpoint:", args.checkpoint)
         if "eval" in modes:
             print()
         train_loss_mean = sum(epoch_losses) / len(epoch_losses) if epoch_losses else None
-        last_epoch = args.epochs
 
     if "eval" in modes and "train" not in modes and os.path.exists(args.checkpoint):
         load_checkpoint(model, args.checkpoint, device)
@@ -225,14 +224,12 @@ def main():
 
         print("Eval Started:")
         print(f"Eval dataset size: {len(eval_dataset)}")
-        print(f"Epoch: {last_epoch}")
 
         eval_scores = evaluate(
             model,
             eval_dataset,
             device,
             args.metrics,
-            last_epoch,
             output_paths,
             CONFIG,
             ResourceMonitor,
@@ -247,6 +244,7 @@ def main():
 
     print()
     print("End of run.")
+    print()
 
 
 if __name__ == "__main__":

@@ -36,72 +36,84 @@ def to_float(value):
         return None
 
 
-def collect_series(rows, x_column, y_columns):
+def epoch_sort_key(epoch):
+    numeric_epoch = to_float(epoch)
+    if numeric_epoch is None:
+        return (1, epoch)
+    return (0, numeric_epoch)
+
+
+def collect_series(rows, x_column, y_columns, group_by_epoch=False, epoch_column="epoch"):
     series = []
 
     for y_column in y_columns:
-        x_values = []
-        y_values = []
+        grouped_points = {}
 
         for row in rows:
+            epoch = row.get(epoch_column)
             x = to_float(row.get(x_column))
             y = to_float(row.get(y_column))
-            if x is not None and y is not None:
-                x_values.append(x)
-                y_values.append(y)
 
-        if x_values and y_values:
-            series.append((y_column, x_values, y_values))
+            if x is None or y is None:
+                continue
 
-    return series
+            if group_by_epoch:
+                if epoch is None:
+                    continue
+                series_key = epoch
+            else:
+                series_key = y_column
 
+            grouped_points.setdefault(series_key, []).append((x, y))
 
-def collect_epoch_series(rows, x_column, y_column, epoch_column="epoch"):
-    grouped_rows = {}
+        if group_by_epoch:
+            sorted_keys = sorted(grouped_points, key=epoch_sort_key)
+        else:
+            sorted_keys = grouped_points.keys()
 
-    for row in rows:
-        epoch = row.get(epoch_column)
-        x = to_float(row.get(x_column))
-        y = to_float(row.get(y_column))
+        for series_key in sorted_keys:
+            points = sorted(grouped_points[series_key], key=lambda point: point[0])
+            x_values = [point[0] for point in points]
+            y_values = [point[1] for point in points]
 
-        if epoch is None or x is None or y is None:
-            continue
+            if group_by_epoch:
+                label = f"Epoch {series_key}"
+            else:
+                label = y_column
 
-        grouped_rows.setdefault(epoch, []).append((x, y))
-
-    def epoch_sort_key(epoch):
-        numeric_epoch = to_float(epoch)
-        if numeric_epoch is None:
-            return (1, epoch)
-        return (0, numeric_epoch)
-
-    series = []
-    for epoch in sorted(grouped_rows, key=epoch_sort_key):
-        points = sorted(grouped_rows[epoch], key=lambda point: point[0])
-        x_values = [point[0] for point in points]
-        y_values = [point[1] for point in points]
-        series.append((f"Epoch {epoch}", x_values, y_values))
+            series.append((label, x_values, y_values))
 
     return series
 
 
-def save_line_plot(rows, x_column, y_columns, title, x_label, y_label, output_path):
-    series = collect_series(rows, x_column, y_columns)
+def save_plot(rows, x_column, y_columns, title, x_label, y_label, output_path, group_by_epoch=False):
+    series = collect_series(rows, x_column, y_columns, group_by_epoch=group_by_epoch)
     if not series:
         return False
 
     plt.figure(figsize=(10, 5))
 
+    color_by_label = {}
+    color_cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+
     for label, x_values, y_values in series:
-        plt.plot(x_values, y_values, label=label, linewidth=2)
+        plot_args = {"label": label, "linewidth": 2}
+        if group_by_epoch:
+            if label not in color_by_label:
+                color_by_label[label] = color_cycle[len(color_by_label) % len(color_cycle)]
+            plot_args["color"] = color_by_label[label]
+
+        plt.plot(x_values, y_values, **plot_args)
 
     plt.xlabel(x_label)
     plt.ylabel(y_label)
     plt.title(title)
     plt.grid(True, alpha=0.3)
 
-    if len(series) > 1:
-        plt.legend()
+    if len(series) > 1 or group_by_epoch:
+        handles, labels = plt.gca().get_legend_handles_labels()
+        unique_entries = dict(zip(labels, handles))
+        plt.legend(unique_entries.values(), unique_entries.keys())
 
     plt.tight_layout()
     plt.savefig(output_path, dpi=150)
@@ -109,64 +121,36 @@ def save_line_plot(rows, x_column, y_columns, title, x_label, y_label, output_pa
     return True
 
 
-def save_epoch_line_plot(rows, x_column, y_column, title, x_label, y_label, output_path):
-    series = collect_epoch_series(rows, x_column, y_column)
-    if not series:
-        return False
-
-    plt.figure(figsize=(10, 5))
-
-    for label, x_values, y_values in series:
-        plt.plot(x_values, y_values, label=label, linewidth=2)
-
-    plt.xlabel(x_label)
-    plt.ylabel(y_label)
-    plt.title(title)
-    plt.grid(True, alpha=0.3)
-    plt.legend(title="Epoch")
-    plt.tight_layout()
-    plt.savefig(output_path, dpi=150)
-    plt.close()
-    return True
-
-
-def plot_training_loss(run_dir, output_dir):
-    rows = read_csv_if_exists(run_dir / "train_metrics.csv")
+def plot_metrics(
+    run_dir,
+    output_dir,
+    csv_name,
+    columns,
+    title,
+    x_label,
+    y_label,
+    filename,
+    group_by_epoch=False,
+):
+    rows = read_csv_if_exists(run_dir / csv_name)
     if not rows:
         return []
 
-    output_path = output_dir / "training_loss.png"
-    created = save_epoch_line_plot(
+    output_path = output_dir / filename
+    created = save_plot(
         rows=rows,
         x_column="index",
-        y_column="loss",
-        title="Training loss by epoch",
-        x_label="Step",
-        y_label="Loss",
+        y_columns=columns,
+        title=title,
+        x_label=x_label,
+        y_label=y_label,
         output_path=output_path,
+        group_by_epoch=group_by_epoch,
     )
     return [output_path] if created else []
 
 
-def plot_eval_metrics(run_dir, output_dir):
-    rows = read_csv_if_exists(run_dir / "eval_metrics.csv")
-    if not rows:
-        return []
-
-    output_path = output_dir / "evaluation_metrics.png"
-    created = save_line_plot(
-        rows=rows,
-        x_column="index",
-        y_columns=["dice", "iou", "f1"],
-        title="Evaluation metrics",
-        x_label="Sample",
-        y_label="Score",
-        output_path=output_path,
-    )
-    return [output_path] if created else []
-
-
-def plot_resource_usage(run_dir, output_dir, csv_name, prefix):
+def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=False):
     rows = read_csv_if_exists(run_dir / csv_name)
     if not rows:
         return []
@@ -191,14 +175,15 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix):
 
     for columns, title, x_label, y_label, filename in resource_groups:
         output_path = output_dir / filename
-        created = save_line_plot(
+        created = save_plot(
             rows=rows,
             x_column="elapsed_seconds",
             y_columns=columns,
-            title=title,
+            title=f"{title} by epoch" if group_by_epoch else title,
             x_label=x_label,
             y_label=y_label,
             output_path=output_path,
+            group_by_epoch=group_by_epoch,
         )
         if created:
             created_paths.append(output_path)
@@ -211,9 +196,40 @@ def plot_run(run_dir, output_dir=None):
     output_dir = prepare_output_dir(run_dir, output_dir)
 
     created_paths = []
-    created_paths.extend(plot_training_loss(run_dir, output_dir))
-    created_paths.extend(plot_eval_metrics(run_dir, output_dir))
-    created_paths.extend(plot_resource_usage(run_dir, output_dir, "train_resource_usage.csv", "Train"))
+    created_paths.extend(
+        plot_metrics(
+            run_dir=run_dir,
+            output_dir=output_dir,
+            csv_name="train_metrics.csv",
+            columns=["loss"],
+            title="Training loss by epoch",
+            x_label="Step",
+            y_label="Loss",
+            filename="training_loss.png",
+            group_by_epoch=True,
+        )
+    )
+    created_paths.extend(
+        plot_metrics(
+            run_dir=run_dir,
+            output_dir=output_dir,
+            csv_name="eval_metrics.csv",
+            columns=["dice", "iou", "f1"],
+            title="Evaluation metrics",
+            x_label="Sample",
+            y_label="Score",
+            filename="evaluation_metrics.png",
+        )
+    )
+    created_paths.extend(
+        plot_resource_usage(
+            run_dir,
+            output_dir,
+            "train_resource_usage.csv",
+            "Train",
+            group_by_epoch=True,
+        )
+    )
     created_paths.extend(plot_resource_usage(run_dir, output_dir, "eval_resource_usage.csv", "Eval"))
 
     if (run_dir / "resource_usage.csv").exists():

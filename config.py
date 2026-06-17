@@ -29,7 +29,8 @@ CONFIG = {
 
     # training settings
     "epochs": 10,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
-    "batch_size": 4,  # Number of samples processed before one optimizer update. Larger batches can be faster but require more memory.
+    "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
+    "eval_batch_size": 16,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings
@@ -52,5 +53,11 @@ CONFIG = {
     # resource monitoring settings
     "train_resource_usage_filename": "train_resource_usage.csv",  # CSV file name for training CPU, RAM, elapsed time, and optional GPU memory samples.
     "eval_resource_usage_filename": "eval_resource_usage.csv",  # CSV file name for evaluation CPU, RAM, elapsed time, and optional GPU memory samples.
-    "resource_sample_interval": 20,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.
+    "resource_sample_interval": 1,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.
+    # plot settings
+    "plot_epoch_selection_mode": "first_last",  # Selects train epochs for epoch-based plots. Use "first_last", "selected", or "all".
+    "plot_first_epochs": 2,  # Number of earliest epochs shown when plot_epoch_selection_mode is "first_last".
+    "plot_last_epochs": 2,  # Number of latest epochs shown when plot_epoch_selection_mode is "first_last".
+    "plot_selected_epochs": [],  # Explicit epoch numbers shown when plot_epoch_selection_mode is "selected", for example [1, 5, 10].
+    "plot_max_epochs_per_image": 4,  # Maximum number of epochs drawn on one epoch-based plot image.
 }

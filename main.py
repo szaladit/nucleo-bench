@@ -223,7 +223,7 @@ def main():
         )
         train_loader = create_data_loader(
             train_dataset,
-            batch_size=CONFIG["batch_size"],
+            batch_size=CONFIG["train_batch_size"],
             shuffle=True,
         )
         optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)

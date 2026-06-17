@@ -41,6 +41,36 @@ def preprocess_eval_sample(image, mask):
     return image, mask
 
 
+def iter_eval_batches(dataset, batch_size):
+    batch_size = max(1, int(batch_size))
+    batch_items = []
+    batch_shape = None
+
+    def build_batch(items):
+        indices, images, masks = zip(*items)
+        images = torch.tensor(np.stack(images), dtype=torch.float32)
+        return indices, images, masks
+
+    for index in range(len(dataset)):
+        image, mask = dataset[index]
+        image, mask = preprocess_eval_sample(image, mask)
+
+        if batch_items and image.shape != batch_shape:
+            yield build_batch(batch_items)
+            batch_items = []
+
+        batch_shape = image.shape
+        batch_items.append((index, image, mask))
+
+        if len(batch_items) == batch_size:
+            yield build_batch(batch_items)
+            batch_items = []
+            batch_shape = None
+
+    if batch_items:
+        yield build_batch(batch_items)
+
+
 def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, threshold):
     if not selections:
         return
@@ -84,6 +114,7 @@ def evaluate(model, dataset, device, metric_names, output_paths, config, resourc
     visuals_dir = output_paths["eval_visuals_dir"]
     visuals_limit = config["eval_visuals_limit"]
     threshold = config["prediction_threshold"]
+    batch_size = config.get("eval_batch_size", config.get("train_batch_size", 1))
     total_steps = len(dataset)
     start_time = time.perf_counter()
     monitor = resource_monitor_cls(
@@ -95,33 +126,29 @@ def evaluate(model, dataset, device, metric_names, output_paths, config, resourc
 
     print_progress(0, total_steps, prefix="Validation", suffix="Elapsed Time: 0.0s")
     with torch.no_grad():
-        for i in range(total_steps):
-            image, mask = dataset[i]
-            image, mask = preprocess_eval_sample(image, mask)
+        for indices, images, masks in iter_eval_batches(dataset, batch_size):
+            x = images.to(device)
+            preds = model(x)
+            preds = torch.sigmoid(preds).cpu().numpy()[:, 0]
 
-            x = torch.tensor(image, dtype=torch.float32).unsqueeze(0).to(device)
-            y = mask
+            for index, pred, mask in zip(indices, preds, masks):
+                metric_values = compute_all_metrics(pred, mask)
+                sample_scores.append({
+                    "index": index,
+                    "score": metric_values[visual_metric],
+                })
+                monitor.sample(index + 1)
+                for name in metric_names:
+                    scores[name].append(metric_values[name])
 
-            pred = model(x)
-            pred = torch.sigmoid(pred).cpu().numpy()[0, 0]
-
-            metric_values = compute_all_metrics(pred, y)
-            sample_scores.append({
-                "index": i,
-                "score": metric_values[visual_metric],
-            })
-            monitor.sample(i + 1)
-            for name in metric_names:
-                scores[name].append(metric_values[name])
-
-            rows.append({
-                "index": i + 1,
-                "dice": metric_values["dice"],
-                "iou": metric_values["iou"],
-            })
+                rows.append({
+                    "index": index + 1,
+                    "dice": metric_values["dice"],
+                    "iou": metric_values["iou"],
+                })
 
             print_progress(
-                i + 1,
+                index + 1,
                 total_steps,
                 prefix="Validation",
                 suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",

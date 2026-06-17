@@ -37,7 +37,8 @@ Thumbs.db
 # =========================
 logs/
 *.log
-outputs/
+generated_files/*
+!generated_files/.gitkeep
 results/
 runs/
 checkpoints/

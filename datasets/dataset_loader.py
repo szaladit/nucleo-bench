@@ -17,7 +17,7 @@ def load_dataset(
     use_augmentation=False,
     augmentation_flip_probability=0.5,
     use_preprocessed=False,
-    preprocessed_root="outputs/preprocessed_dataset",
+    preprocessed_root="generated_files/preprocessed_dataset",
 ):
     name = name.lower()
 

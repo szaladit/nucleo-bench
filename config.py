@@ -18,7 +18,7 @@ CONFIG = {
     "offline_augmentation_variants": ["original", "hflip", "vflip", "rot90", "rot270"],  # Fixed variants saved during offline preprocessing. This explicitly increases the number of training samples.
     # preprocessed data settings
     "use_preprocessed_data": False,  # Loads already generated preprocessed images instead of original dataset files. Use this when preprocessing has already been run.
-    "preprocessed_root": "outputs/preprocessed_dataset",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.
+    "preprocessed_root": "generated_files/preprocessed_dataset",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.
     "preprocess_splits": ["Train", "Test"],  # Dataset splits generated when running preprocess mode. Training variants are augmented, evaluation variants should usually stay original.
     "preprocess_overwrite": True,  # Allows preprocessing to overwrite existing generated files. Disable it to keep manually edited preprocessed outputs.
 
@@ -38,7 +38,7 @@ CONFIG = {
     "eval_visuals_limit": 10,  # Number of best and worst evaluation samples saved as visualizations.
     "eval_visuals_metric": "dice",  # Metric used to select the best and worst evaluation visualizations.
     "prediction_threshold": 0.4,  # Probability threshold used to convert model output into a binary mask. Changing it affects false positives and false negatives.
-    "runs_root": "outputs/runs",  # Root directory where each execution gets its own timestamped output folder.
+    "runs_root": "generated_files/runs",  # Root directory where each execution gets its own timestamped output folder.
     "train_metrics_filename": "train_metrics.csv",  # CSV file name for per-step training loss values inside the current run folder.
     "eval_metrics_filename": "eval_metrics.csv",  # CSV file name for per-sample evaluation metrics inside the current run folder.
     "train_resource_usage_filename": "train_resource_usage.csv",  # CSV file name for training CPU, RAM, elapsed time, and optional GPU memory samples.
@@ -49,5 +49,5 @@ CONFIG = {
     "resource_sample_interval": 10,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.
 
     # checkpoint settings
-    "checkpoint_path": "checkpoint.pth",  # File path used to save or load model weights. Checkpoints allow training results to be reused later.
+    "checkpoint_path": "generated_files/checkpoint.pth",  # File path used to save or load model weights. Checkpoints allow training results to be reused later.
 }

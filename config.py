@@ -1,6 +1,6 @@
 CONFIG = {
     # preprocess, train, eval, process, or all
-    "mode": ["all"],  # Selects pipeline stages to run. Use ["process"] for train and eval, ["all"] for preprocess, train, and eval, or combine individual stages.
+    "mode": ["process"],  # Selects pipeline stages to run. Use ["process"] for train and eval, ["all"] for preprocess, train, and eval, or combine individual stages.
 
     # dataset settings
     "train_dataset": "consep",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
@@ -28,26 +28,29 @@ CONFIG = {
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
 
     # training settings
-    "epochs": 2,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
+    "epochs": 4,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
     "batch_size": 10,  # Number of samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings
-    "evaluation_metrics": ["dice"],  # Selects which metrics to compute, such as dice, iou, f1, or all. These quantify segmentation quality from different viewpoints.
-    "save_eval_visuals": True,  # Enables saving visual comparison images during evaluation. This helps inspect model predictions beyond numeric metrics.
-    "eval_visuals_limit": 10,  # Number of best and worst evaluation samples saved as visualizations.
-    "eval_visuals_metric": "dice",  # Metric used to select the best and worst evaluation visualizations.
+    # metric settings
+    "evaluation_metrics": ["all"],  # Selects which metrics to compute, such as dice, iou, f1, or all. These quantify segmentation quality from different viewpoints.
+    # prediction settings
     "prediction_threshold": 0.4,  # Probability threshold used to convert model output into a binary mask. Changing it affects false positives and false negatives.
+    # visual output settings
+    "save_eval_visuals": True,  # Enables saving visual comparison images during evaluation. This helps inspect model predictions beyond numeric metrics.
+    "eval_visuals_limit": 4,  # Number of best and worst evaluation samples saved as visualizations.
+    "eval_visuals_metric": "dice",  # Based on the selected metric, find the best and worst evaluation visualizations.
+    "eval_visuals_dirname": "eval_visuals",  # Subdirectory name for evaluation overlay images inside the current run folder.
+    # run output settings
     "runs_root": "generated_files/runs",  # Root directory where each execution gets its own timestamped output folder.
     "train_metrics_filename": "train_metrics.csv",  # CSV file name for per-step training loss values inside the current run folder.
     "eval_metrics_filename": "eval_metrics.csv",  # CSV file name for per-sample evaluation metrics inside the current run folder.
-    "train_resource_usage_filename": "train_resource_usage.csv",  # CSV file name for training CPU, RAM, elapsed time, and optional GPU memory samples.
-    "eval_resource_usage_filename": "eval_resource_usage.csv",  # CSV file name for evaluation CPU, RAM, elapsed time, and optional GPU memory samples.
     "summary_filename": "summary.json",  # JSON file name for mean loss and evaluation metrics inside the current run folder.
     "config_snapshot_filename": "config.json",  # JSON file name for the effective configuration used by the current run.
-    "eval_visuals_dirname": "eval_visuals",  # Subdirectory name for evaluation overlay images inside the current run folder.
-    "resource_sample_interval": 10,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.
-
-    # checkpoint settings
     "checkpoint_path": "generated_files/checkpoint.pth",  # File path used to save or load model weights. Checkpoints allow training results to be reused later.
+    # resource monitoring settings
+    "train_resource_usage_filename": "train_resource_usage.csv",  # CSV file name for training CPU, RAM, elapsed time, and optional GPU memory samples.
+    "eval_resource_usage_filename": "eval_resource_usage.csv",  # CSV file name for evaluation CPU, RAM, elapsed time, and optional GPU memory samples.
+    "resource_sample_interval": 10,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.
 }

@@ -1,12 +1,14 @@
 import argparse
 import csv
 import os
+import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 
 
 DEFAULT_OUTPUT_DIRNAME = "plots"
+DEFAULT_RUNS_ROOT = Path("generated_files/runs")
 
 
 def read_csv_if_exists(path):
@@ -25,6 +27,29 @@ def prepare_output_dir(run_dir, output_dir):
 
     output_dir.mkdir(parents=True, exist_ok=True)
     return output_dir
+
+
+def find_latest_run_dir(runs_root=DEFAULT_RUNS_ROOT):
+    runs_root = Path(runs_root)
+
+    if not runs_root.exists():
+        raise FileNotFoundError(f"Runs directory not found: {runs_root}")
+
+    run_dirs = [path for path in runs_root.iterdir() if path.is_dir()]
+    if not run_dirs:
+        raise FileNotFoundError(f"No run directories found in: {runs_root}")
+
+    return sorted(run_dirs, key=lambda path: path.name)[-1]
+
+
+def resolve_run_dir(run_arg):
+    if run_arg:
+        run_dir = Path(run_arg)
+        if not run_dir.is_dir():
+            raise FileNotFoundError(f"Run directory not found: {run_dir}")
+        return run_dir
+
+    return find_latest_run_dir()
 
 
 def to_float(value):
@@ -244,7 +269,7 @@ def parse_args():
     )
     parser.add_argument(
         "--run",
-        required=True,
+        default=None,
         help="Run directory that contains train_metrics.csv, eval_metrics.csv, and resource CSV files.",
     )
     parser.add_argument(
@@ -257,7 +282,16 @@ def parse_args():
 
 def main():
     args = parse_args()
-    created_paths = plot_run(args.run, args.output_dir)
+
+    try:
+        run_dir = resolve_run_dir(args.run)
+    except FileNotFoundError as error:
+        print(f"Error: {error}")
+        sys.exit(1)
+
+    print(f"Selected run: {os.path.normpath(run_dir)}")
+
+    created_paths = plot_run(run_dir, args.output_dir)
 
     if not created_paths:
         print("No plots were created. Check that the run directory contains supported CSV files.")

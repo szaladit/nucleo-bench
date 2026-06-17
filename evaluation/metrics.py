@@ -1,10 +1,8 @@
 from evaluation.dice import dice_score
-from evaluation.f1 import f1_score
 from evaluation.iou import iou_score
 
 METRIC_FUNCTIONS = {
     "dice": dice_score,
-    "f1": f1_score,
     "iou": iou_score,
 }
 
@@ -39,6 +37,5 @@ def compute_metrics(pred, target, metric_names=None):
 def compute_all_metrics(pred, target):
     return {
         "dice": dice_score(pred, target),
-        "f1": f1_score(pred, target),
         "iou": iou_score(pred, target)
     }

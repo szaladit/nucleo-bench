@@ -76,7 +76,7 @@ def evaluate(model, dataset, device, metric_names, output_paths, config, resourc
     visual_metric = config["eval_visuals_metric"].lower()
     normalize_metric_names([visual_metric])
 
-    metric_names = ["dice", "iou", "f1"]
+    metric_names = ["dice", "iou"]
     scores = {name: [] for name in metric_names}
     rows = []
     sample_scores = []
@@ -118,7 +118,6 @@ def evaluate(model, dataset, device, metric_names, output_paths, config, resourc
                 "index": i + 1,
                 "dice": metric_values["dice"],
                 "iou": metric_values["iou"],
-                "f1": metric_values["f1"],
             })
 
             print_progress(

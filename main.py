@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import sys
 import torch
 
 from datasets.dataset_loader import load_dataset
@@ -28,7 +29,8 @@ def parse_args():
     parser.add_argument("--model", type=str, default=CONFIG["model"])
     parser.add_argument("--epochs", type=int, default=CONFIG["epochs"])
     parser.add_argument("--lr", type=float, default=CONFIG["learning_rate"])
-    parser.add_argument("--checkpoint", type=str, default=CONFIG["checkpoint_path"])
+    parser.add_argument("--checkpoint", type=str, default=None)
+    parser.add_argument("--checkpoint-run", type=str, default=None)
     parser.add_argument("--metrics", nargs="+", default=CONFIG["evaluation_metrics"])
 
     return parser.parse_args()
@@ -89,6 +91,47 @@ def save_json(data, path):
         json.dump(data, json_file, indent=4, default=float)
 
 
+def find_latest_checkpoint_run(runs_root, checkpoint_filename):
+    if not os.path.isdir(runs_root):
+        raise FileNotFoundError(f"Runs directory not found: {runs_root}")
+
+    run_dirs = [
+        os.path.join(runs_root, name)
+        for name in os.listdir(runs_root)
+        if os.path.isdir(os.path.join(runs_root, name))
+    ]
+    checkpoint_runs = [
+        run_dir
+        for run_dir in run_dirs
+        if os.path.exists(os.path.join(run_dir, checkpoint_filename))
+    ]
+
+    if not checkpoint_runs:
+        raise FileNotFoundError(f"No checkpoint found in run directories under: {runs_root}")
+
+    return sorted(checkpoint_runs, key=lambda path: os.path.basename(path))[-1]
+
+
+def resolve_eval_checkpoint_path(args, config):
+    checkpoint_filename = config["checkpoint_filename"]
+
+    if args.checkpoint:
+        checkpoint_path = args.checkpoint
+    elif args.checkpoint_run:
+        checkpoint_run = args.checkpoint_run
+        if not os.path.isdir(checkpoint_run):
+            checkpoint_run = os.path.join(config["runs_root"], args.checkpoint_run)
+        checkpoint_path = os.path.join(checkpoint_run, checkpoint_filename)
+    else:
+        checkpoint_run = find_latest_checkpoint_run(config["runs_root"], checkpoint_filename)
+        checkpoint_path = os.path.join(checkpoint_run, checkpoint_filename)
+
+    if not os.path.exists(checkpoint_path):
+        raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
+
+    return checkpoint_path
+
+
 def build_effective_config(args, modes):
     effective_config = dict(CONFIG)
     effective_config.update({
@@ -99,7 +142,8 @@ def build_effective_config(args, modes):
         "model": args.model,
         "epochs": args.epochs,
         "learning_rate": args.lr,
-        "checkpoint_path": args.checkpoint,
+        "checkpoint": args.checkpoint or "",
+        "checkpoint_run": args.checkpoint_run or "",
         "evaluation_metrics": normalize_metric_names(args.metrics),
     })
     return effective_config
@@ -204,18 +248,23 @@ def main():
             epoch_losses.append(epoch_loss)
 
         print()
-        save_checkpoint(model, optimizer, args.epochs, args.checkpoint)
-        print("Saved checkpoint:", args.checkpoint)
+        save_checkpoint(model, optimizer, args.epochs, output_paths["checkpoint"])
+        print("Saved checkpoint:", output_paths["checkpoint"])
         if "eval" in modes:
             print()
         train_loss_mean = sum(epoch_losses) / len(epoch_losses) if epoch_losses else None
 
-    if "eval" in modes and "train" not in modes and os.path.exists(args.checkpoint):
-        load_checkpoint(model, args.checkpoint, device)
-        print("Loaded checkpoint:", args.checkpoint)
-        print()
-    elif "eval" in modes and "train" not in modes:
-        print("Checkpoint not found, evaluating an untrained model:", args.checkpoint)
+    if "eval" in modes and "train" not in modes:
+        try:
+            checkpoint_path = resolve_eval_checkpoint_path(args, CONFIG)
+        except FileNotFoundError as error:
+            print(f"Error: {error}")
+            sys.exit(1)
+
+        load_checkpoint(model, checkpoint_path, device)
+        effective_config["loaded_checkpoint_path"] = checkpoint_path
+        save_json(effective_config, output_paths["config_snapshot"])
+        print("Loaded checkpoint:", checkpoint_path)
         print()
 
     eval_scores = {}
@@ -239,7 +288,6 @@ def main():
         "loss_mean": train_loss_mean if train_loss_mean is not None else "",
         "dice_mean": eval_scores.get("dice", ""),
         "iou_mean": eval_scores.get("iou", ""),
-        "f1_mean": eval_scores.get("f1", ""),
     }, output_paths["summary"])
 
     print()

@@ -22,4 +22,5 @@ def create_run_paths(config):
         "eval_resource_usage": os.path.join(run_dir, config["eval_resource_usage_filename"]),
         "summary": os.path.join(run_dir, config["summary_filename"]),
         "eval_visuals_dir": os.path.join(run_dir, config["eval_visuals_dirname"]),
+        "checkpoint": os.path.join(run_dir, config["checkpoint_filename"]),
     }

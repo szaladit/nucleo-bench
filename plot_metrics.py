@@ -6,6 +6,8 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 
+from config import CONFIG
+
 
 DEFAULT_OUTPUT_DIRNAME = "plots"
 DEFAULT_RUNS_ROOT = Path("generated_files/runs")
@@ -68,8 +70,16 @@ def epoch_sort_key(epoch):
     return (0, numeric_epoch)
 
 
+def normalize_epoch_id(epoch):
+    numeric_epoch = to_float(epoch)
+    if numeric_epoch is not None and numeric_epoch.is_integer():
+        return str(int(numeric_epoch))
+    return str(epoch)
+
+
 def collect_series(rows, x_column, y_columns, group_by_epoch=False, epoch_column="epoch"):
     series = []
+    has_multiple_columns = len(y_columns) > 1
 
     for y_column in y_columns:
         grouped_points = {}
@@ -103,6 +113,8 @@ def collect_series(rows, x_column, y_columns, group_by_epoch=False, epoch_column
 
             if group_by_epoch:
                 label = f"Epoch {series_key}"
+                if has_multiple_columns:
+                    label = f"{label} {y_column}"
             else:
                 label = y_column
 
@@ -111,10 +123,108 @@ def collect_series(rows, x_column, y_columns, group_by_epoch=False, epoch_column
     return series
 
 
-def save_plot(rows, x_column, y_columns, title, x_label, y_label, output_path, group_by_epoch=False):
-    series = collect_series(rows, x_column, y_columns, group_by_epoch=group_by_epoch)
+def indexed_output_path(output_path, index):
+    return output_path.with_name(f"{output_path.stem}_{index:03d}{output_path.suffix}")
+
+
+def chunk_series(series, max_items):
+    if max_items is None or max_items <= 0:
+        return [series]
+
+    return [
+        series[index:index + max_items]
+        for index in range(0, len(series), max_items)
+    ]
+
+
+def get_series_epoch(label):
+    if not label.startswith("Epoch "):
+        return None
+
+    parts = label.split()
+    if len(parts) < 2:
+        return None
+
+    return normalize_epoch_id(parts[1])
+
+
+def get_series_epochs(series):
+    epochs = []
+    for label, _, _ in series:
+        epoch = get_series_epoch(label)
+        if epoch is not None and epoch not in epochs:
+            epochs.append(epoch)
+    return epochs
+
+
+def get_plot_epoch_selection(epochs):
+    mode = CONFIG.get("plot_epoch_selection_mode", "first_last").lower()
+
+    if mode == "all":
+        return None
+
+    if mode == "selected":
+        selected_epochs = CONFIG.get("plot_selected_epochs", [])
+        return {normalize_epoch_id(epoch) for epoch in selected_epochs}
+
+    if mode != "first_last":
+        raise ValueError(
+            "CONFIG['plot_epoch_selection_mode'] must be 'first_last', 'selected', or 'all'."
+        )
+
+    first_count = max(0, int(CONFIG.get("plot_first_epochs", 2)))
+    last_count = max(0, int(CONFIG.get("plot_last_epochs", 2)))
+    selected_epochs = epochs[:first_count] + epochs[-last_count:] if last_count else epochs[:first_count]
+    return set(selected_epochs)
+
+
+def filter_series_by_config(series):
+    epochs = get_series_epochs(series)
+    selected_epochs = get_plot_epoch_selection(epochs)
+
+    if selected_epochs is None:
+        return series
+
+    return [
+        item
+        for item in series
+        if get_series_epoch(item[0]) in selected_epochs
+    ]
+
+
+def chunk_series_by_epoch(series, max_epochs):
+    if max_epochs is None or max_epochs <= 0:
+        return [series]
+
+    epochs = get_series_epochs(series)
+
+    if not epochs:
+        return chunk_series(series, max_epochs)
+
+    chunks = []
+    for index in range(0, len(epochs), max_epochs):
+        epoch_chunk = set(epochs[index:index + max_epochs])
+        chunks.append([
+            item
+            for item in series
+            if get_series_epoch(item[0]) in epoch_chunk
+        ])
+
+    return chunks
+
+
+def chunk_title_suffix(series_chunk):
+    epochs = get_series_epochs(series_chunk)
+
+    if not epochs:
+        return None
+
+    return f"Epoch {epochs[0]} - Epoch {epochs[-1]}"
+
+
+def save_series_plot(series, title, x_label, y_label, output_path, group_by_epoch=False):
     if not series:
-        return False
+        return None
 
     plt.figure(figsize=(10, 5))
 
@@ -143,7 +253,46 @@ def save_plot(rows, x_column, y_columns, title, x_label, y_label, output_path, g
     plt.tight_layout()
     plt.savefig(output_path, dpi=150)
     plt.close()
-    return True
+    return output_path
+
+
+def save_plot(rows, x_column, y_columns, title, x_label, y_label, output_path, group_by_epoch=False):
+    series = collect_series(rows, x_column, y_columns, group_by_epoch=group_by_epoch)
+    if not series:
+        return []
+
+    if group_by_epoch:
+        series = filter_series_by_config(series)
+        if not series:
+            return []
+        max_series_per_plot = int(CONFIG.get("plot_max_epochs_per_image", 5))
+        series_chunks = chunk_series_by_epoch(series, max_series_per_plot)
+    else:
+        series_chunks = chunk_series(series, None)
+    use_indexed_paths = len(series_chunks) > 1 or group_by_epoch
+    created_paths = []
+
+    for index, series_chunk in enumerate(series_chunks, start=1):
+        current_output_path = indexed_output_path(output_path, index) if use_indexed_paths else output_path
+        current_title = title
+
+        if len(series_chunks) > 1:
+            suffix = chunk_title_suffix(series_chunk)
+            if suffix:
+                current_title = f"{title} ({suffix})"
+
+        created_path = save_series_plot(
+            series_chunk,
+            title=current_title,
+            x_label=x_label,
+            y_label=y_label,
+            output_path=current_output_path,
+            group_by_epoch=group_by_epoch,
+        )
+        if created_path:
+            created_paths.append(created_path)
+
+    return created_paths
 
 
 def plot_metrics(
@@ -162,7 +311,7 @@ def plot_metrics(
         return []
 
     output_path = output_dir / filename
-    created = save_plot(
+    created_paths = save_plot(
         rows=rows,
         x_column="index",
         y_columns=columns,
@@ -172,7 +321,7 @@ def plot_metrics(
         output_path=output_path,
         group_by_epoch=group_by_epoch,
     )
-    return [output_path] if created else []
+    return created_paths
 
 
 def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=False):
@@ -190,11 +339,25 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=Fa
             f"{prefix.lower()}_cpu_usage.png",
         ),
         (
-            ["ram_mb", "gpu_memory_mb", "gpu_peak_memory_mb"],
-            f"{prefix} memory usage",
+            ["ram_mb"],
+            f"{prefix} RAM usage",
             "Elapsed time (seconds)",
             "Memory (MB)",
-            f"{prefix.lower()}_memory_usage.png",
+            f"{prefix.lower()}_ram_usage.png",
+        ),
+        (
+            ["gpu_memory_mb"],
+            f"{prefix} GPU memory usage",
+            "Elapsed time (seconds)",
+            "Memory (MB)",
+            f"{prefix.lower()}_gpu_memory_usage.png",
+        ),
+        (
+            ["gpu_peak_memory_mb"],
+            f"{prefix} GPU peak memory usage",
+            "Elapsed time (seconds)",
+            "Memory (MB)",
+            f"{prefix.lower()}_gpu_peak_memory_usage.png",
         ),
         (
             ["gpu_percent"],
@@ -207,7 +370,7 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=Fa
 
     for columns, title, x_label, y_label, filename in resource_groups:
         output_path = output_dir / filename
-        created = save_plot(
+        new_paths = save_plot(
             rows=rows,
             x_column="elapsed_seconds",
             y_columns=columns,
@@ -217,8 +380,7 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=Fa
             output_path=output_path,
             group_by_epoch=group_by_epoch,
         )
-        if created:
-            created_paths.append(output_path)
+        created_paths.extend(new_paths)
 
     return created_paths
 

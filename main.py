@@ -9,7 +9,7 @@ from evaluation.evaluator import evaluate
 from evaluation.metrics import normalize_metric_names
 from evaluation.resource_monitor import ResourceMonitor
 from preprocessing.preprocess_dataset import save_preprocessed_dataset
-from train import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
+from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.run_paths import create_run_paths
 from config import CONFIG
 

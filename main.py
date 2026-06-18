@@ -1,4 +1,3 @@
-import argparse
 import json
 import os
 import sys
@@ -13,27 +12,6 @@ from preprocessing.preprocess_dataset import save_preprocessed_dataset
 from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.run_paths import create_run_paths
 from config import CONFIG
-
-
-# -----------------------------
-# CONFIG PARSE
-# -----------------------------
-def parse_args():
-    parser = argparse.ArgumentParser()
-
-    parser.add_argument("--mode", nargs="+", default=CONFIG["mode"], choices=["preprocess", "train", "eval", "process", "all"])
-    parser.add_argument("--train-dataset", type=str, default=CONFIG["train_dataset"])
-    parser.add_argument("--eval-dataset", type=str, default=CONFIG["eval_dataset"])
-    parser.add_argument("--preprocess-dataset", type=str, default=None)
-    parser.add_argument("--split", type=str, default=None)
-    parser.add_argument("--model", type=str, default=CONFIG["model"])
-    parser.add_argument("--epochs", type=int, default=CONFIG["epochs"])
-    parser.add_argument("--lr", type=float, default=CONFIG["learning_rate"])
-    parser.add_argument("--checkpoint", type=str, default=None)
-    parser.add_argument("--checkpoint-run", type=str, default=None)
-    parser.add_argument("--metrics", nargs="+", default=CONFIG["evaluation_metrics"])
-
-    return parser.parse_args()
 
 
 def normalize_modes(mode):
@@ -69,19 +47,19 @@ def get_role_split(dataset_name, role):
     return None
 
 
-def load_pipeline_dataset(dataset_name, role, use_augmentation=False):
+def load_pipeline_dataset(dataset_name, role, config, use_augmentation=False):
     split = get_role_split(dataset_name, role)
     return load_dataset(
         dataset_name,
-        CONFIG["dataset_root"],
+        config["dataset_root"],
         split or "",
-        use_tiling=CONFIG["use_tiling"],
-        tile_size=CONFIG["tile_size"],
-        tile_stride=CONFIG["tile_stride"],
+        use_tiling=config["use_tiling"],
+        tile_size=config["tile_size"],
+        tile_stride=config["tile_stride"],
         use_augmentation=use_augmentation,
-        augmentation_flip_probability=CONFIG["augmentation_flip_probability"],
-        use_preprocessed=CONFIG["use_preprocessed_data"],
-        preprocessed_root=CONFIG["preprocessed_root"],
+        augmentation_flip_probability=config["augmentation_flip_probability"],
+        use_preprocessed=config["use_preprocessed_data"],
+        preprocessed_root=config["preprocessed_root"],
     )
 
 
@@ -112,15 +90,15 @@ def find_latest_checkpoint_run(runs_root, checkpoint_filename):
     return sorted(checkpoint_runs, key=lambda path: os.path.basename(path))[-1]
 
 
-def resolve_eval_checkpoint_path(args, config):
+def resolve_eval_checkpoint_path(config):
     checkpoint_filename = config["checkpoint_filename"]
 
-    if args.checkpoint:
-        checkpoint_path = args.checkpoint
-    elif args.checkpoint_run:
-        checkpoint_run = args.checkpoint_run
+    if config["checkpoint"]:
+        checkpoint_path = config["checkpoint"]
+    elif config["checkpoint_run"]:
+        checkpoint_run = config["checkpoint_run"]
         if not os.path.isdir(checkpoint_run):
-            checkpoint_run = os.path.join(config["runs_root"], args.checkpoint_run)
+            checkpoint_run = os.path.join(config["runs_root"], checkpoint_run)
         checkpoint_path = os.path.join(checkpoint_run, checkpoint_filename)
     else:
         checkpoint_run = find_latest_checkpoint_run(config["runs_root"], checkpoint_filename)
@@ -132,48 +110,31 @@ def resolve_eval_checkpoint_path(args, config):
     return checkpoint_path
 
 
-def build_effective_config(args, modes):
-    effective_config = dict(CONFIG)
-    effective_config.update({
-        "mode": modes,
-        "train_dataset": args.train_dataset,
-        "eval_dataset": args.eval_dataset,
-        "preprocess_dataset": args.preprocess_dataset or args.train_dataset,
-        "model": args.model,
-        "epochs": args.epochs,
-        "learning_rate": args.lr,
-        "checkpoint": args.checkpoint or "",
-        "checkpoint_run": args.checkpoint_run or "",
-        "evaluation_metrics": normalize_metric_names(args.metrics),
-    })
-    return effective_config
-
-
-def run_preprocessing(dataset_name, output_paths, split=None):
-    splits = [split] if split else CONFIG["preprocess_splits"]
+def run_preprocessing(dataset_name, config):
+    splits = config["preprocess_splits"]
 
     for current_split in splits:
         dataset = load_dataset(
             dataset_name,
-            CONFIG["dataset_root"],
+            config["dataset_root"],
             current_split,
-            use_tiling=CONFIG["use_tiling"],
-            tile_size=CONFIG["tile_size"],
-            tile_stride=CONFIG["tile_stride"],
+            use_tiling=config["use_tiling"],
+            tile_size=config["tile_size"],
+            tile_stride=config["tile_stride"],
             use_augmentation=False,
         )
 
-        if current_split == "Train" and CONFIG["use_augmentation"]:
-            variants = CONFIG["offline_augmentation_variants"]
+        if current_split == "Train" and config["use_augmentation"]:
+            variants = config["offline_augmentation_variants"]
         else:
             variants = ["original"]
 
-        output_dir = os.path.join(CONFIG["preprocessed_root"], dataset_name.lower(), current_split)
+        output_dir = os.path.join(config["preprocessed_root"], dataset_name.lower(), current_split)
         saved_count = save_preprocessed_dataset(
             dataset,
             output_dir,
             variants=variants,
-            overwrite=CONFIG["preprocess_overwrite"],
+            overwrite=config["preprocess_overwrite"],
             progress_prefix=f"Preprocessing {dataset_name.title()} Dataset",
         )
 
@@ -186,50 +147,63 @@ def run_preprocessing(dataset_name, output_paths, split=None):
 # MAIN
 # -----------------------------
 def main():
-    args = parse_args()
-    modes = normalize_modes(args.mode)
-    output_paths = create_run_paths(CONFIG)
-    effective_config = build_effective_config(args, modes)
-    save_json(effective_config, output_paths["config_snapshot"])
+    if len(sys.argv) > 1:
+        raise ValueError("main.py does not accept CLI arguments. Configure the run in config.py.")
 
-    print("Train dataset:", args.train_dataset)
-    print("Eval dataset:", args.eval_dataset)
+    config = dict(CONFIG)
+    config["mode"] = normalize_modes(config["mode"])
+    config["evaluation_metrics"] = normalize_metric_names(config["evaluation_metrics"])
+    modes = config["mode"]
+
+    if "eval" in modes and "train" not in modes:
+        try:
+            config["checkpoint"] = resolve_eval_checkpoint_path(config)
+        except FileNotFoundError as error:
+            print(f"Error: {error}")
+            sys.exit(1)
+
+    output_paths = create_run_paths(config)
+    save_json(config, output_paths["config_snapshot"])
+
+    print("Train dataset:", config["train_dataset"])
+    print("Eval dataset:", config["eval_dataset"])
     print("Mode:", ", ".join(modes))
-    print("Model:", args.model)
+    print("Model:", config["model"])
     print("Run output:", output_paths["run_dir"])
     if any(mode in modes for mode in ["train", "eval"]):
-        print("Evaluation metrics:", ", ".join(normalize_metric_names(args.metrics)))
+        print("Evaluation metrics:", ", ".join(config["evaluation_metrics"]))
         print()
 
     if "preprocess" in modes:
-        run_preprocessing(effective_config["preprocess_dataset"], output_paths, args.split)
+        run_preprocessing(config["preprocess_dataset"], config)
         if not any(mode in modes for mode in ["train", "eval"]):
             return
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     model = UNet(
-        in_channels=CONFIG["in_channels"],
-        out_channels=CONFIG["out_channels"]
+        in_channels=config["in_channels"],
+        out_channels=config["out_channels"]
     ).to(device)
 
     train_loss_mean = None
 
     if "train" in modes:
         train_dataset = load_pipeline_dataset(
-            args.train_dataset,
+            config["train_dataset"],
             "train",
-            use_augmentation=CONFIG["use_augmentation"] and not CONFIG["use_preprocessed_data"],
+            config,
+            use_augmentation=config["use_augmentation"] and not config["use_preprocessed_data"],
         )
         train_loader = create_data_loader(
             train_dataset,
-            batch_size=CONFIG["train_batch_size"],
+            batch_size=config["train_batch_size"],
             shuffle=True,
         )
-        optimizer = torch.optim.Adam(model.parameters(), lr=args.lr)
+        optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"])
 
         epoch_losses = []
-        for epoch in range(args.epochs):
+        for epoch in range(config["epochs"]):
             if epoch > 0:
                 print()
             print("Training Started:")
@@ -243,33 +217,30 @@ def main():
                 epoch + 1,
                 output_paths,
                 ResourceMonitor,
-                CONFIG["resource_sample_interval"],
+                config["resource_sample_interval"],
             )
             epoch_losses.append(epoch_loss)
 
         print()
-        save_checkpoint(model, optimizer, args.epochs, output_paths["checkpoint"])
+        save_checkpoint(model, optimizer, config["epochs"], output_paths["checkpoint"])
         print("Saved checkpoint:", output_paths["checkpoint"])
         if "eval" in modes:
             print()
         train_loss_mean = sum(epoch_losses) / len(epoch_losses) if epoch_losses else None
 
     if "eval" in modes and "train" not in modes:
-        try:
-            checkpoint_path = resolve_eval_checkpoint_path(args, CONFIG)
-        except FileNotFoundError as error:
-            print(f"Error: {error}")
-            sys.exit(1)
-
-        load_checkpoint(model, checkpoint_path, device)
-        effective_config["loaded_checkpoint_path"] = checkpoint_path
-        save_json(effective_config, output_paths["config_snapshot"])
-        print("Loaded checkpoint:", checkpoint_path)
+        load_checkpoint(model, config["checkpoint"], device)
+        print("Loaded checkpoint:", config["checkpoint"])
         print()
 
     eval_scores = {}
     if "eval" in modes:
-        eval_dataset = load_pipeline_dataset(args.eval_dataset, "eval", use_augmentation=False)
+        eval_dataset = load_pipeline_dataset(
+            config["eval_dataset"],
+            "eval",
+            config,
+            use_augmentation=False,
+        )
 
         print("Eval Started:")
         print(f"Eval dataset size: {len(eval_dataset)}")
@@ -278,9 +249,9 @@ def main():
             model,
             eval_dataset,
             device,
-            args.metrics,
+            config["evaluation_metrics"],
             output_paths,
-            CONFIG,
+            config,
             ResourceMonitor,
         )
 

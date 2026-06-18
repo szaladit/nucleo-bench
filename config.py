@@ -5,6 +5,7 @@ CONFIG = {
     # dataset settings
     "train_dataset": "consep",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
     "eval_dataset": "consep",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
+    "preprocess_dataset": "consep",  # Dataset whose configured splits are generated during the preprocess stage.
     "dataset_root": "datasets",  # Root directory where the datasets are stored. Keeping this configurable makes the project easier to move.
 
     # preprocess settings
@@ -50,6 +51,8 @@ CONFIG = {
     "summary_filename": "summary.json",  # JSON file name for mean loss and evaluation metrics inside the current run folder.
     "config_snapshot_filename": "config.json",  # JSON file name for the effective configuration used by the current run.
     "checkpoint_filename": "checkpoint.pth",  # File name used to save model weights inside each run folder.
+    "checkpoint": "",  # Optional checkpoint path for eval-only runs. Leave empty to use checkpoint_run or the latest checkpoint.
+    "checkpoint_run": "",  # Optional run directory or run ID for eval-only runs. Leave empty to use the latest checkpoint.
     # resource monitoring settings
     "train_resource_usage_filename": "train_resource_usage.csv",  # CSV file name for training CPU, RAM, elapsed time, and optional GPU memory samples.
     "eval_resource_usage_filename": "eval_resource_usage.csv",  # CSV file name for evaluation CPU, RAM, elapsed time, and optional GPU memory samples.

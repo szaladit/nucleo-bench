@@ -1,0 +1,170 @@
+# Architecture
+
+This document is a living map of the project. Its goal is to keep the codebase understandable while the system grows from a single segmentation model into an experiment framework for comparing and combining multiple models.
+
+For the experiment-framework view, see [highlevel_architecture.md](highlevel_architecture.md).
+
+## Current High-Level Pipeline
+
+```mermaid
+graph LR
+    config["config.py"] --> main["main.py"]
+
+    main --> preprocess["Preprocess"]
+    main --> train["Train"]
+    main --> eval["Eval"]
+
+    preprocess --> preprocessed["Preprocessed Dataset"]
+    preprocessed --> train
+    preprocessed --> eval
+
+    train --> checkpoint["checkpoint.pth"]
+    checkpoint --> eval
+
+    train --> train_metrics["train_metrics.csv"]
+    eval --> eval_metrics["eval_metrics.csv"]
+    eval --> summary["summary.json"]
+    eval --> visuals["eval_visuals"]
+
+    train_metrics --> plots["tools/plot_metrics.py"]
+    eval_metrics --> plots
+```
+
+## Stage Responsibilities
+
+```mermaid
+graph TB
+    subgraph P["Preprocess"]
+        p1["Load raw dataset"]
+        p2["Tile images and masks"]
+        p3["Apply offline variants"]
+        p4["Save image/mask pairs"]
+        p5["Remove empty-annotation samples"]
+    end
+
+    subgraph T["Train"]
+        t1["Load training dataset"]
+        t2["Build model"]
+        t3["Train epochs"]
+        t4["Log loss and resource usage"]
+        t5["Save checkpoint"]
+    end
+
+    subgraph E["Eval"]
+        e1["Load evaluation dataset"]
+        e2["Load or reuse checkpoint"]
+        e3["Predict masks"]
+        e4["Compute metrics"]
+        e5["Save visual comparisons"]
+        e6["Save summary"]
+    end
+
+    P --> T --> E
+```
+
+## Artifact Interface
+
+The stages should communicate primarily through artifacts on disk, not through hidden in-memory state. This makes older runs reusable and comparable.
+
+```mermaid
+graph LR
+    raw["datasets/"] --> preprocess["Preprocess"]
+
+    preprocess --> pp_train["preprocessed Train split"]
+    preprocess --> pp_test["preprocessed Test split"]
+
+    pp_train --> train["Train"]
+    train --> run_dir["timestamped run directory"]
+
+    run_dir --> cfg["config.json"]
+    run_dir --> ckpt["checkpoint.pth"]
+    run_dir --> train_csv["train_metrics.csv"]
+    run_dir --> train_res["train_resource_usage.csv"]
+
+    ckpt --> eval["Eval"]
+    pp_test --> eval
+
+    eval --> eval_csv["eval_metrics.csv"]
+    eval --> eval_res["eval_resource_usage.csv"]
+    eval --> summary["summary.json"]
+    eval --> eval_visuals["eval_visuals"]
+```
+
+## Current Module Map
+
+```mermaid
+graph TB
+    main["main.py"] --> config["config.py"]
+    main --> loader["datasets/dataset_loader.py"]
+    main --> preprocess_mod["preprocessing/preprocess_dataset.py"]
+    main --> trainer["training/trainer.py"]
+    main --> evaluator["evaluation/evaluator.py"]
+    main --> paths["utils/run_paths.py"]
+
+    loader --> consep["datasets/consep_parser.py"]
+    loader --> monuseg["datasets/monuseg_parser.py"]
+    loader --> tiled["preprocessing/tiling.py"]
+    loader --> pre_ds["datasets/preprocessed_dataset.py"]
+
+    trainer --> unet["models/unet.py"]
+    evaluator --> metrics["evaluation/metrics.py"]
+    evaluator --> viz["evaluation/visualization.py"]
+
+    tools_plot["tools/plot_metrics.py"] --> runs["generated_files/runs"]
+    tools_analyze["tools/analyze_image_quality.py"] --> images["image folders"]
+```
+
+## Target Direction
+
+The long-term thesis goal is to compare 4-5 segmentation models and then create a better pipeline from selected strengths of those models. For that, the model should become a replaceable component, and the run should become the basic comparison unit.
+
+```mermaid
+graph LR
+    config["Experiment Config"] --> registry["Model Registry"]
+
+    registry --> m1["U-Net"]
+    registry --> m2["Model 2"]
+    registry --> m3["Model 3"]
+    registry --> m4["Model 4"]
+
+    m1 --> r1["Run A"]
+    m2 --> r2["Run B"]
+    m3 --> r3["Run C"]
+    m4 --> r4["Run D"]
+
+    r1 --> compare["Compare Runs"]
+    r2 --> compare
+    r3 --> compare
+    r4 --> compare
+
+    compare --> ranking["Metrics Ranking"]
+    compare --> plots["Comparison Plots"]
+    compare --> candidates["Candidate Ensemble / Hybrid Pipeline"]
+```
+
+## Proposed Future Blocks
+
+```mermaid
+graph LR
+    preprocess_py["preprocess.py"] --> preprocessed["Preprocessed Dataset"]
+    preprocessed --> train_py["train.py"]
+    train_py --> checkpoint["Checkpoint"]
+    checkpoint --> eval_py["eval.py"]
+    eval_py --> run_outputs["Metrics / Visuals / Summary"]
+
+    checkpoint --> predict_py["predict.py"]
+    predict_py --> predictions["Prediction Masks"]
+    predictions --> ensemble["Ensemble / Hybrid"]
+    ensemble --> eval_ensemble["Evaluate Ensemble"]
+
+    run_outputs --> compare_py["tools/compare_runs.py"]
+    eval_ensemble --> compare_py
+```
+
+## Design Principles
+
+- `preprocess`, `train`, and `eval` should be independently runnable black boxes.
+- The interface between blocks should be explicit artifacts: datasets, checkpoints, metrics, summaries, and visual outputs.
+- A model architecture should be selected through configuration, not hard-coded into the training or evaluation stages.
+- A run directory should contain enough information to understand and compare the experiment later.
+- Utility scripts belong in `tools/`; reusable pipeline logic belongs in package modules.

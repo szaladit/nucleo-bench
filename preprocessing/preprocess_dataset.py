@@ -23,6 +23,61 @@ def _save_mask(path, mask):
     Image.fromarray(mask).save(path)
 
 
+def _mask_has_annotation(path):
+    mask = np.array(Image.open(path).convert("L"))
+    return np.any(mask > 0)
+
+
+def remove_empty_annotation_samples(output_dir):
+    image_dir = os.path.join(output_dir, "images")
+    mask_dir = os.path.join(output_dir, "masks")
+
+    if not os.path.isdir(image_dir) or not os.path.isdir(mask_dir):
+        return 0
+
+    removed_count = 0
+    mask_filenames = sorted([
+        filename
+        for filename in os.listdir(mask_dir)
+        if filename.endswith(".png")
+    ])
+
+    for filename in mask_filenames:
+        mask_path = os.path.join(mask_dir, filename)
+        image_path = os.path.join(image_dir, filename)
+
+        if _mask_has_annotation(mask_path):
+            continue
+
+        os.remove(mask_path)
+        if os.path.exists(image_path):
+            os.remove(image_path)
+        removed_count += 1
+
+    return removed_count
+
+
+def count_preprocessed_samples(output_dir):
+    image_dir = os.path.join(output_dir, "images")
+    mask_dir = os.path.join(output_dir, "masks")
+
+    if not os.path.isdir(image_dir) or not os.path.isdir(mask_dir):
+        return 0
+
+    image_names = {
+        filename
+        for filename in os.listdir(image_dir)
+        if filename.endswith(".png")
+    }
+    mask_names = {
+        filename
+        for filename in os.listdir(mask_dir)
+        if filename.endswith(".png")
+    }
+
+    return len(image_names & mask_names)
+
+
 def save_preprocessed_dataset(
     dataset,
     output_dir,
@@ -88,4 +143,8 @@ def save_preprocessed_dataset(
                     suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
                 )
 
-    return saved_count
+    removed_count = remove_empty_annotation_samples(output_dir)
+    if show_progress:
+        print(f"Removed empty-annotation samples: {removed_count}")
+
+    return count_preprocessed_samples(output_dir)

@@ -9,8 +9,8 @@ graph LR
     config[Preprocess Config] --> preprocess[Preprocessing]
     raw[Raw Dataset Interface] --> preprocess
 
-    preprocess --> train[Preprocessed Train Split]
-    preprocess --> test[Preprocessed Test Split]
+    preprocess --> train[Training Dataset Artifact]
+    preprocess --> test[Evaluation Dataset Artifact]
 ```
 
 ```text
@@ -49,12 +49,14 @@ graph TB
 - `preprocess_dataset.py`: writes standardized files, removes empty-mask pairs, tracks progress, and counts final samples.
 
 Tiling and augmentation belong only to preprocessing. Training and evaluation never modify dataset geometry or create additional samples.
+During sequential preprocessing, tiling caches the current raw image and mask so multiple patches do not repeatedly parse the same source files.
 
 ## Split Rules
 
-- Train may receive tiling and configured offline augmentation variants.
-- Test may receive tiling but uses only the original orientation.
+- The dataset selected for training may receive tiling and configured offline augmentation variants.
+- The dataset selected for evaluation may receive tiling but uses only the original orientation.
 - Without tiling, the full raw image and binary mask pass through the same standardization boundary.
+- ConSep uses its native Train/Test split; MoNuSeg currently remains one unsplit Full artifact.
 
 ## Related Documents
 

@@ -28,5 +28,5 @@ def load_preprocessed_dataset(name, preprocessed_root, split):
         raise FileNotFoundError(
             f"Preprocessed data is unavailable for dataset '{name}'{split_label}: {root}. "
             "Run preprocessing first with CONFIG['mode'] set to "
-            "['preprocess'] or ['all']."
+            f"['preprocess'] or ['all']. Details: {error}"
         ) from error

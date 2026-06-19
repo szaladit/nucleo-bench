@@ -45,8 +45,10 @@ def normalize_modes(mode):
 def get_role_split(dataset_name, role):
     if dataset_name.lower() == "consep":
         return "Train" if role == "train" else "Test"
+    if dataset_name.lower() == "monuseg":
+        return "Full"
 
-    return None
+    raise ValueError(f"Unknown dataset: {dataset_name}")
 
 
 def load_pipeline_dataset(dataset_name, role, config):
@@ -54,8 +56,31 @@ def load_pipeline_dataset(dataset_name, role, config):
     return load_preprocessed_dataset(
         dataset_name,
         config["preprocessed_root"],
-        split or "",
+        split,
     )
+
+
+def get_preprocess_requests(config):
+    requests = []
+    artifacts = {}
+
+    for role, config_key in [("train", "train_dataset"), ("eval", "eval_dataset")]:
+        dataset_name = config[config_key]
+        split = get_role_split(dataset_name, role)
+        artifact = (dataset_name.lower(), split)
+
+        if artifact in artifacts:
+            other_role = artifacts[artifact]
+            raise ValueError(
+                f"Dataset '{dataset_name}' uses the same '{split}' data for both "
+                f"{other_role} and {role}. Define a dataset-specific split policy before "
+                "using the same unsplit dataset for training and evaluation."
+            )
+
+        artifacts[artifact] = role
+        requests.append((dataset_name, split, role))
+
+    return requests
 
 
 def save_json(data, path):
@@ -105,10 +130,8 @@ def resolve_eval_checkpoint_path(config):
     return checkpoint_path
 
 
-def run_preprocessing(dataset_name, config):
-    splits = config["preprocess_splits"]
-
-    for current_split in splits:
+def run_preprocessing(config):
+    for dataset_name, current_split, role in get_preprocess_requests(config):
         dataset = load_raw_dataset(
             dataset_name,
             config["dataset_root"],
@@ -121,7 +144,7 @@ def run_preprocessing(dataset_name, config):
                 stride=config["tile_stride"],
             )
 
-        if current_split == "Train" and config["use_augmentation"]:
+        if role == "train" and config["use_augmentation"]:
             variants = config["offline_augmentation_variants"]
         else:
             variants = ["original"]
@@ -151,6 +174,9 @@ def main():
     config["evaluation_metrics"] = normalize_metric_names(config["evaluation_metrics"])
     modes = config["mode"]
 
+    if "train" in modes and "eval" in modes:
+        get_preprocess_requests(config)
+
     if "eval" in modes and "train" not in modes:
         try:
             config["checkpoint"] = resolve_eval_checkpoint_path(config)
@@ -171,7 +197,7 @@ def main():
         print()
 
     if "preprocess" in modes:
-        run_preprocessing(config["preprocess_dataset"], config)
+        run_preprocessing(config)
         if not any(mode in modes for mode in ["train", "eval"]):
             return
 

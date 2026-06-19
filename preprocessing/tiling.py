@@ -59,6 +59,8 @@ class TiledDataset:
         self.tile_size = tile_size
         self.stride = stride
         self.tiles = []
+        self._cached_image_index = None
+        self._cached_sample = None
 
         for image_index in range(len(dataset)):
             image, _ = dataset[image_index]
@@ -70,7 +72,11 @@ class TiledDataset:
 
     def __getitem__(self, idx):
         image_index, coord = self.tiles[idx]
-        image, mask = self.dataset[image_index]
+        if image_index != self._cached_image_index:
+            self._cached_sample = self.dataset[image_index]
+            self._cached_image_index = image_index
+
+        image, mask = self._cached_sample
 
         image_tile = extract_tile(image, coord)
         mask_tile = extract_tile(mask, coord)

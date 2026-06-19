@@ -72,8 +72,8 @@ The stages should communicate primarily through artifacts on disk, not through h
 graph LR
     raw["datasets/"] --> preprocess["Preprocess"]
 
-    preprocess --> pp_train["preprocessed Train split"]
-    preprocess --> pp_test["preprocessed Test split"]
+    preprocess --> pp_train["training dataset artifact"]
+    preprocess --> pp_test["evaluation dataset artifact"]
 
     pp_train --> train["Train"]
     train --> run_dir["timestamped run directory"]

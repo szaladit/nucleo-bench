@@ -13,14 +13,34 @@ class PreprocessedParser:
         if not os.path.isdir(self.image_dir) or not os.path.isdir(self.mask_dir):
             raise FileNotFoundError(f"Preprocessed dataset not found: {root}")
 
-        self.images = sorted([
+        image_names = {
             filename
             for filename in os.listdir(self.image_dir)
             if filename.endswith(".png")
-        ])
+        }
+        mask_names = {
+            filename
+            for filename in os.listdir(self.mask_dir)
+            if filename.endswith(".png")
+        }
 
-        if not self.images:
+        if not image_names:
             raise FileNotFoundError(f"No preprocessed images found in: {self.image_dir}")
+
+        missing_masks = sorted(image_names - mask_names)
+        orphan_masks = sorted(mask_names - image_names)
+        if missing_masks or orphan_masks:
+            details = []
+            if missing_masks:
+                details.append(f"missing masks: {', '.join(missing_masks[:3])}")
+            if orphan_masks:
+                details.append(f"masks without images: {', '.join(orphan_masks[:3])}")
+            raise FileNotFoundError(
+                f"Preprocessed image/mask pairs are inconsistent in {root}: "
+                + "; ".join(details)
+            )
+
+        self.images = sorted(image_names)
 
     def __len__(self):
         return len(self.images)

@@ -5,7 +5,6 @@ CONFIG = {
     # dataset settings
     "train_dataset": "consep",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
     "eval_dataset": "consep",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
-    "preprocess_dataset": "consep",  # Dataset whose configured splits are generated during the preprocess stage.
     "dataset_root": "datasets",  # Root directory where the datasets are stored. Keeping this configurable makes the project easier to move.
 
     # preprocess settings
@@ -18,7 +17,6 @@ CONFIG = {
     "offline_augmentation_variants": ["original", "hflip", "vflip", "rot90", "rot270"],  # Fixed variants saved during offline preprocessing. This explicitly increases the number of training samples.
     # preprocessed data settings
     "preprocessed_root": "generated_files/preprocessed_dataset",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.
-    "preprocess_splits": ["Train", "Test"],  # Dataset splits generated when running preprocess mode. Training variants are augmented, evaluation variants should usually stay original.
 
     # model settings
     "model": "unet",  # Selects the model architecture to train or evaluate. Currently the project is built around U-Net.

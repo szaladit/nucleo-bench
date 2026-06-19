@@ -78,6 +78,8 @@ Dataset-specific responsibilities:
 
 - `ConSepParser` understands ConSep splits, PNG images, and MAT instance maps.
 - `MoNuSegParser` understands TIFF images and XML polygon annotations.
+- ConSep exposes its native `Train` and `Test` splits.
+- MoNuSeg currently exposes one native `Full` dataset artifact. No artificial split is introduced until a research-compatible protocol is selected.
 - Both parsers expose RGB images and binary masks to the rest of the system.
 - Dataset-specific storage details do not leak into preprocessing.
 
@@ -101,6 +103,12 @@ generated_files/preprocessed_dataset/<dataset>/<split>/
 ```
 
 The image and mask files have matching names. Images are loaded as RGB arrays, while masks are loaded as binary arrays containing zero and one.
+`PreprocessedParser` validates the complete image/mask filename sets before exposing any samples.
+
+Current split names are:
+
+- `consep/Train` and `consep/Test`
+- `monuseg/Full`
 
 ## Loader Responsibilities
 

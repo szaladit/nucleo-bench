@@ -36,9 +36,9 @@ graph LR
     checkpoint --> eval
 ```
 
-- `preprocess`: generates standardized Train and Test artifacts.
-- `train`: consumes the standardized Train split.
-- `eval`: consumes the standardized Test split and a checkpoint.
+- `preprocess`: derives and generates the artifacts required by `train_dataset` and `eval_dataset`.
+- `train`: consumes the selected dataset's training artifact.
+- `eval`: consumes the selected dataset's evaluation artifact and a checkpoint.
 - `process`: runs train and eval without regenerating data.
 - `all`: runs preprocess, train, and eval in order.
 
@@ -58,6 +58,8 @@ graph TB
 ```
 
 Configuration is the only user-facing control surface. Pipeline modules receive concrete values and objects from `main.py` rather than reading configuration independently.
+
+Dataset roles resolve to native artifacts. ConSep maps training to `Train` and evaluation to `Test`; MoNuSeg maps either role to `Full`. Using the same unsplit artifact for both roles is rejected to prevent train/evaluation leakage.
 
 ## Related Documents
 

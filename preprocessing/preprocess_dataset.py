@@ -23,6 +23,13 @@ def _save_mask(path, mask):
     Image.fromarray(mask).save(path)
 
 
+def _clear_png_files(*directories):
+    for directory in directories:
+        for filename in os.listdir(directory):
+            if filename.endswith(".png"):
+                os.remove(os.path.join(directory, filename))
+
+
 def _mask_has_annotation(path):
     mask = np.array(Image.open(path).convert("L"))
     return np.any(mask > 0)
@@ -94,6 +101,9 @@ def preprocess_dataset(
     mask_dir = os.path.join(output_dir, "masks")
     os.makedirs(image_dir, exist_ok=True)
     os.makedirs(mask_dir, exist_ok=True)
+
+    if overwrite:
+        _clear_png_files(image_dir, mask_dir)
 
     total_count = len(dataset) * len(variants)
     processed_count = 0

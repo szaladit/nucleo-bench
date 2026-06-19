@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 
 
-class PreprocessedDataset:
+class PreprocessedParser:
     def __init__(self, root):
         self.root = root
         self.image_dir = os.path.join(root, "images")
@@ -25,13 +25,11 @@ class PreprocessedDataset:
     def __len__(self):
         return len(self.images)
 
-    def __getitem__(self, idx):
-        image_name = self.images[idx]
-        image_path = os.path.join(self.image_dir, image_name)
-        mask_path = os.path.join(self.mask_dir, image_name)
+    def load_image(self, idx):
+        image_path = os.path.join(self.image_dir, self.images[idx])
+        return np.array(Image.open(image_path).convert("RGB"))
 
-        image = np.array(Image.open(image_path).convert("RGB"))
+    def load_mask(self, idx):
+        mask_path = os.path.join(self.mask_dir, self.images[idx])
         mask = np.array(Image.open(mask_path).convert("L"))
-        mask = (mask > 0).astype(np.uint8)
-
-        return image, mask
+        return (mask > 0).astype(np.uint8)

@@ -54,11 +54,10 @@ def extract_tile(array, coord):
 
 
 class TiledDataset:
-    def __init__(self, dataset, tile_size=256, stride=128, transform=None):
+    def __init__(self, dataset, tile_size=256, stride=128):
         self.dataset = dataset
         self.tile_size = tile_size
         self.stride = stride
-        self.transform = transform
         self.tiles = []
 
         for image_index in range(len(dataset)):
@@ -75,8 +74,5 @@ class TiledDataset:
 
         image_tile = extract_tile(image, coord)
         mask_tile = extract_tile(mask, coord)
-
-        if self.transform is not None:
-            image_tile, mask_tile = self.transform(image_tile, mask_tile)
 
         return image_tile, mask_tile

@@ -3,12 +3,13 @@ import os
 import sys
 import torch
 
-from datasets.dataset_loader import load_dataset
+from datasets.dataset_loader import load_preprocessed_dataset, load_raw_dataset
 from models.unet import UNet
 from evaluation.evaluator import evaluate
 from evaluation.metrics import normalize_metric_names
 from evaluation.resource_monitor import ResourceMonitor
 from preprocessing.preprocess_dataset import preprocess_dataset
+from preprocessing.tiling import TiledDataset
 from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.run_paths import create_run_paths
 from config import CONFIG
@@ -47,19 +48,12 @@ def get_role_split(dataset_name, role):
     return None
 
 
-def load_pipeline_dataset(dataset_name, role, config, use_augmentation=False):
+def load_pipeline_dataset(dataset_name, role, config):
     split = get_role_split(dataset_name, role)
-    return load_dataset(
+    return load_preprocessed_dataset(
         dataset_name,
-        config["dataset_root"],
+        config["preprocessed_root"],
         split or "",
-        use_tiling=config["use_tiling"],
-        tile_size=config["tile_size"],
-        tile_stride=config["tile_stride"],
-        use_augmentation=use_augmentation,
-        augmentation_flip_probability=config["augmentation_flip_probability"],
-        use_preprocessed=config["use_preprocessed_data"],
-        preprocessed_root=config["preprocessed_root"],
     )
 
 
@@ -114,15 +108,17 @@ def run_preprocessing(dataset_name, config):
     splits = config["preprocess_splits"]
 
     for current_split in splits:
-        dataset = load_dataset(
+        dataset = load_raw_dataset(
             dataset_name,
             config["dataset_root"],
             current_split,
-            use_tiling=config["use_tiling"],
-            tile_size=config["tile_size"],
-            tile_stride=config["tile_stride"],
-            use_augmentation=False,
         )
+        if config["use_tiling"]:
+            dataset = TiledDataset(
+                dataset,
+                tile_size=config["tile_size"],
+                stride=config["tile_stride"],
+            )
 
         if current_split == "Train" and config["use_augmentation"]:
             variants = config["offline_augmentation_variants"]
@@ -193,7 +189,6 @@ def main():
             config["train_dataset"],
             "train",
             config,
-            use_augmentation=config["use_augmentation"] and not config["use_preprocessed_data"],
         )
         train_loader = create_data_loader(
             train_dataset,
@@ -239,7 +234,6 @@ def main():
             config["eval_dataset"],
             "eval",
             config,
-            use_augmentation=False,
         )
 
         print("Eval Started:")

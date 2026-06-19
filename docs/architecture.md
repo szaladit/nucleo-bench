@@ -3,6 +3,7 @@
 This document is a living map of the project. Its goal is to keep the codebase understandable while the system grows from a single segmentation model into an experiment framework for comparing and combining multiple models.
 
 For the experiment-framework view, see [highlevel_architecture.md](highlevel_architecture.md).
+For the dataset and parser view, see [dataset_architecture.md](dataset_architecture.md).
 
 ## Current High-Level Pipeline
 
@@ -96,6 +97,7 @@ graph LR
 graph TB
     main["main.py"] --> config["config.py"]
     main --> loader["datasets/dataset_loader.py"]
+    main --> tiled["preprocessing/tiling.py"]
     main --> preprocess_mod["preprocessing/preprocess_dataset.py"]
     main --> trainer["training/trainer.py"]
     main --> evaluator["evaluation/evaluator.py"]
@@ -103,8 +105,7 @@ graph TB
 
     loader --> consep["datasets/consep_parser.py"]
     loader --> monuseg["datasets/monuseg_parser.py"]
-    loader --> tiled["preprocessing/tiling.py"]
-    loader --> pre_ds["datasets/preprocessed_dataset.py"]
+    loader --> pre_ds["datasets/preprocessed_parser.py"]
 
     trainer --> unet["models/unet.py"]
     evaluator --> metrics["evaluation/metrics.py"]

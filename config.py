@@ -14,14 +14,12 @@ CONFIG = {
     "tile_size": 256,  # Height and width of each square tile in pixels. Values divisible by the model downsampling factor avoid shape mismatches.
     "tile_stride": 128,  # Pixel step between neighboring tiles. A smaller stride creates overlap and reduces border artifacts, but increases dataset size.
     # augmentation settings
-    "use_augmentation": True,  # Enables random training-time transformations on image and mask patches. This improves robustness and reduces overfitting.
-    "augmentation_flip_probability": 0.5,  # Probability of applying each horizontal or vertical flip. The same geometric change is applied to the image and mask.
+    "use_augmentation": True,  # Generates the configured fixed geometric variants during preprocessing for the Train split.
     "offline_augmentation_variants": ["original", "hflip", "vflip", "rot90", "rot270"],  # Fixed variants saved during offline preprocessing. This explicitly increases the number of training samples.
     # preprocessed data settings
-    "use_preprocessed_data": True,  # Loads already generated preprocessed images instead of original dataset files. Use this when preprocessing has already been run.
     "preprocessed_root": "generated_files/preprocessed_dataset",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.
     "preprocess_splits": ["Train", "Test"],  # Dataset splits generated when running preprocess mode. Training variants are augmented, evaluation variants should usually stay original.
-    "preprocess_overwrite": True,  # Allows preprocessing to overwrite existing generated files. Disable it to keep manually edited preprocessed outputs.
+    "preprocess_overwrite": True,  # Clears and regenerates PNG outputs for each processed split. Disable it to preserve existing generated or manually edited files.
 
     # model settings
     "model": "unet",  # Selects the model architecture to train or evaluate. Currently the project is built around U-Net.

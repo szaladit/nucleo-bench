@@ -89,7 +89,6 @@ def preprocess_dataset(
     dataset,
     output_dir,
     variants=None,
-    overwrite=True,
     show_progress=True,
     progress_prefix="Preprocessing",
     resource_monitor=None,
@@ -101,9 +100,7 @@ def preprocess_dataset(
     mask_dir = os.path.join(output_dir, "masks")
     os.makedirs(image_dir, exist_ok=True)
     os.makedirs(mask_dir, exist_ok=True)
-
-    if overwrite:
-        _clear_png_files(image_dir, mask_dir)
+    _clear_png_files(image_dir, mask_dir)
 
     total_count = len(dataset) * len(variants)
     processed_count = 0
@@ -123,19 +120,6 @@ def preprocess_dataset(
             filename = f"sample_{index:06d}_{variant}.png"
             image_path = os.path.join(image_dir, filename)
             mask_path = os.path.join(mask_dir, filename)
-
-            if not overwrite and os.path.exists(image_path) and os.path.exists(mask_path):
-                processed_count += 1
-                if resource_monitor is not None:
-                    resource_monitor.sample(processed_count)
-                if show_progress:
-                    print_progress(
-                        processed_count,
-                        total_count,
-                        prefix=progress_prefix,
-                        suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
-                    )
-                continue
 
             _save_image(image_path, aug_image)
             _save_mask(mask_path, aug_mask)

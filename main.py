@@ -131,7 +131,6 @@ def run_preprocessing(dataset_name, config):
             dataset,
             output_dir,
             variants=variants,
-            overwrite=config["preprocess_overwrite"],
             progress_prefix=f"Preprocessing {dataset_name.title()} Dataset",
         )
 

@@ -6,7 +6,7 @@ import torch
 
 from evaluation.metrics import compute_all_metrics, normalize_metric_names
 from evaluation.visualization import save_prediction_visualization
-from preprocessing.normalization import normalize
+from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from utils.csv_logging import append_eval_metric_rows
 from utils.progress import format_elapsed, print_progress
 
@@ -31,16 +31,6 @@ def select_best_worst_samples(sample_scores, limit):
     return selections
 
 
-def preprocess_eval_sample(image, mask):
-    image = normalize(image)
-    mask = mask.astype(np.float32)
-
-    if image.ndim == 3:
-        image = np.transpose(image, (2, 0, 1))
-
-    return image, mask
-
-
 def iter_eval_batches(dataset, batch_size):
     batch_size = max(1, int(batch_size))
     batch_items = []
@@ -48,12 +38,13 @@ def iter_eval_batches(dataset, batch_size):
 
     def build_batch(items):
         indices, images, masks = zip(*items)
-        images = torch.tensor(np.stack(images), dtype=torch.float32)
+        images = torch.stack(images)
+        masks = tuple(mask.numpy()[0] for mask in masks)
         return indices, images, masks
 
     for index in range(len(dataset)):
         image, mask = dataset[index]
-        image, mask = preprocess_eval_sample(image, mask)
+        image, mask = DEFAULT_INPUT_ADAPTER.prepare_sample(image, mask)
 
         if batch_items and image.shape != batch_shape:
             yield build_batch(batch_items)
@@ -80,9 +71,10 @@ def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, th
         for selection in selections:
             image, mask = dataset[selection["index"]]
             original_image = image.copy()
-            image, mask = preprocess_eval_sample(image, mask)
+            image, mask = DEFAULT_INPUT_ADAPTER.prepare_sample(image, mask)
+            mask = mask.numpy()[0]
 
-            x = torch.tensor(image, dtype=torch.float32).unsqueeze(0).to(device)
+            x = image.unsqueeze(0).to(device)
             pred = model(x)
             pred = torch.sigmoid(pred).cpu().numpy()[0, 0]
 

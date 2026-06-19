@@ -78,7 +78,7 @@ def count_preprocessed_samples(output_dir):
     return len(image_names & mask_names)
 
 
-def save_preprocessed_dataset(
+def preprocess_dataset(
     dataset,
     output_dir,
     variants=None,
@@ -95,7 +95,6 @@ def save_preprocessed_dataset(
     os.makedirs(image_dir, exist_ok=True)
     os.makedirs(mask_dir, exist_ok=True)
 
-    saved_count = 0
     total_count = len(dataset) * len(variants)
     processed_count = 0
     start_time = time.perf_counter()
@@ -130,7 +129,6 @@ def save_preprocessed_dataset(
 
             _save_image(image_path, aug_image)
             _save_mask(mask_path, aug_mask)
-            saved_count += 1
             processed_count += 1
             if resource_monitor is not None:
                 resource_monitor.sample(processed_count)

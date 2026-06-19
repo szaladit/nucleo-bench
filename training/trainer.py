@@ -1,11 +1,10 @@
 import time
 
-import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
-from preprocessing.normalization import normalize
+from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from utils.csv_logging import append_train_metric_rows
 from utils.progress import format_elapsed, print_progress
 
@@ -31,29 +30,8 @@ BCE_LOSS = nn.BCEWithLogitsLoss()
 DICE_LOSS = DiceLoss()
 
 
-def preprocess_sample(image, mask):
-    image = normalize(image)
-    mask = mask.astype(np.float32)
-
-    if image.ndim == 3:
-        image = np.transpose(image, (2, 0, 1))
-
-    image = torch.tensor(image, dtype=torch.float32)
-    mask = torch.tensor(mask, dtype=torch.float32)
-
-    if mask.ndim == 2:
-        mask = mask.unsqueeze(0)
-
-    return image, mask
-
-
 def collate_samples(batch):
-    images, masks = zip(*batch)
-    batch = [preprocess_sample(image, mask) for image, mask in zip(images, masks)]
-    images, masks = zip(*batch)
-
-    return torch.stack(images), torch.stack(masks)
-
+    return DEFAULT_INPUT_ADAPTER.prepare_batch(batch)
 
 def create_data_loader(dataset, batch_size, shuffle):
     return DataLoader(

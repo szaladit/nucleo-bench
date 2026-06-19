@@ -10,6 +10,7 @@ from evaluation.metrics import normalize_metric_names
 from evaluation.resource_monitor import ResourceMonitor
 from preprocessing.preprocess_dataset import preprocess_dataset
 from preprocessing.tiling import TiledDataset
+from training.preflight import CudaMemoryError, check_cuda_training_memory
 from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.run_paths import create_run_paths
 from config import CONFIG
@@ -177,13 +178,16 @@ def main():
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    model = UNet(
-        in_channels=config["in_channels"],
-        out_channels=config["out_channels"]
-    ).to(device)
+    def create_model():
+        return UNet(
+            in_channels=config["in_channels"],
+            out_channels=config["out_channels"]
+        )
 
-    train_loss_mean = None
+    model = create_model()
 
+    train_dataset = None
+    train_loader = None
     if "train" in modes:
         train_dataset = load_pipeline_dataset(
             config["train_dataset"],
@@ -195,6 +199,18 @@ def main():
             batch_size=config["train_batch_size"],
             shuffle=True,
         )
+        check_cuda_training_memory(
+            create_model,
+            train_loader,
+            config["learning_rate"],
+            device,
+        )
+
+    model = model.to(device)
+
+    train_loss_mean = None
+
+    if "train" in modes:
         optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"])
 
         epoch_losses = []
@@ -263,6 +279,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except FileNotFoundError as error:
+    except (FileNotFoundError, CudaMemoryError) as error:
         print(f"Error: {error}")
         sys.exit(1)

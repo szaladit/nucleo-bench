@@ -46,9 +46,10 @@ graph TB
     subgraph T["Train"]
         t1["Load training dataset"]
         t2["Build model"]
-        t3["Train epochs"]
-        t4["Log loss and resource usage"]
-        t5["Save checkpoint"]
+        t3["Run CUDA memory preflight"]
+        t4["Train epochs"]
+        t5["Log loss and resource usage"]
+        t6["Save checkpoint"]
     end
 
     subgraph E["Eval"]
@@ -99,6 +100,7 @@ graph TB
     main --> loader["datasets/dataset_loader.py"]
     main --> tiled["preprocessing/tiling.py"]
     main --> preprocess_mod["preprocessing/preprocess_dataset.py"]
+    main --> preflight["training/preflight.py"]
     main --> trainer["training/trainer.py"]
     main --> evaluator["evaluation/evaluator.py"]
     main --> paths["utils/run_paths.py"]

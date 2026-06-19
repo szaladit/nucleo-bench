@@ -19,7 +19,7 @@ CONFIG = {
     # preprocessed data settings
     "preprocessed_root": "generated_files/preprocessed_dataset",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.
     "preprocess_splits": ["Train", "Test"],  # Dataset splits generated when running preprocess mode. Training variants are augmented, evaluation variants should usually stay original.
-    "preprocess_overwrite": True,  # Clears and regenerates PNG outputs for each processed split. Disable it to preserve existing generated or manually edited files.
+    "preprocess_overwrite": False,  # Clears and regenerates PNG outputs for each processed split. Disable it to preserve existing generated or manually edited files.
 
     # model settings
     "model": "unet",  # Selects the model architecture to train or evaluate. Currently the project is built around U-Net.
@@ -28,8 +28,8 @@ CONFIG = {
 
     # training settings
     "epochs": 1,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
-    "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
-    "eval_batch_size": 16,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
+    "train_batch_size": 1,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
+    "eval_batch_size": 1,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings

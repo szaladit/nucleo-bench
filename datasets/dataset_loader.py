@@ -21,4 +21,12 @@ def load_raw_dataset(name, root, split="Train"):
 
 def load_preprocessed_dataset(name, preprocessed_root, split):
     root = os.path.join(preprocessed_root, name.lower(), split)
-    return Dataset(PreprocessedParser(root))
+    try:
+        return Dataset(PreprocessedParser(root))
+    except FileNotFoundError as error:
+        split_label = f" ({split} split)" if split else ""
+        raise FileNotFoundError(
+            f"Preprocessed data is unavailable for dataset '{name}'{split_label}: {root}. "
+            "Run preprocessing first with CONFIG['mode'] set to "
+            "['preprocess'] or ['all']."
+        ) from error

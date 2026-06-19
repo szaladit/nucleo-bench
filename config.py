@@ -10,11 +10,11 @@ CONFIG = {
 
     # preprocess settings
     # tiling settings
-    "use_tiling": True,  # Enables splitting large images and masks into smaller patches. This reduces memory use and increases the number of training samples.
+    "use_tiling": False,  # Enables splitting large images and masks into smaller patches. This reduces memory use and increases the number of training samples.
     "tile_size": 256,  # Height and width of each square tile in pixels. Values divisible by the model downsampling factor avoid shape mismatches.
     "tile_stride": 128,  # Pixel step between neighboring tiles. A smaller stride creates overlap and reduces border artifacts, but increases dataset size.
     # augmentation settings
-    "use_augmentation": True,  # Generates the configured fixed geometric variants during preprocessing for the Train split.
+    "use_augmentation": False,  # Generates the configured fixed geometric variants during preprocessing for the Train split.
     "offline_augmentation_variants": ["original", "hflip", "vflip", "rot90", "rot270"],  # Fixed variants saved during offline preprocessing. This explicitly increases the number of training samples.
     # preprocessed data settings
     "preprocessed_root": "generated_files/preprocessed_dataset",  # Root directory where generated preprocessed images and masks are saved. This directory is ignored by Git.

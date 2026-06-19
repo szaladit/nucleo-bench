@@ -1,0 +1,69 @@
+# Main Architecture
+
+`main.py` is the pipeline orchestrator. It reads the configuration, selects the requested stages, creates run paths, and connects modules through explicit artifacts.
+
+## Responsibilities
+
+```mermaid
+graph TB
+    config[config.py] --> main[main.py]
+
+    main --> modes[Normalize Modes]
+    main --> paths[Create Run Directory]
+    main --> preprocess[Run Preprocessing]
+    main --> model[Create Model]
+    main --> train[Run Training]
+    main --> eval[Run Evaluation]
+    main --> summary[Save Run Summary]
+```
+
+The main module decides which stages run, but it does not implement dataset parsing, image transformations, optimization, or metric calculations.
+
+## Mode Flow
+
+```mermaid
+graph LR
+    all[all] --> preprocess[preprocess]
+    all --> train[train]
+    all --> eval[eval]
+
+    process[process] --> train
+    process --> eval
+
+    preprocess --> prepared[Preprocessed Dataset]
+    prepared --> train
+    train --> checkpoint[Checkpoint]
+    checkpoint --> eval
+```
+
+- `preprocess`: generates standardized Train and Test artifacts.
+- `train`: consumes the standardized Train split.
+- `eval`: consumes the standardized Test split and a checkpoint.
+- `process`: runs train and eval without regenerating data.
+- `all`: runs preprocess, train, and eval in order.
+
+## Orchestration Boundary
+
+```mermaid
+graph TB
+    main[Main]
+
+    main --> raw_loader[Raw Dataset Loader]
+    main --> preprocess_module[Preprocessing]
+    main --> processed_loader[Preprocessed Dataset Loader]
+    main --> preflight[Training Preflight]
+    main --> trainer[Trainer]
+    main --> evaluator[Evaluator]
+    main --> run_paths[Run Paths]
+```
+
+Configuration is the only user-facing control surface. Pipeline modules receive concrete values and objects from `main.py` rather than reading configuration independently.
+
+## Related Documents
+
+- [High-level architecture](highlevel_architecture.md)
+- [Pipeline architecture](pipeline_architecture.md)
+- [Datasets](datasets.md)
+- [Preprocessing](preprocessing.md)
+- [Training](training.md)
+- [Evaluation](evaluation.md)

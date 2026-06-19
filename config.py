@@ -10,7 +10,7 @@ CONFIG = {
 
     # preprocess settings
     # tiling settings
-    "use_tiling": False,  # Enables splitting large images and masks into smaller patches. This reduces memory use and increases the number of training samples.
+    "use_tiling": True,  # Enables splitting large images and masks into smaller patches. This reduces memory use and increases the number of training samples.
     "tile_size": 256,  # Height and width of each square tile in pixels. Values divisible by the model downsampling factor avoid shape mismatches.
     "tile_stride": 128,  # Pixel step between neighboring tiles. A smaller stride creates overlap and reduces border artifacts, but increases dataset size.
     # augmentation settings
@@ -26,9 +26,9 @@ CONFIG = {
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
 
     # training settings
-    "epochs": 1,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
-    "train_batch_size": 1,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
-    "eval_batch_size": 1,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
+    "epochs": 100,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
+    "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
+    "eval_batch_size": 16,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings

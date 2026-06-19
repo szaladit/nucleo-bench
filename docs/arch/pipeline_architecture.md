@@ -1,9 +1,9 @@
-# Architecture
+# Pipeline Architecture
 
 This document is a living map of the project. Its goal is to keep the codebase understandable while the system grows from a single segmentation model into an experiment framework for comparing and combining multiple models.
 
 For the experiment-framework view, see [highlevel_architecture.md](highlevel_architecture.md).
-For the dataset and parser view, see [dataset_architecture.md](dataset_architecture.md).
+For module details, see [main.md](main.md), [datasets.md](datasets.md), [preprocessing.md](preprocessing.md), [training.md](training.md), and [evaluation.md](evaluation.md).
 
 ## Current High-Level Pipeline
 

@@ -1,4 +1,4 @@
-# Dataset Architecture
+# Datasets Architecture
 
 This document describes how dataset-specific files are converted into the common `(image, mask)` interface used by the preprocessing, training, and evaluation stages.
 

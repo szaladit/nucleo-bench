@@ -1,0 +1,643 @@
+import argparse
+import csv
+import json
+import math
+import os
+import sys
+from pathlib import Path
+from statistics import mean, median
+from datetime import datetime
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+
+DEFAULT_RUNS_ROOT = Path("generated_files/runs")
+DEFAULT_COMPARISONS_ROOT = Path("generated_files/compared_runs")
+SUMMARY_FILENAME = "summary.json"
+CONFIG_FILENAME = "config.json"
+TRAIN_METRICS_FILENAME = "train_metrics.csv"
+EVAL_METRICS_FILENAME = "eval_metrics.csv"
+TRAIN_RESOURCE_FILENAME = "train_resource_usage.csv"
+EVAL_RESOURCE_FILENAME = "eval_resource_usage.csv"
+
+LOWER_IS_BETTER = {"loss", "loss_mean"}
+HIGHER_IS_BETTER = {"dice", "dice_mean", "iou", "iou_mean"}
+KEY_METRICS = ["dice_mean", "iou_mean", "loss_mean"]
+
+
+def read_json_if_exists(path):
+    if not path.exists():
+        return {}
+
+    with open(path, encoding="utf-8") as json_file:
+        return json.load(json_file)
+
+
+def read_csv_if_exists(path):
+    if not path.exists():
+        return []
+
+    with open(path, newline="", encoding="utf-8") as csv_file:
+        return list(csv.DictReader(csv_file))
+
+
+def to_float(value):
+    try:
+        if value in (None, ""):
+            return None
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+
+    if math.isnan(number) or math.isinf(number):
+        return None
+
+    return number
+
+
+def format_number(value, digits=6):
+    if value is None:
+        return "n/a"
+
+    return f"{value:.{digits}g}"
+
+
+def format_delta(value, digits=6):
+    if value is None:
+        return "n/a"
+
+    sign = "+" if value > 0 else ""
+    return f"{sign}{value:.{digits}g}"
+
+
+def format_percent(value):
+    if value is None:
+        return "n/a"
+
+    sign = "+" if value > 0 else ""
+    return f"{sign}{value:.2f}%"
+
+
+def relative_delta(baseline, candidate):
+    if baseline in (None, 0) or candidate is None:
+        return None
+
+    return ((candidate - baseline) / abs(baseline)) * 100
+
+
+def direction_for_metric(name, delta):
+    if delta is None:
+        return ""
+
+    metric_key = name.lower()
+
+    if delta == 0:
+        return "same"
+
+    if metric_key in LOWER_IS_BETTER or metric_key.endswith("_loss"):
+        return "better" if delta < 0 else "worse"
+
+    if metric_key in HIGHER_IS_BETTER:
+        return "better" if delta > 0 else "worse"
+
+    return "higher" if delta > 0 else "lower"
+
+
+def summarize_numeric_values(values):
+    values = [value for value in values if value is not None]
+    if not values:
+        return None
+
+    return {
+        "count": len(values),
+        "mean": mean(values),
+        "median": median(values),
+        "min": min(values),
+        "max": max(values),
+        "last": values[-1],
+    }
+
+
+def summarize_csv_column(rows, column):
+    return summarize_numeric_values([to_float(row.get(column)) for row in rows])
+
+
+def summarize_eval_metrics(rows):
+    summaries = {}
+    if not rows:
+        return summaries
+
+    for column in rows[0].keys():
+        if column == "index":
+            continue
+        summary = summarize_csv_column(rows, column)
+        if summary:
+            summaries[column] = summary
+
+    return summaries
+
+
+def summarize_training_metrics(rows):
+    if not rows:
+        return {}
+
+    summaries = {}
+    loss_summary = summarize_csv_column(rows, "loss")
+    if loss_summary:
+        summaries["loss"] = loss_summary
+
+    epochs = [to_float(row.get("epoch")) for row in rows]
+    epochs = [epoch for epoch in epochs if epoch is not None]
+    if epochs:
+        summaries["epochs"] = {
+            "count": len(set(epochs)),
+            "min": min(epochs),
+            "max": max(epochs),
+        }
+
+    return summaries
+
+
+def summarize_resource_usage(rows):
+    if not rows:
+        return {}
+
+    summaries = {}
+    for column in [
+        "elapsed_seconds",
+        "cpu_percent",
+        "ram_mb",
+        "gpu_percent",
+        "gpu_memory_mb",
+        "gpu_peak_memory_mb",
+    ]:
+        summary = summarize_csv_column(rows, column)
+        if summary:
+            summaries[column] = summary
+
+    return summaries
+
+
+def flatten_config(value, prefix=""):
+    if isinstance(value, dict):
+        items = {}
+        for key, child in value.items():
+            child_prefix = f"{prefix}.{key}" if prefix else str(key)
+            items.update(flatten_config(child, child_prefix))
+        return items
+
+    return {prefix: value}
+
+
+def compare_config(baseline_config, candidate_config):
+    baseline_flat = flatten_config(baseline_config)
+    candidate_flat = flatten_config(candidate_config)
+    keys = sorted(set(baseline_flat) | set(candidate_flat))
+
+    differences = []
+    for key in keys:
+        baseline_value = baseline_flat.get(key, "<missing>")
+        candidate_value = candidate_flat.get(key, "<missing>")
+        if baseline_value != candidate_value:
+            differences.append((key, baseline_value, candidate_value))
+
+    return differences
+
+
+def summarize_paired_eval(baseline_rows, candidate_rows, top_samples):
+    baseline_by_index = {row.get("index"): row for row in baseline_rows if row.get("index") is not None}
+    candidate_by_index = {row.get("index"): row for row in candidate_rows if row.get("index") is not None}
+    shared_indices = sorted(set(baseline_by_index) & set(candidate_by_index), key=sort_index)
+    if not shared_indices:
+        return {}
+
+    metric_names = sorted(
+        (set(baseline_rows[0].keys()) if baseline_rows else set())
+        & (set(candidate_rows[0].keys()) if candidate_rows else set())
+        - {"index"}
+    )
+    paired = {}
+
+    for metric in metric_names:
+        deltas = []
+        sample_deltas = []
+
+        for index in shared_indices:
+            baseline_value = to_float(baseline_by_index[index].get(metric))
+            candidate_value = to_float(candidate_by_index[index].get(metric))
+            if baseline_value is None or candidate_value is None:
+                continue
+
+            delta = candidate_value - baseline_value
+            deltas.append(delta)
+            sample_deltas.append((index, baseline_value, candidate_value, delta))
+
+        if not deltas:
+            continue
+
+        improved = sum(1 for delta in deltas if direction_for_metric(metric, delta) == "better")
+        worsened = sum(1 for delta in deltas if direction_for_metric(metric, delta) == "worse")
+        same = len(deltas) - improved - worsened
+
+        paired[metric] = {
+            "shared_count": len(deltas),
+            "mean_delta": mean(deltas),
+            "median_delta": median(deltas),
+            "improved": improved,
+            "worsened": worsened,
+            "same": same,
+            "best": sorted(sample_deltas, key=lambda item: signed_improvement(metric, item[3]), reverse=True)[:top_samples],
+            "worst": sorted(sample_deltas, key=lambda item: signed_improvement(metric, item[3]))[:top_samples],
+        }
+
+    return paired
+
+
+def sort_index(index):
+    numeric_index = to_float(index)
+    if numeric_index is None:
+        return (1, str(index))
+    return (0, numeric_index)
+
+
+def signed_improvement(metric, delta):
+    if metric.lower() in LOWER_IS_BETTER or metric.lower().endswith("_loss"):
+        return -delta
+    return delta
+
+
+def resolve_run_dir(run_arg, runs_root):
+    run_path = Path(run_arg)
+    if run_path.is_dir():
+        return run_path
+
+    candidate = Path(runs_root) / run_arg
+    if candidate.is_dir():
+        return candidate
+
+    raise FileNotFoundError(f"Run directory not found: {run_arg}")
+
+
+def create_timestamped_output_path(output_dir):
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return output_dir / f"{timestamp}.md"
+
+
+def load_run(run_dir):
+    return {
+        "dir": run_dir,
+        "id": run_dir.name,
+        "summary": read_json_if_exists(run_dir / SUMMARY_FILENAME),
+        "config": read_json_if_exists(run_dir / CONFIG_FILENAME),
+        "train_metrics": read_csv_if_exists(run_dir / TRAIN_METRICS_FILENAME),
+        "eval_metrics": read_csv_if_exists(run_dir / EVAL_METRICS_FILENAME),
+        "train_resource": read_csv_if_exists(run_dir / TRAIN_RESOURCE_FILENAME),
+        "eval_resource": read_csv_if_exists(run_dir / EVAL_RESOURCE_FILENAME),
+    }
+
+
+def metric_rows_from_summary(baseline, candidate):
+    keys = sorted(set(baseline["summary"]) | set(candidate["summary"]))
+    rows = []
+
+    for key in keys:
+        baseline_value = to_float(baseline["summary"].get(key))
+        candidate_value = to_float(candidate["summary"].get(key))
+        if baseline_value is None and candidate_value is None:
+            continue
+
+        delta = None
+        if baseline_value is not None and candidate_value is not None:
+            delta = candidate_value - baseline_value
+
+        rows.append({
+            "metric": key,
+            "baseline": baseline_value,
+            "candidate": candidate_value,
+            "delta": delta,
+            "relative_delta": relative_delta(baseline_value, candidate_value),
+            "direction": direction_for_metric(key, delta),
+        })
+
+    return rows
+
+
+def metric_winner(metric, delta):
+    direction = direction_for_metric(metric, delta)
+    if direction == "better":
+        return "candidate"
+    if direction == "worse":
+        return "baseline"
+    if direction == "same":
+        return "tie"
+    return "unknown"
+
+
+def append_table(lines, headers, rows):
+    lines.append("| " + " | ".join(headers) + " |")
+    lines.append("| " + " | ".join(["---"] * len(headers)) + " |")
+    for row in rows:
+        lines.append("| " + " | ".join(row) + " |")
+    lines.append("")
+
+
+def render_metric_delta_table(lines, title, rows):
+    if not rows:
+        return
+
+    lines.append(f"## {title}")
+    append_table(
+        lines,
+        ["Metric", "Baseline", "Candidate", "Delta", "Relative", "Result"],
+        [
+            [
+                row["metric"],
+                format_number(row["baseline"]),
+                format_number(row["candidate"]),
+                format_delta(row["delta"]),
+                format_percent(row["relative_delta"]),
+                row["direction"],
+            ]
+            for row in rows
+        ],
+    )
+
+
+def summary_rows_for_named_stats(name, baseline_stats, candidate_stats, stat_names):
+    rows = []
+    for metric in sorted(set(baseline_stats) | set(candidate_stats)):
+        for stat_name in stat_names:
+            baseline_value = baseline_stats.get(metric, {}).get(stat_name)
+            candidate_value = candidate_stats.get(metric, {}).get(stat_name)
+            if baseline_value is None and candidate_value is None:
+                continue
+
+            delta = None
+            if baseline_value is not None and candidate_value is not None:
+                delta = candidate_value - baseline_value
+
+            direction_metric = metric if stat_name != "count" else f"{metric}_{stat_name}"
+            rows.append({
+                "metric": f"{name} {metric} {stat_name}",
+                "baseline": baseline_value,
+                "candidate": candidate_value,
+                "delta": delta,
+                "relative_delta": relative_delta(baseline_value, candidate_value),
+                "direction": direction_for_metric(direction_metric, delta),
+            })
+
+    return rows
+
+
+def render_config_diff(lines, differences, max_config_diffs):
+    lines.append("## Config differences")
+    if not differences:
+        lines.append("No config differences found.")
+        lines.append("")
+        return
+
+    visible = differences[:max_config_diffs] if max_config_diffs > 0 else differences
+    append_table(
+        lines,
+        ["Key", "Baseline", "Candidate"],
+        [
+            [key, json.dumps(old, ensure_ascii=False), json.dumps(new, ensure_ascii=False)]
+            for key, old, new in visible
+        ],
+    )
+
+    hidden_count = len(differences) - len(visible)
+    if hidden_count > 0:
+        lines.append(f"{hidden_count} additional config differences hidden by --max-config-diffs.")
+        lines.append("")
+
+
+def render_paired_eval(lines, paired_eval):
+    lines.append("## Paired evaluation samples")
+    if not paired_eval:
+        lines.append("No paired evaluation samples could be compared.")
+        lines.append("")
+        return
+
+    append_table(
+        lines,
+        ["Metric", "Shared", "Mean delta", "Median delta", "Improved", "Worsened", "Same"],
+        [
+            [
+                metric,
+                str(stats["shared_count"]),
+                format_delta(stats["mean_delta"]),
+                format_delta(stats["median_delta"]),
+                str(stats["improved"]),
+                str(stats["worsened"]),
+                str(stats["same"]),
+            ]
+            for metric, stats in paired_eval.items()
+        ],
+    )
+
+    for metric, stats in paired_eval.items():
+        for label, key in [("Largest improvements", "best"), ("Largest regressions", "worst")]:
+            samples = stats[key]
+            if not samples:
+                continue
+            lines.append(f"### {metric} - {label}")
+            append_table(
+                lines,
+                ["Index", "Baseline", "Candidate", "Delta"],
+                [
+                    [
+                        str(index),
+                        format_number(baseline_value),
+                        format_number(candidate_value),
+                        format_delta(delta),
+                    ]
+                    for index, baseline_value, candidate_value, delta in samples
+                ],
+            )
+
+
+def render_overall_assessment(lines, summary_rows, baseline, candidate):
+    rows_by_metric = {row["metric"]: row for row in summary_rows}
+    considered = [row for metric in KEY_METRICS if (row := rows_by_metric.get(metric))]
+
+    lines.append("## Overall assessment")
+    if not considered:
+        lines.append("No overall assessment could be created because the key summary metrics are missing.")
+        lines.append("")
+        return
+
+    candidate_wins = sum(1 for row in considered if metric_winner(row["metric"], row["delta"]) == "candidate")
+    baseline_wins = sum(1 for row in considered if metric_winner(row["metric"], row["delta"]) == "baseline")
+    ties = sum(1 for row in considered if metric_winner(row["metric"], row["delta"]) == "tie")
+
+    metric_parts = []
+    for row in considered:
+        winner = metric_winner(row["metric"], row["delta"])
+        if winner == "candidate":
+            result = "candidate is better"
+        elif winner == "baseline":
+            result = "baseline is better"
+        elif winner == "tie":
+            result = "same"
+        else:
+            result = "not assessed"
+
+        metric_parts.append(
+            f"- `{row['metric']}`: baseline {format_number(row['baseline'])}, "
+            f"candidate {format_number(row['candidate'])}, delta {format_delta(row['delta'])} "
+            f"({format_percent(row['relative_delta'])}) -> {result}"
+        )
+
+    if candidate_wins > baseline_wins:
+        verdict = (
+            f"Based on the selected key metrics, the candidate run (`{candidate['id']}`) "
+            f"is better overall than the baseline run (`{baseline['id']}`)."
+        )
+    elif baseline_wins > candidate_wins:
+        verdict = (
+            f"Based on the selected key metrics, the baseline run (`{baseline['id']}`) "
+            f"is better overall than the candidate run (`{candidate['id']}`)."
+        )
+    else:
+        verdict = (
+            "Based on the selected key metrics, there is no clear overall winner between the two runs."
+        )
+
+    lines.append(verdict)
+    lines.append("")
+    lines.append(
+        f"This automatic assessment uses {len(considered)} key metrics: "
+        + ", ".join(f"`{row['metric']}`" for row in considered)
+        + "."
+    )
+    lines.append(f"Candidate wins: {candidate_wins}, baseline wins: {baseline_wins}, ties: {ties}.")
+    lines.append("")
+    lines.extend(metric_parts)
+    lines.append("")
+
+
+def render_report(baseline, candidate, args):
+    baseline_eval = summarize_eval_metrics(baseline["eval_metrics"])
+    candidate_eval = summarize_eval_metrics(candidate["eval_metrics"])
+    baseline_train = summarize_training_metrics(baseline["train_metrics"])
+    candidate_train = summarize_training_metrics(candidate["train_metrics"])
+    baseline_train_resource = summarize_resource_usage(baseline["train_resource"])
+    candidate_train_resource = summarize_resource_usage(candidate["train_resource"])
+    baseline_eval_resource = summarize_resource_usage(baseline["eval_resource"])
+    candidate_eval_resource = summarize_resource_usage(candidate["eval_resource"])
+    config_diffs = compare_config(baseline["config"], candidate["config"])
+    paired_eval = summarize_paired_eval(baseline["eval_metrics"], candidate["eval_metrics"], args.top_samples)
+
+    lines = [
+        "# Run comparison",
+        "",
+        f"- Baseline: `{os.path.normpath(str(baseline['dir']))}`",
+        f"- Candidate: `{os.path.normpath(str(candidate['dir']))}`",
+        "",
+    ]
+
+    summary_rows = metric_rows_from_summary(baseline, candidate)
+
+    render_metric_delta_table(lines, "Summary metrics", summary_rows)
+    render_metric_delta_table(
+        lines,
+        "Evaluation CSV statistics",
+        summary_rows_for_named_stats("eval", baseline_eval, candidate_eval, ["count", "mean", "median", "min", "max"]),
+    )
+    render_metric_delta_table(
+        lines,
+        "Training CSV statistics",
+        summary_rows_for_named_stats("train", baseline_train, candidate_train, ["count", "mean", "median", "min", "max", "last"]),
+    )
+    render_metric_delta_table(
+        lines,
+        "Train resource statistics",
+        summary_rows_for_named_stats("train resource", baseline_train_resource, candidate_train_resource, ["mean", "max", "last"]),
+    )
+    render_metric_delta_table(
+        lines,
+        "Eval resource statistics",
+        summary_rows_for_named_stats("eval resource", baseline_eval_resource, candidate_eval_resource, ["mean", "max", "last"]),
+    )
+    render_config_diff(lines, config_diffs, args.max_config_diffs)
+    render_paired_eval(lines, paired_eval)
+    render_overall_assessment(lines, summary_rows, baseline, candidate)
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Compare two training/evaluation run directories."
+    )
+    parser.add_argument("baseline", help="Baseline run directory path or run ID.")
+    parser.add_argument("candidate", help="Candidate run directory path or run ID.")
+    parser.add_argument(
+        "--runs-root",
+        default=DEFAULT_RUNS_ROOT,
+        help="Directory containing run folders. Used when a run ID is passed.",
+    )
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Optional path for a Markdown report. Defaults to a timestamped file under generated_files/compared_runs.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=DEFAULT_COMPARISONS_ROOT,
+        help="Directory for timestamped comparison reports when --output is not set.",
+    )
+    parser.add_argument(
+        "--print",
+        action="store_true",
+        help="Also print the Markdown report to standard output.",
+    )
+    parser.add_argument(
+        "--top-samples",
+        type=int,
+        default=5,
+        help="Number of largest per-sample improvements/regressions to show per metric.",
+    )
+    parser.add_argument(
+        "--max-config-diffs",
+        type=int,
+        default=50,
+        help="Maximum number of config differences to show. Use 0 to show all.",
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+
+    try:
+        baseline_dir = resolve_run_dir(args.baseline, args.runs_root)
+        candidate_dir = resolve_run_dir(args.candidate, args.runs_root)
+    except FileNotFoundError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        sys.exit(1)
+
+    baseline = load_run(baseline_dir)
+    candidate = load_run(candidate_dir)
+    report = render_report(baseline, candidate, args)
+
+    output_path = Path(args.output) if args.output else create_timestamped_output_path(args.output_dir)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(report, encoding="utf-8")
+
+    print(f"Created comparison report: {os.path.normpath(output_path)}")
+
+    if args.print:
+        print()
+        print(report)
+
+
+if __name__ == "__main__":
+    main()

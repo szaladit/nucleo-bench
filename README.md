@@ -14,3 +14,21 @@ A diplomamunkanak tartalmaznia kell:
 - egy onalloan megtervezett es kivitelezett kepfeldolgozo rendszer dokumentaciojat,
 - a megvalositott rendszer teszteleset, a meresek es eredmenyek bemutatasat,
 - a kiserleti tapasztalatok es kovetkeztetesek osszegzeset, valamint javaslatokat a tovabbfejlesztes lehetosegeire.
+
+## Runok osszehasonlitasa
+
+Ket futas osszehasonlitasa run ID vagy run konyvtar alapjan:
+
+```bash
+python tools/compare_runs.py 20260620_100011 20260623_093713
+```
+
+Alapertelmezetten a riport a `generated_files/compared_runs` mappaba kerul, `YYYYMMDD_HHMMSS.md` fajlnevvel.
+
+Egyedi riport utvonal megadasa:
+
+```bash
+python tools/compare_runs.py 20260620_100011 20260623_093713 --output generated_files/compared_runs/my_comparison.md
+```
+
+Az elso argumentum a baseline, a masodik a candidate. A riport osszeveti a `summary.json`, `config.json`, `train_metrics.csv`, `eval_metrics.csv`, valamint az eroforras CSV-k tartalmat. A riport vegen automatikus szoveges osszegzes is keszul a harom fo metrika (`dice_mean`, `iou_mean`, `loss_mean`) alapjan.

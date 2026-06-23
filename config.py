@@ -4,7 +4,7 @@ CONFIG = {
 
     # dataset settings
     "train_dataset": "consep",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
-    "eval_dataset": "consep",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
+    "eval_dataset": "monuseg",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
     "dataset_root": "datasets",  # Root directory where the datasets are stored. Keeping this configurable makes the project easier to move.
 
     # preprocess settings

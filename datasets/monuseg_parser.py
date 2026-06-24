@@ -26,6 +26,10 @@ class MoNuSegParser:
         return np.array(img)
 
     def load_mask(self, idx):
+        instance_mask = self.load_instance_mask(idx)
+        return (instance_mask > 0).astype(np.uint8)
+
+    def load_instance_mask(self, idx):
         img_name = self.images[idx]
         xml_name = img_name.replace(".tif", ".xml")
         xml_path = os.path.join(self.ann_dir, xml_name)
@@ -33,9 +37,9 @@ class MoNuSegParser:
         tree = ET.parse(xml_path)
         root = tree.getroot()
 
-        mask = np.zeros((1000, 1000), dtype=np.uint8)
+        mask = np.zeros((1000, 1000), dtype=np.uint16)
 
-        for region in root.iter("Region"):
+        for instance_id, region in enumerate(root.iter("Region"), start=1):
             points = []
 
             for vertex in region.iter("Vertex"):
@@ -44,6 +48,6 @@ class MoNuSegParser:
                 points.append([x, y])
 
             points = np.array(points, dtype=np.int32)
-            cv2.fillPoly(mask, [points], 1)
+            cv2.fillPoly(mask, [points], instance_id)
 
         return mask

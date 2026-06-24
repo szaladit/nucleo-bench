@@ -26,7 +26,10 @@ class ConSepParser:
         return np.array(Image.open(path).convert("RGB"))
 
     def load_mask(self, idx):
+        instance_mask = self.load_instance_mask(idx)
+        return (instance_mask > 0).astype(np.uint8)
+
+    def load_instance_mask(self, idx):
         path = os.path.join(self.label_dir, self.images[idx].replace(".png", ".mat"))
         data = loadmat(path)
-        mask = data["inst_map"] > 0
-        return mask.astype(np.uint8)
+        return data["inst_map"].astype(np.uint16)

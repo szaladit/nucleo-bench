@@ -4,7 +4,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from preprocessing.augmentation import apply_augmentation_variant
+from preprocessing.augmentation import apply_augmentation_variant, apply_spatial_variant
 from utils.progress import format_elapsed, print_progress
 
 
@@ -23,8 +23,19 @@ def _save_mask(path, mask):
     Image.fromarray(mask).save(path)
 
 
+def _save_instance_mask(path, mask):
+    mask = np.asarray(mask)
+    if np.max(mask) > np.iinfo(np.uint16).max:
+        raise ValueError(f"Instance mask has labels larger than uint16 can store: {path}")
+
+    Image.fromarray(mask.astype(np.uint16)).save(path)
+
+
 def _clear_png_files(*directories):
     for directory in directories:
+        if not os.path.isdir(directory):
+            continue
+
         for filename in os.listdir(directory):
             if filename.endswith(".png"):
                 os.remove(os.path.join(directory, filename))
@@ -38,6 +49,7 @@ def _mask_has_annotation(path):
 def remove_empty_annotation_samples(output_dir):
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
+    instance_mask_dir = os.path.join(output_dir, "instance_masks")
 
     if not os.path.isdir(image_dir) or not os.path.isdir(mask_dir):
         return 0
@@ -59,6 +71,9 @@ def remove_empty_annotation_samples(output_dir):
         os.remove(mask_path)
         if os.path.exists(image_path):
             os.remove(image_path)
+        instance_mask_path = os.path.join(instance_mask_dir, filename)
+        if os.path.exists(instance_mask_path):
+            os.remove(instance_mask_path)
         removed_count += 1
 
     return removed_count
@@ -98,9 +113,11 @@ def preprocess_dataset(
 
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
+    instance_mask_dir = os.path.join(output_dir, "instance_masks")
     os.makedirs(image_dir, exist_ok=True)
     os.makedirs(mask_dir, exist_ok=True)
-    _clear_png_files(image_dir, mask_dir)
+    os.makedirs(instance_mask_dir, exist_ok=True)
+    _clear_png_files(image_dir, mask_dir, instance_mask_dir)
 
     total_count = len(dataset) * len(variants)
     processed_count = 0
@@ -111,6 +128,9 @@ def preprocess_dataset(
 
     for index in range(len(dataset)):
         image, mask = dataset[index]
+        instance_mask = None
+        if hasattr(dataset, "load_instance_mask"):
+            instance_mask = dataset.load_instance_mask(index)
 
         for variant in variants:
             aug_image, aug_mask = apply_augmentation_variant(image, mask, variant)
@@ -123,6 +143,11 @@ def preprocess_dataset(
 
             _save_image(image_path, aug_image)
             _save_mask(mask_path, aug_mask)
+            if instance_mask is not None:
+                instance_mask_path = os.path.join(instance_mask_dir, filename)
+                aug_instance_mask = apply_spatial_variant(instance_mask, variant)
+                _save_instance_mask(instance_mask_path, np.ascontiguousarray(aug_instance_mask))
+
             processed_count += 1
             if resource_monitor is not None:
                 resource_monitor.sample(processed_count)

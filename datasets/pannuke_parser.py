@@ -48,6 +48,6 @@ def pan_nuke_sort_key(filename):
     parts = stem.split("-")
 
     if len(parts) == 2 and all(part.isdigit() for part in parts):
-        return int(parts[0]), int(parts[1])
+        return 0, int(parts[0]), int(parts[1])
 
-    return stem
+    return 1, stem

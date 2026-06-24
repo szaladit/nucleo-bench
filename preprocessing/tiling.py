@@ -82,3 +82,13 @@ class TiledDataset:
         mask_tile = extract_tile(mask, coord)
 
         return image_tile, mask_tile
+
+    def load_instance_mask(self, idx):
+        if not hasattr(self.dataset, "load_instance_mask"):
+            return None
+
+        instance_mask = self.dataset.load_instance_mask(self.tiles[idx][0])
+        if instance_mask is None:
+            return None
+
+        return extract_tile(instance_mask, self.tiles[idx][1])

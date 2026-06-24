@@ -1,10 +1,11 @@
 import json
 import os
 import sys
+
 import torch
 
 from datasets.dataset_loader import load_preprocessed_dataset, load_raw_dataset
-from models.unet import UNet
+from models.model_factory import create_model, get_available_model_names
 from evaluation.evaluator import evaluate
 from evaluation.metrics import METRIC_FUNCTIONS
 from evaluation.resource_monitor import ResourceMonitor
@@ -126,6 +127,10 @@ def resolve_eval_checkpoint_path():
     return checkpoint_path
 
 
+def create_pipeline_model():
+    return create_model(CONFIG)
+
+
 def run_preprocessing(config):
     for dataset_name, current_split, role in get_preprocess_requests(config):
         dataset = load_raw_dataset(
@@ -187,6 +192,7 @@ def main():
     print("Eval dataset:", config["eval_dataset"])
     print("Mode:", ", ".join(modes))
     print("Model:", config["model"])
+    print("Available models:", ", ".join(get_available_model_names()))
     print("Run output:", output_paths["run_dir"])
     if any(mode in modes for mode in ["train", "eval"]):
         print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))
@@ -198,14 +204,7 @@ def main():
             return
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    def create_model():
-        return UNet(
-            in_channels=config["in_channels"],
-            out_channels=config["out_channels"]
-        )
-
-    model = create_model()
+    model = create_pipeline_model()
 
     train_dataset = None
     train_loader = None
@@ -220,7 +219,7 @@ def main():
             shuffle=True,
         )
         check_cuda_training_memory(
-            create_model,
+            create_pipeline_model,
             train_loader,
             config["learning_rate"],
             device,

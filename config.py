@@ -17,13 +17,13 @@ CONFIG = {
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
 
     # training settings
-    "train_dataset": "consep",  # Dataset used for model training. ConSep uses its Train folder, MoNuSeg uses the full dataset.
+    "train_dataset": "consep",  # Dataset used for model training. Available: consep, monuseg, cpm17, pannuke.
     "epochs": 100,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
     "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings
-    "eval_dataset": "monuseg",  # Dataset used for model evaluation. ConSep uses its Test folder, MoNuSeg uses the full dataset.
+    "eval_dataset": "monuseg",  # Dataset used for model evaluation. Available: consep, monuseg, cpm17, pannuke.
     "eval_batch_size": 16,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
     "prediction_threshold": 0.4,  # Probability threshold used to convert model output into a binary mask. Changing it affects false positives and false negatives.
     "save_eval_visuals": True,  # Enables saving visual comparison images during evaluation. This helps inspect model predictions beyond numeric metrics.

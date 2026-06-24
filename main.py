@@ -50,10 +50,16 @@ def normalize_modes(mode):
 
 
 def get_role_split(dataset_name, role):
-    if dataset_name.lower() == "consep":
+    dataset_name = dataset_name.lower()
+
+    if dataset_name == "consep":
         return "Train" if role == "train" else "Test"
-    if dataset_name.lower() == "monuseg":
+    if dataset_name == "monuseg":
         return "Full"
+    if dataset_name == "cpm17":
+        return "train" if role == "train" else "test"
+    if dataset_name == "pannuke":
+        return "train" if role == "train" else "validate"
 
     raise ValueError(f"Unknown dataset: {dataset_name}")
 

@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -18,7 +19,15 @@ from evaluation.resource_monitor import ResourceMonitor
 from main import load_pipeline_dataset, save_json
 from models.model_factory import create_model, get_available_model_names
 from training.trainer import load_checkpoint
-from utils.run_paths import CHECKPOINT_FILENAME, CONFIG_SNAPSHOT_FILENAME, RUNS_ROOT, create_run_paths
+from utils.run_paths import (
+    CHECKPOINT_FILENAME,
+    CONFIG_SNAPSHOT_FILENAME,
+    RUNS_ROOT,
+    SUMMARY_FILENAME,
+    TRAIN_METRICS_FILENAME,
+    TRAIN_RESOURCE_USAGE_FILENAME,
+    create_run_paths,
+)
 
 
 def read_json(path):
@@ -58,8 +67,40 @@ def resolve_checkpoint_path(run_dir):
     return checkpoint_path
 
 
-def build_summary(eval_scores):
-    summary = {"loss_mean": ""}
+def copy_if_exists(source_path, destination_path):
+    if not source_path.exists():
+        return False
+
+    os.makedirs(os.path.dirname(destination_path), exist_ok=True)
+    shutil.copy2(source_path, destination_path)
+    return True
+
+
+def copy_source_training_artifacts(source_run_dir, output_paths):
+    copied = []
+    artifact_pairs = [
+        (TRAIN_METRICS_FILENAME, output_paths["train_metrics"]),
+        (TRAIN_RESOURCE_USAGE_FILENAME, output_paths["train_resource_usage"]),
+        (CHECKPOINT_FILENAME, output_paths["checkpoint"]),
+    ]
+
+    for filename, destination_path in artifact_pairs:
+        if copy_if_exists(source_run_dir / filename, destination_path):
+            copied.append(filename)
+
+    return copied
+
+
+def load_source_loss_mean(source_run_dir):
+    summary_path = source_run_dir / SUMMARY_FILENAME
+    if not summary_path.exists():
+        return ""
+
+    return read_json(summary_path).get("loss_mean", "")
+
+
+def build_summary(eval_scores, source_loss_mean):
+    summary = {"loss_mean": source_loss_mean}
     summary.update({
         f"{name}_mean": eval_scores.get(name, "")
         for name in METRIC_FUNCTIONS.keys()
@@ -100,6 +141,7 @@ def main():
         config["eval_dataset"] = args.eval_dataset
 
     output_paths = create_run_paths()
+    copied_artifacts = copy_source_training_artifacts(source_run_dir, output_paths)
     save_json(config, output_paths["config_snapshot"])
 
     print("Reevaluating run:", os.path.normpath(source_run_dir))
@@ -109,6 +151,8 @@ def main():
     print("Available models:", ", ".join(get_available_model_names()))
     print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))
     print("New run output:", output_paths["run_dir"])
+    if copied_artifacts:
+        print("Copied source artifacts:", ", ".join(copied_artifacts))
     print()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -130,7 +174,7 @@ def main():
         ResourceMonitor,
     )
 
-    save_json(build_summary(eval_scores), output_paths["summary"])
+    save_json(build_summary(eval_scores, load_source_loss_mean(source_run_dir)), output_paths["summary"])
 
     print()
     print("End of reevaluation.")

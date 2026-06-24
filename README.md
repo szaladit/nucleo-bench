@@ -49,4 +49,4 @@ Mas eval dataset hasznalata ugyanazzal a checkpointtal:
 python tools/reevaluate_run.py 20260623_093713 --eval-dataset cpm17
 ```
 
-Az eredeti run nem modosul. Az uj evaluation eredmeny uj timestampelt run mappaba kerul a `generated_files/runs` alatt.
+Az eredeti run nem modosul. Az uj evaluation eredmeny uj timestampelt run mappaba kerul a `generated_files/runs` alatt. Az uj run megkapja a source run training artefaktumait is (`train_metrics.csv`, `train_resource_usage.csv`, `checkpoint.pth`), hogy az osszehasonlitasnal teljes runkent viselkedjen.

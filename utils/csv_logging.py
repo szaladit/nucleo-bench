@@ -23,4 +23,12 @@ def append_train_metric_rows(rows, path):
 
 
 def append_eval_metric_rows(rows, path):
-    append_csv_rows(rows, path, ["index", "dice", "iou"])
+    if not rows:
+        return
+
+    fieldnames = ["index"] + [
+        name
+        for name in rows[0].keys()
+        if name != "index"
+    ]
+    append_csv_rows(rows, path, fieldnames)

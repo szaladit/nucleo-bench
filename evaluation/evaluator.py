@@ -4,11 +4,14 @@ import time
 import numpy as np
 import torch
 
-from evaluation.metrics import compute_all_metrics, normalize_metric_names
+from evaluation.metrics import METRIC_FUNCTIONS, compute_all_metrics
 from evaluation.visualization import save_prediction_visualization
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from utils.csv_logging import append_eval_metric_rows
 from utils.progress import format_elapsed, print_progress
+
+
+VISUAL_SELECTION_METRIC = "dice"
 
 
 def select_best_worst_samples(sample_scores, limit):
@@ -91,14 +94,11 @@ def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, th
             )
 
 
-def evaluate(model, dataset, device, metric_names, output_paths, config, resource_monitor_cls):
+def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls):
     model.eval()
 
-    normalize_metric_names(metric_names)
-    visual_metric = config["eval_visuals_metric"].lower()
-    normalize_metric_names([visual_metric])
-
-    metric_names = ["dice", "iou"]
+    metric_names = list(METRIC_FUNCTIONS.keys())
+    visual_metric = VISUAL_SELECTION_METRIC
     scores = {name: [] for name in metric_names}
     rows = []
     sample_scores = []
@@ -133,11 +133,12 @@ def evaluate(model, dataset, device, metric_names, output_paths, config, resourc
                 for name in metric_names:
                     scores[name].append(metric_values[name])
 
-                rows.append({
-                    "index": index + 1,
-                    "dice": metric_values["dice"],
-                    "iou": metric_values["iou"],
+                row = {"index": index + 1}
+                row.update({
+                    name: metric_values[name]
+                    for name in metric_names
                 })
+                rows.append(row)
 
             print_progress(
                 index + 1,

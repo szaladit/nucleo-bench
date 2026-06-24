@@ -6,13 +6,19 @@ import torch
 from datasets.dataset_loader import load_preprocessed_dataset, load_raw_dataset
 from models.unet import UNet
 from evaluation.evaluator import evaluate
-from evaluation.metrics import normalize_metric_names
+from evaluation.metrics import METRIC_FUNCTIONS
 from evaluation.resource_monitor import ResourceMonitor
 from preprocessing.preprocess_dataset import preprocess_dataset
 from preprocessing.tiling import TiledDataset
 from training.preflight import CudaMemoryError, check_cuda_training_memory
 from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
-from utils.run_paths import create_run_paths
+from utils.run_paths import (
+    CHECKPOINT_FILENAME,
+    DATASET_ROOT,
+    PREPROCESSED_ROOT,
+    RUNS_ROOT,
+    create_run_paths,
+)
 from config import CONFIG
 
 
@@ -51,11 +57,11 @@ def get_role_split(dataset_name, role):
     raise ValueError(f"Unknown dataset: {dataset_name}")
 
 
-def load_pipeline_dataset(dataset_name, role, config):
+def load_pipeline_dataset(dataset_name, role):
     split = get_role_split(dataset_name, role)
     return load_preprocessed_dataset(
         dataset_name,
-        config["preprocessed_root"],
+        PREPROCESSED_ROOT,
         split,
     )
 
@@ -89,40 +95,30 @@ def save_json(data, path):
         json.dump(data, json_file, indent=4, default=float)
 
 
-def find_latest_checkpoint_run(runs_root, checkpoint_filename):
-    if not os.path.isdir(runs_root):
-        raise FileNotFoundError(f"Runs directory not found: {runs_root}")
+def find_latest_checkpoint_run():
+    if not os.path.isdir(RUNS_ROOT):
+        raise FileNotFoundError(f"Runs directory not found: {RUNS_ROOT}")
 
     run_dirs = [
-        os.path.join(runs_root, name)
-        for name in os.listdir(runs_root)
-        if os.path.isdir(os.path.join(runs_root, name))
+        os.path.join(RUNS_ROOT, name)
+        for name in os.listdir(RUNS_ROOT)
+        if os.path.isdir(os.path.join(RUNS_ROOT, name))
     ]
     checkpoint_runs = [
         run_dir
         for run_dir in run_dirs
-        if os.path.exists(os.path.join(run_dir, checkpoint_filename))
+        if os.path.exists(os.path.join(run_dir, CHECKPOINT_FILENAME))
     ]
 
     if not checkpoint_runs:
-        raise FileNotFoundError(f"No checkpoint found in run directories under: {runs_root}")
+        raise FileNotFoundError(f"No checkpoint found in run directories under: {RUNS_ROOT}")
 
     return sorted(checkpoint_runs, key=lambda path: os.path.basename(path))[-1]
 
 
-def resolve_eval_checkpoint_path(config):
-    checkpoint_filename = config["checkpoint_filename"]
-
-    if config["checkpoint"]:
-        checkpoint_path = config["checkpoint"]
-    elif config["checkpoint_run"]:
-        checkpoint_run = config["checkpoint_run"]
-        if not os.path.isdir(checkpoint_run):
-            checkpoint_run = os.path.join(config["runs_root"], checkpoint_run)
-        checkpoint_path = os.path.join(checkpoint_run, checkpoint_filename)
-    else:
-        checkpoint_run = find_latest_checkpoint_run(config["runs_root"], checkpoint_filename)
-        checkpoint_path = os.path.join(checkpoint_run, checkpoint_filename)
+def resolve_eval_checkpoint_path():
+    checkpoint_run = find_latest_checkpoint_run()
+    checkpoint_path = os.path.join(checkpoint_run, CHECKPOINT_FILENAME)
 
     if not os.path.exists(checkpoint_path):
         raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
@@ -134,7 +130,7 @@ def run_preprocessing(config):
     for dataset_name, current_split, role in get_preprocess_requests(config):
         dataset = load_raw_dataset(
             dataset_name,
-            config["dataset_root"],
+            DATASET_ROOT,
             current_split,
         )
         if config["use_tiling"]:
@@ -149,7 +145,7 @@ def run_preprocessing(config):
         else:
             variants = ["original"]
 
-        output_dir = os.path.join(config["preprocessed_root"], dataset_name.lower(), current_split)
+        output_dir = os.path.join(PREPROCESSED_ROOT, dataset_name.lower(), current_split)
         saved_count = preprocess_dataset(
             dataset,
             output_dir,
@@ -171,20 +167,20 @@ def main():
 
     config = dict(CONFIG)
     config["mode"] = normalize_modes(config["mode"])
-    config["evaluation_metrics"] = normalize_metric_names(config["evaluation_metrics"])
     modes = config["mode"]
+    eval_checkpoint_path = None
 
     if "train" in modes and "eval" in modes:
         get_preprocess_requests(config)
 
     if "eval" in modes and "train" not in modes:
         try:
-            config["checkpoint"] = resolve_eval_checkpoint_path(config)
+            eval_checkpoint_path = resolve_eval_checkpoint_path()
         except FileNotFoundError as error:
             print(f"Error: {error}")
             sys.exit(1)
 
-    output_paths = create_run_paths(config)
+    output_paths = create_run_paths()
     save_json(config, output_paths["config_snapshot"])
 
     print("Train dataset:", config["train_dataset"])
@@ -193,7 +189,7 @@ def main():
     print("Model:", config["model"])
     print("Run output:", output_paths["run_dir"])
     if any(mode in modes for mode in ["train", "eval"]):
-        print("Evaluation metrics:", ", ".join(config["evaluation_metrics"]))
+        print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))
         print()
 
     if "preprocess" in modes:
@@ -217,7 +213,6 @@ def main():
         train_dataset = load_pipeline_dataset(
             config["train_dataset"],
             "train",
-            config,
         )
         train_loader = create_data_loader(
             train_dataset,
@@ -265,8 +260,8 @@ def main():
         train_loss_mean = sum(epoch_losses) / len(epoch_losses) if epoch_losses else None
 
     if "eval" in modes and "train" not in modes:
-        load_checkpoint(model, config["checkpoint"], device)
-        print("Loaded checkpoint:", config["checkpoint"])
+        load_checkpoint(model, eval_checkpoint_path, device)
+        print("Loaded checkpoint:", eval_checkpoint_path)
         print()
 
     eval_scores = {}
@@ -274,7 +269,6 @@ def main():
         eval_dataset = load_pipeline_dataset(
             config["eval_dataset"],
             "eval",
-            config,
         )
 
         print("Eval Started:")
@@ -284,17 +278,19 @@ def main():
             model,
             eval_dataset,
             device,
-            config["evaluation_metrics"],
             output_paths,
             config,
             ResourceMonitor,
         )
 
-    save_json({
+    summary = {
         "loss_mean": train_loss_mean if train_loss_mean is not None else "",
-        "dice_mean": eval_scores.get("dice", ""),
-        "iou_mean": eval_scores.get("iou", ""),
-    }, output_paths["summary"])
+    }
+    summary.update({
+        f"{name}_mean": eval_scores.get(name, "")
+        for name in METRIC_FUNCTIONS.keys()
+    })
+    save_json(summary, output_paths["summary"])
 
     print()
     print("End of run.")

@@ -36,6 +36,6 @@ def compute_metrics(pred, target, metric_names=None):
 
 def compute_all_metrics(pred, target):
     return {
-        "dice": dice_score(pred, target),
-        "iou": iou_score(pred, target)
+        name: metric_function(pred, target)
+        for name, metric_function in METRIC_FUNCTIONS.items()
     }

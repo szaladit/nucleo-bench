@@ -12,6 +12,29 @@ from utils.progress import format_elapsed, print_progress
 
 
 VISUAL_SELECTION_METRIC = "dice"
+THRESHOLD_SEARCH_MIN = 0.30
+THRESHOLD_SEARCH_MAX = 0.70
+THRESHOLD_SEARCH_STEP = 0.05
+THRESHOLD_SELECTION_METRIC = "dice"
+
+
+def get_threshold_candidates():
+    count = int(round((THRESHOLD_SEARCH_MAX - THRESHOLD_SEARCH_MIN) / THRESHOLD_SEARCH_STEP))
+    return [
+        round(THRESHOLD_SEARCH_MIN + index * THRESHOLD_SEARCH_STEP, 2)
+        for index in range(count + 1)
+    ]
+
+
+def select_best_threshold(scores_by_threshold):
+    ranked_thresholds = []
+
+    for threshold, scores in scores_by_threshold.items():
+        selection_scores = scores[THRESHOLD_SELECTION_METRIC]
+        mean_score = np.mean(selection_scores) if selection_scores else float("-inf")
+        ranked_thresholds.append((mean_score, threshold))
+
+    return max(ranked_thresholds)[1]
 
 
 def select_best_worst_samples(sample_scores, limit):
@@ -99,13 +122,22 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
 
     metric_names = list(METRIC_FUNCTIONS.keys())
     visual_metric = VISUAL_SELECTION_METRIC
-    scores = {name: [] for name in metric_names}
-    rows = []
-    sample_scores = []
+    threshold_candidates = get_threshold_candidates()
+    scores_by_threshold = {
+        threshold: {name: [] for name in metric_names}
+        for threshold in threshold_candidates
+    }
+    rows_by_threshold = {
+        threshold: []
+        for threshold in threshold_candidates
+    }
+    sample_scores_by_threshold = {
+        threshold: []
+        for threshold in threshold_candidates
+    }
     save_visuals = config["save_eval_visuals"]
     visuals_dir = output_paths["eval_visuals_dir"]
     visuals_limit = config["eval_visuals_limit"]
-    threshold = config["prediction_threshold"]
     batch_size = config.get("eval_batch_size", config.get("train_batch_size", 1))
     total_steps = len(dataset)
     start_time = time.perf_counter()
@@ -124,21 +156,23 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
             preds = torch.sigmoid(preds).cpu().numpy()[:, 0]
 
             for index, pred, mask in zip(indices, preds, masks):
-                metric_values = compute_all_metrics(pred, mask)
-                sample_scores.append({
-                    "index": index,
-                    "score": metric_values[visual_metric],
-                })
                 monitor.sample(index + 1)
-                for name in metric_names:
-                    scores[name].append(metric_values[name])
 
-                row = {"index": index + 1}
-                row.update({
-                    name: metric_values[name]
-                    for name in metric_names
-                })
-                rows.append(row)
+                for threshold in threshold_candidates:
+                    metric_values = compute_all_metrics(pred, mask, threshold=threshold)
+                    sample_scores_by_threshold[threshold].append({
+                        "index": index,
+                        "score": metric_values[visual_metric],
+                    })
+                    for name in metric_names:
+                        scores_by_threshold[threshold][name].append(metric_values[name])
+
+                    row = {"index": index + 1}
+                    row.update({
+                        name: metric_values[name]
+                        for name in metric_names
+                    })
+                    rows_by_threshold[threshold].append(row)
 
             print_progress(
                 index + 1,
@@ -147,10 +181,21 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
                 suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
             )
 
+    best_threshold = select_best_threshold(scores_by_threshold)
+    scores = scores_by_threshold[best_threshold]
+    rows = rows_by_threshold[best_threshold]
+    sample_scores = sample_scores_by_threshold[best_threshold]
     avg_scores = {
         name: np.mean(metric_scores)
         for name, metric_scores in scores.items()
     }
+    avg_scores["prediction_threshold"] = best_threshold
+    avg_scores["threshold_selection_metric"] = THRESHOLD_SELECTION_METRIC
+
+    print(
+        f"Selected prediction threshold: {best_threshold:.2f} "
+        f"by mean {THRESHOLD_SELECTION_METRIC}"
+    )
 
     if save_visuals:
         selections = select_best_worst_samples(sample_scores, visuals_limit)
@@ -160,7 +205,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
             device,
             selections,
             visuals_dir,
-            threshold,
+            best_threshold,
         )
         print(f"Saved evaluation visualizations: {len(selections)}")
 

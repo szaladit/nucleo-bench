@@ -1,0 +1,5 @@
+Pannuke Dataset - https://www.kaggle.com/datasets/theredlad/pannuke-dataset-experimental-data
+Consep Dataset - https://www.kaggle.com/datasets/karthikperupogu/consep
+Monuseg Dataset - https://www.kaggle.com/datasets/tuanledinh/monuseg2018
+Aggregated Jaccard Index / nuclei instance segmentation - https://arxiv.org/abs/1511.05661
+Panoptic Quality metric - https://arxiv.org/abs/1801.00868

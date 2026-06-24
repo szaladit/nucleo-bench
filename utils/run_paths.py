@@ -9,6 +9,7 @@ RUNS_ROOT = "generated_files/runs"
 CONFIG_SNAPSHOT_FILENAME = "config.json"
 TRAIN_METRICS_FILENAME = "train_metrics.csv"
 EVAL_METRICS_FILENAME = "eval_metrics.csv"
+THRESHOLD_SEARCH_FILENAME = "threshold_search.csv"
 TRAIN_RESOURCE_USAGE_FILENAME = "train_resource_usage.csv"
 EVAL_RESOURCE_USAGE_FILENAME = "eval_resource_usage.csv"
 SUMMARY_FILENAME = "summary.json"
@@ -32,6 +33,7 @@ def create_run_paths():
         "config_snapshot": os.path.join(run_dir, CONFIG_SNAPSHOT_FILENAME),
         "train_metrics": os.path.join(run_dir, TRAIN_METRICS_FILENAME),
         "eval_metrics": os.path.join(run_dir, EVAL_METRICS_FILENAME),
+        "threshold_search": os.path.join(run_dir, THRESHOLD_SEARCH_FILENAME),
         "train_resource_usage": os.path.join(run_dir, TRAIN_RESOURCE_USAGE_FILENAME),
         "eval_resource_usage": os.path.join(run_dir, EVAL_RESOURCE_USAGE_FILENAME),
         "summary": os.path.join(run_dir, SUMMARY_FILENAME),

@@ -295,6 +295,8 @@ def main():
         f"{name}_mean": eval_scores.get(name, "")
         for name in METRIC_FUNCTIONS.keys()
     })
+    summary["prediction_threshold"] = eval_scores.get("prediction_threshold", "")
+    summary["threshold_selection_metric"] = eval_scores.get("threshold_selection_metric", "")
     save_json(summary, output_paths["summary"])
 
     print()

@@ -25,7 +25,6 @@ CONFIG = {
     # evaluation settings
     "eval_dataset": "monuseg",  # Dataset used for model evaluation. Available: consep, monuseg, cpm17, pannuke.
     "eval_batch_size": 16,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
-    "prediction_threshold": 0.4,  # Probability threshold used to convert model output into a binary mask. Changing it affects false positives and false negatives.
     "save_eval_visuals": True,  # Enables saving visual comparison images during evaluation. This helps inspect model predictions beyond numeric metrics.
     "eval_visuals_limit": 4,  # Number of best and worst evaluation samples saved as visualizations.
 

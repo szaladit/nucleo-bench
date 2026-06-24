@@ -32,3 +32,7 @@ def append_eval_metric_rows(rows, path):
         if name != "index"
     ]
     append_csv_rows(rows, path, fieldnames)
+
+
+def append_threshold_search_rows(rows, path, metric_names):
+    append_csv_rows(rows, path, ["threshold"] + [f"{name}_mean" for name in metric_names])

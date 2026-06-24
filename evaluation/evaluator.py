@@ -7,34 +7,119 @@ import torch
 from evaluation.metrics import METRIC_FUNCTIONS, compute_all_metrics
 from evaluation.visualization import save_prediction_visualization
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
-from utils.csv_logging import append_eval_metric_rows
+from utils.csv_logging import append_eval_metric_rows, append_threshold_search_rows
 from utils.progress import format_elapsed, print_progress
 
 
 VISUAL_SELECTION_METRIC = "dice"
 THRESHOLD_SEARCH_MIN = 0.30
 THRESHOLD_SEARCH_MAX = 0.70
-THRESHOLD_SEARCH_STEP = 0.05
+THRESHOLD_SEARCH_DEPTH = 4
 THRESHOLD_SELECTION_METRIC = "dice"
 
 
-def get_threshold_candidates():
-    count = int(round((THRESHOLD_SEARCH_MAX - THRESHOLD_SEARCH_MIN) / THRESHOLD_SEARCH_STEP))
-    return [
-        round(THRESHOLD_SEARCH_MIN + index * THRESHOLD_SEARCH_STEP, 2)
-        for index in range(count + 1)
-    ]
+def threshold_key(threshold):
+    return round(float(threshold), 6)
 
 
-def select_best_threshold(scores_by_threshold):
-    ranked_thresholds = []
+def get_mean_selection_score(result):
+    scores = result["scores"][THRESHOLD_SELECTION_METRIC]
+    return np.mean(scores) if scores else float("-inf")
 
-    for threshold, scores in scores_by_threshold.items():
-        selection_scores = scores[THRESHOLD_SELECTION_METRIC]
-        mean_score = np.mean(selection_scores) if selection_scores else float("-inf")
-        ranked_thresholds.append((mean_score, threshold))
 
-    return max(ranked_thresholds)[1]
+def score_threshold(prediction_records, threshold, metric_names, visual_metric):
+    threshold = threshold_key(threshold)
+    scores = {name: [] for name in metric_names}
+    rows = []
+    sample_scores = []
+
+    for index, pred, mask in prediction_records:
+        metric_values = compute_all_metrics(pred, mask, threshold=threshold)
+        sample_scores.append({
+            "index": index,
+            "score": metric_values[visual_metric],
+        })
+        for name in metric_names:
+            scores[name].append(metric_values[name])
+
+        row = {"index": index + 1}
+        row.update({
+            name: metric_values[name]
+            for name in metric_names
+        })
+        rows.append(row)
+
+    return {
+        "threshold": threshold,
+        "scores": scores,
+        "rows": rows,
+        "sample_scores": sample_scores,
+    }
+
+
+def evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, threshold, metric_names, visual_metric):
+    threshold = threshold_key(threshold)
+    if threshold not in evaluated_thresholds:
+        evaluated_thresholds[threshold] = score_threshold(
+            prediction_records,
+            threshold,
+            metric_names,
+            visual_metric,
+        )
+
+    return evaluated_thresholds[threshold]
+
+
+def search_best_threshold(prediction_records, metric_names, visual_metric):
+    low = THRESHOLD_SEARCH_MIN
+    high = THRESHOLD_SEARCH_MAX
+    evaluated_thresholds = {}
+
+    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, low, metric_names, visual_metric)
+    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, high, metric_names, visual_metric)
+
+    for _ in range(THRESHOLD_SEARCH_DEPTH):
+        mid = (low + high) / 2
+        left_mid = (low + mid) / 2
+        right_mid = (mid + high) / 2
+        candidates = [left_mid, mid, right_mid]
+
+        results = [
+            evaluate_threshold_if_needed(
+                evaluated_thresholds,
+                prediction_records,
+                threshold,
+                metric_names,
+                visual_metric,
+            )
+            for threshold in candidates
+        ]
+        best_result = max(results, key=get_mean_selection_score)
+        best_threshold = best_result["threshold"]
+
+        if best_threshold < mid:
+            high = mid
+        elif best_threshold > mid:
+            low = mid
+        else:
+            low = left_mid
+            high = right_mid
+
+    return max(evaluated_thresholds.values(), key=get_mean_selection_score), evaluated_thresholds
+
+
+def summarize_threshold_search(evaluated_thresholds, metric_names):
+    rows = []
+
+    for threshold in sorted(evaluated_thresholds):
+        scores = evaluated_thresholds[threshold]["scores"]
+        row = {"threshold": threshold}
+        for name in metric_names:
+            metric_scores = scores[name]
+            row[f"{name}_mean"] = np.mean(metric_scores) if metric_scores else ""
+        rows.append(row)
+
+    return rows
 
 
 def select_best_worst_samples(sample_scores, limit):
@@ -122,19 +207,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
 
     metric_names = list(METRIC_FUNCTIONS.keys())
     visual_metric = VISUAL_SELECTION_METRIC
-    threshold_candidates = get_threshold_candidates()
-    scores_by_threshold = {
-        threshold: {name: [] for name in metric_names}
-        for threshold in threshold_candidates
-    }
-    rows_by_threshold = {
-        threshold: []
-        for threshold in threshold_candidates
-    }
-    sample_scores_by_threshold = {
-        threshold: []
-        for threshold in threshold_candidates
-    }
+    prediction_records = []
     save_visuals = config["save_eval_visuals"]
     visuals_dir = output_paths["eval_visuals_dir"]
     visuals_limit = config["eval_visuals_limit"]
@@ -157,22 +230,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
 
             for index, pred, mask in zip(indices, preds, masks):
                 monitor.sample(index + 1)
-
-                for threshold in threshold_candidates:
-                    metric_values = compute_all_metrics(pred, mask, threshold=threshold)
-                    sample_scores_by_threshold[threshold].append({
-                        "index": index,
-                        "score": metric_values[visual_metric],
-                    })
-                    for name in metric_names:
-                        scores_by_threshold[threshold][name].append(metric_values[name])
-
-                    row = {"index": index + 1}
-                    row.update({
-                        name: metric_values[name]
-                        for name in metric_names
-                    })
-                    rows_by_threshold[threshold].append(row)
+                prediction_records.append((index, pred, mask))
 
             print_progress(
                 index + 1,
@@ -181,10 +239,15 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
                 suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
             )
 
-    best_threshold = select_best_threshold(scores_by_threshold)
-    scores = scores_by_threshold[best_threshold]
-    rows = rows_by_threshold[best_threshold]
-    sample_scores = sample_scores_by_threshold[best_threshold]
+    best_threshold_result, evaluated_thresholds = search_best_threshold(
+        prediction_records,
+        metric_names,
+        visual_metric,
+    )
+    best_threshold = best_threshold_result["threshold"]
+    scores = best_threshold_result["scores"]
+    rows = best_threshold_result["rows"]
+    sample_scores = best_threshold_result["sample_scores"]
     avg_scores = {
         name: np.mean(metric_scores)
         for name, metric_scores in scores.items()
@@ -194,7 +257,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
 
     print(
         f"Selected prediction threshold: {best_threshold:.2f} "
-        f"by mean {THRESHOLD_SELECTION_METRIC}"
+        f"by adaptive interval search on mean {THRESHOLD_SELECTION_METRIC}"
     )
 
     if save_visuals:
@@ -210,6 +273,11 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
         print(f"Saved evaluation visualizations: {len(selections)}")
 
     append_eval_metric_rows(rows, output_paths["eval_metrics"])
+    append_threshold_search_rows(
+        summarize_threshold_search(evaluated_thresholds, metric_names),
+        output_paths["threshold_search"],
+        metric_names,
+    )
     monitor.stop(total_steps)
 
     return avg_scores

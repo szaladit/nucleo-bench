@@ -1,0 +1,141 @@
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+import torch
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from config import CONFIG
+from evaluation.evaluator import evaluate
+from evaluation.metrics import METRIC_FUNCTIONS
+from evaluation.resource_monitor import ResourceMonitor
+from main import load_pipeline_dataset, save_json
+from models.model_factory import create_model, get_available_model_names
+from training.trainer import load_checkpoint
+from utils.run_paths import CHECKPOINT_FILENAME, CONFIG_SNAPSHOT_FILENAME, RUNS_ROOT, create_run_paths
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as json_file:
+        return json.load(json_file)
+
+
+def resolve_run_dir(run_arg, runs_root=RUNS_ROOT):
+    run_path = Path(run_arg)
+    if run_path.is_dir():
+        return run_path
+
+    candidate = Path(runs_root) / run_arg
+    if candidate.is_dir():
+        return candidate
+
+    raise FileNotFoundError(f"Run directory not found: {run_arg}")
+
+
+def load_run_config(run_dir):
+    config_path = run_dir / CONFIG_SNAPSHOT_FILENAME
+    if not config_path.exists():
+        raise FileNotFoundError(f"Run config snapshot not found: {config_path}")
+
+    config = dict(CONFIG)
+    config.update(read_json(config_path))
+    config["mode"] = ["eval"]
+    config["reevaluated_from_run"] = run_dir.name
+    return config
+
+
+def resolve_checkpoint_path(run_dir):
+    checkpoint_path = run_dir / CHECKPOINT_FILENAME
+    if not checkpoint_path.exists():
+        raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
+
+    return checkpoint_path
+
+
+def build_summary(eval_scores):
+    summary = {"loss_mean": ""}
+    summary.update({
+        f"{name}_mean": eval_scores.get(name, "")
+        for name in METRIC_FUNCTIONS.keys()
+    })
+    summary["prediction_threshold"] = eval_scores.get("prediction_threshold", "")
+    summary["threshold_selection_metric"] = eval_scores.get("threshold_selection_metric", "")
+    return summary
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Run evaluation again for a saved training run checkpoint."
+    )
+    parser.add_argument(
+        "run",
+        help="Run directory path or run ID containing checkpoint.pth and config.json.",
+    )
+    parser.add_argument(
+        "--eval-dataset",
+        default=None,
+        help="Optional evaluation dataset override. Defaults to the dataset stored in the run config.",
+    )
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+
+    try:
+        source_run_dir = resolve_run_dir(args.run)
+        checkpoint_path = resolve_checkpoint_path(source_run_dir)
+        config = load_run_config(source_run_dir)
+    except FileNotFoundError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        sys.exit(1)
+
+    if args.eval_dataset:
+        config["eval_dataset"] = args.eval_dataset
+
+    output_paths = create_run_paths()
+    save_json(config, output_paths["config_snapshot"])
+
+    print("Reevaluating run:", os.path.normpath(source_run_dir))
+    print("Checkpoint:", os.path.normpath(checkpoint_path))
+    print("Eval dataset:", config["eval_dataset"])
+    print("Model:", config["model"])
+    print("Available models:", ", ".join(get_available_model_names()))
+    print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))
+    print("New run output:", output_paths["run_dir"])
+    print()
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = create_model(config).to(device)
+    load_checkpoint(model, checkpoint_path, device)
+    print("Loaded checkpoint:", os.path.normpath(checkpoint_path))
+    print()
+
+    eval_dataset = load_pipeline_dataset(config["eval_dataset"], "eval")
+    print("Eval Started:")
+    print(f"Eval dataset size: {len(eval_dataset)}")
+
+    eval_scores = evaluate(
+        model,
+        eval_dataset,
+        device,
+        output_paths,
+        config,
+        ResourceMonitor,
+    )
+
+    save_json(build_summary(eval_scores), output_paths["summary"])
+
+    print()
+    print("End of reevaluation.")
+    print("Created run:", output_paths["run_dir"])
+
+
+if __name__ == "__main__":
+    main()

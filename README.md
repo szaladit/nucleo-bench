@@ -33,6 +33,8 @@ python tools/compare_runs.py 20260620_100011 20260623_093713 --output generated_
 
 Az elso argumentum a baseline, a masodik a candidate. A riport osszeveti a `summary.json`, `config.json`, `train_metrics.csv`, `eval_metrics.csv`, valamint az eroforras CSV-k tartalmat. A riport vegen automatikus szoveges osszegzes is keszul a harom fo metrika (`dice_mean`, `iou_mean`, `loss_mean`) alapjan.
 
+Az evaluation automatikusan valaszt predikcios thresholdot a `0.30-0.70` tartomanyban, adaptiv intervallum-szukito keresessel. A kivalasztott threshold bekerul a `summary.json` fajlba, a keresesi pontok pedig a `threshold_search.csv` fajlba.
+
 ## Run ujraertekelese
 
 Egy korabbi run checkpointjanak ujraertekelese:

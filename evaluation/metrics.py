@@ -23,19 +23,19 @@ def normalize_metric_names(metric_names):
     return metric_names
 
 
-def compute_metrics(pred, target, metric_names=None):
+def compute_metrics(pred, target, metric_names=None, threshold=0.5):
     if metric_names is None:
         metric_names = METRIC_FUNCTIONS.keys()
 
     metric_names = normalize_metric_names(metric_names)
     return {
-        name: METRIC_FUNCTIONS[name](pred, target)
+        name: METRIC_FUNCTIONS[name](pred, target, threshold=threshold)
         for name in metric_names
     }
 
 
-def compute_all_metrics(pred, target):
+def compute_all_metrics(pred, target, threshold=0.5):
     return {
-        name: metric_function(pred, target)
+        name: metric_function(pred, target, threshold=threshold)
         for name, metric_function in METRIC_FUNCTIONS.items()
     }

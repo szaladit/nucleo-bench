@@ -102,6 +102,32 @@ def save_json(data, path):
         json.dump(data, json_file, indent=4, default=float)
 
 
+def summarize_values(values):
+    if not values:
+        return {"mean": "", "min": "", "max": ""}
+
+    return {
+        "mean": sum(values) / len(values),
+        "min": min(values),
+        "max": max(values),
+    }
+
+
+def build_run_summary(loss_stats, eval_scores):
+    summary = {
+        f"loss_{stat_name}": loss_stats.get(stat_name, "")
+        for stat_name in ["mean", "min", "max"]
+    }
+
+    for name in METRIC_FUNCTIONS.keys():
+        for stat_name in ["mean", "min", "max"]:
+            summary[f"{name}_{stat_name}"] = eval_scores.get(f"{name}_{stat_name}", "")
+
+    summary["prediction_threshold"] = eval_scores.get("prediction_threshold", "")
+    summary["threshold_selection_metric"] = eval_scores.get("threshold_selection_metric", "")
+    return summary
+
+
 def find_latest_checkpoint_run():
     if not os.path.isdir(RUNS_ROOT):
         raise FileNotFoundError(f"Runs directory not found: {RUNS_ROOT}")
@@ -233,7 +259,7 @@ def main():
 
     model = model.to(device)
 
-    train_loss_mean = None
+    train_loss_stats = summarize_values([])
 
     if "train" in modes:
         optimizer = torch.optim.Adam(model.parameters(), lr=config["learning_rate"])
@@ -262,7 +288,7 @@ def main():
         print("Saved checkpoint:", output_paths["checkpoint"])
         if "eval" in modes:
             print()
-        train_loss_mean = sum(epoch_losses) / len(epoch_losses) if epoch_losses else None
+        train_loss_stats = summarize_values(epoch_losses)
 
     if "eval" in modes and "train" not in modes:
         load_checkpoint(model, eval_checkpoint_path, device)
@@ -288,16 +314,7 @@ def main():
             ResourceMonitor,
         )
 
-    summary = {
-        "loss_mean": train_loss_mean if train_loss_mean is not None else "",
-    }
-    summary.update({
-        f"{name}_mean": eval_scores.get(name, "")
-        for name in METRIC_FUNCTIONS.keys()
-    })
-    summary["prediction_threshold"] = eval_scores.get("prediction_threshold", "")
-    summary["threshold_selection_metric"] = eval_scores.get("threshold_selection_metric", "")
-    save_json(summary, output_paths["summary"])
+    save_json(build_run_summary(train_loss_stats, eval_scores), output_paths["summary"])
 
     print()
     print("End of run.")

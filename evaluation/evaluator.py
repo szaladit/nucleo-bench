@@ -122,6 +122,22 @@ def summarize_threshold_search(evaluated_thresholds, metric_names):
     return rows
 
 
+def summarize_metric_scores(scores):
+    summary = {}
+
+    for name, metric_scores in scores.items():
+        if metric_scores:
+            summary[f"{name}_mean"] = np.mean(metric_scores)
+            summary[f"{name}_min"] = min(metric_scores)
+            summary[f"{name}_max"] = max(metric_scores)
+        else:
+            summary[f"{name}_mean"] = ""
+            summary[f"{name}_min"] = ""
+            summary[f"{name}_max"] = ""
+
+    return summary
+
+
 def select_best_worst_samples(sample_scores, limit):
     if not sample_scores or limit <= 0:
         return []
@@ -248,10 +264,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
     scores = best_threshold_result["scores"]
     rows = best_threshold_result["rows"]
     sample_scores = best_threshold_result["sample_scores"]
-    avg_scores = {
-        name: np.mean(metric_scores)
-        for name, metric_scores in scores.items()
-    }
+    avg_scores = summarize_metric_scores(scores)
     avg_scores["prediction_threshold"] = best_threshold
     avg_scores["threshold_selection_metric"] = THRESHOLD_SELECTION_METRIC
 

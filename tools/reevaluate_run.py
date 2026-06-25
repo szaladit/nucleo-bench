@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import os
 import shutil
@@ -16,7 +17,7 @@ from config import CONFIG
 from evaluation.evaluator import evaluate
 from evaluation.metrics import METRIC_FUNCTIONS
 from evaluation.resource_monitor import ResourceMonitor
-from main import load_pipeline_dataset, save_json
+from main import build_run_summary, load_pipeline_dataset, save_json, summarize_values
 from models.model_factory import create_model, get_available_model_names
 from training.trainer import load_checkpoint
 from utils.run_paths import (
@@ -91,23 +92,40 @@ def copy_source_training_artifacts(source_run_dir, output_paths):
     return copied
 
 
-def load_source_loss_mean(source_run_dir):
+def load_source_loss_stats(source_run_dir):
     summary_path = source_run_dir / SUMMARY_FILENAME
-    if not summary_path.exists():
-        return ""
+    loss_stats = summarize_values([])
+    if summary_path.exists():
+        summary = read_json(summary_path)
+        loss_stats = {
+            stat_name: summary.get(f"loss_{stat_name}", "")
+            for stat_name in ["mean", "min", "max"]
+        }
+        if all(value != "" for value in loss_stats.values()):
+            return loss_stats
 
-    return read_json(summary_path).get("loss_mean", "")
+    train_metrics_path = source_run_dir / TRAIN_METRICS_FILENAME
+    if not train_metrics_path.exists():
+        return loss_stats
+
+    losses_by_epoch = {}
+    with open(train_metrics_path, newline="") as csv_file:
+        for row in csv.DictReader(csv_file):
+            loss = row.get("loss", "")
+            if loss != "":
+                losses_by_epoch.setdefault(row.get("epoch", ""), []).append(float(loss))
+
+    epoch_losses = [
+        sum(losses) / len(losses)
+        for losses in losses_by_epoch.values()
+        if losses
+    ]
+
+    return summarize_values(epoch_losses)
 
 
-def build_summary(eval_scores, source_loss_mean):
-    summary = {"loss_mean": source_loss_mean}
-    summary.update({
-        f"{name}_mean": eval_scores.get(name, "")
-        for name in METRIC_FUNCTIONS.keys()
-    })
-    summary["prediction_threshold"] = eval_scores.get("prediction_threshold", "")
-    summary["threshold_selection_metric"] = eval_scores.get("threshold_selection_metric", "")
-    return summary
+def build_summary(eval_scores, source_loss_stats):
+    return build_run_summary(source_loss_stats, eval_scores)
 
 
 def parse_args():
@@ -174,7 +192,7 @@ def main():
         ResourceMonitor,
     )
 
-    save_json(build_summary(eval_scores, load_source_loss_mean(source_run_dir)), output_paths["summary"])
+    save_json(build_summary(eval_scores, load_source_loss_stats(source_run_dir)), output_paths["summary"])
 
     print()
     print("End of reevaluation.")

@@ -8,4 +8,9 @@ def iou_score(pred, target, threshold=0.5, eps=1e-6):
     intersection = (pred & target).sum()
     union = (pred | target).sum()
 
-    return (intersection + eps) / (union + eps)
+    if union == 0:
+        return 1.0
+    if intersection == 0:
+        return 0.0
+
+    return intersection / (union + eps)

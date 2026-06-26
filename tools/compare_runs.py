@@ -22,6 +22,7 @@ TRAIN_METRICS_FILENAME = "train_metrics.csv"
 EVAL_METRICS_FILENAME = "eval_metrics.csv"
 TRAIN_RESOURCE_FILENAME = "train_resource_usage.csv"
 EVAL_RESOURCE_FILENAME = "eval_resource_usage.csv"
+RELATIVE_DELTA_EPS = 1e-8
 
 LOWER_IS_BETTER = {"loss", "loss_mean"}
 HIGHER_IS_BETTER = {"dice", "dice_mean", "iou", "iou_mean"}
@@ -82,7 +83,10 @@ def format_percent(value):
 
 
 def relative_delta(baseline, candidate):
-    if baseline in (None, 0) or candidate is None:
+    if baseline is None or candidate is None:
+        return None
+
+    if abs(baseline) < RELATIVE_DELTA_EPS:
         return None
 
     return ((candidate - baseline) / abs(baseline)) * 100

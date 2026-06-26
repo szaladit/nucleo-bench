@@ -100,6 +100,64 @@ def count_preprocessed_samples(output_dir):
     return len(image_names & mask_names)
 
 
+def _format_image_size(size):
+    width, height = size
+    return f"{height}x{width}"
+
+
+def _read_png_size(directory, filename):
+    path = os.path.join(directory, filename)
+    with Image.open(path) as image:
+        return image.size
+
+
+def validate_preprocessed_sample_sizes(output_dir):
+    image_dir = os.path.join(output_dir, "images")
+    mask_dir = os.path.join(output_dir, "masks")
+    instance_mask_dir = os.path.join(output_dir, "instance_masks")
+
+    image_names = sorted([
+        filename
+        for filename in os.listdir(image_dir)
+        if filename.endswith(".png")
+    ])
+
+    if not image_names:
+        return
+
+    reference_filename = image_names[0]
+    reference_size = _read_png_size(image_dir, reference_filename)
+
+    for filename in image_names:
+        image_size = _read_png_size(image_dir, filename)
+        if image_size != reference_size:
+            raise ValueError(
+                "Preprocessed samples have inconsistent image sizes in "
+                f"{output_dir}. Expected {_format_image_size(reference_size)} "
+                f"from {reference_filename}, but {filename} is "
+                f"{_format_image_size(image_size)}. Enable CONFIG['use_tiling'] "
+                "or regenerate preprocessing with uniform sample sizes."
+            )
+
+        mask_size = _read_png_size(mask_dir, filename)
+        if mask_size != image_size:
+            raise ValueError(
+                "Preprocessed image and mask sizes do not match in "
+                f"{output_dir}. {filename} image is {_format_image_size(image_size)}, "
+                f"but its mask is {_format_image_size(mask_size)}."
+            )
+
+        instance_mask_path = os.path.join(instance_mask_dir, filename)
+        if os.path.exists(instance_mask_path):
+            instance_mask_size = _read_png_size(instance_mask_dir, filename)
+            if instance_mask_size != image_size:
+                raise ValueError(
+                    "Preprocessed image and instance-mask sizes do not match in "
+                    f"{output_dir}. {filename} image is {_format_image_size(image_size)}, "
+                    f"but its instance mask is {_format_image_size(instance_mask_size)}."
+                )
+
+
 def preprocess_dataset(
     dataset,
     output_dir,
@@ -163,5 +221,7 @@ def preprocess_dataset(
     removed_count = remove_empty_annotation_samples(output_dir)
     if show_progress:
         print(f"Removed empty-annotation samples: {removed_count}")
+
+    validate_preprocessed_sample_sizes(output_dir)
 
     return count_preprocessed_samples(output_dir)

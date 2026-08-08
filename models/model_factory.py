@@ -1,7 +1,9 @@
+from models.distancemap_unet import DistanceMapUNet
 from models.unet import UNet
 
 
 MODEL_REGISTRY = {
+    "distancemap_unet": DistanceMapUNet,
     "unet": UNet,
 }
 

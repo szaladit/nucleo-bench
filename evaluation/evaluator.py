@@ -18,6 +18,13 @@ THRESHOLD_SEARCH_DEPTH = 4
 THRESHOLD_SELECTION_METRIC = "dice"
 
 
+def get_nuclei_logits(prediction):
+    if isinstance(prediction, dict):
+        return prediction["nuclei_logits"]
+
+    return prediction
+
+
 def threshold_key(threshold):
     return round(float(threshold), 6)
 
@@ -203,6 +210,7 @@ def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, th
 
             x = image.unsqueeze(0).to(device)
             pred = model(x)
+            pred = get_nuclei_logits(pred)
             pred = torch.sigmoid(pred).cpu().numpy()[0, 0]
 
             output_path = os.path.join(
@@ -242,6 +250,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
         for indices, images, masks in iter_eval_batches(dataset, batch_size):
             x = images.to(device)
             preds = model(x)
+            preds = get_nuclei_logits(preds)
             preds = torch.sigmoid(preds).cpu().numpy()[:, 0]
 
             for index, pred, mask in zip(indices, preds, masks):

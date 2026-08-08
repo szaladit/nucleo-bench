@@ -1,5 +1,7 @@
 import time
 
+import cv2
+import numpy as np
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -22,18 +24,107 @@ class DiceLoss(nn.Module):
         return 1.0 - dice
 
 
-def compute_loss(pred, target):
+def get_nuclei_logits(prediction):
+    if isinstance(prediction, dict):
+        return prediction["nuclei_logits"]
+
+    return prediction
+
+
+def _distance_map_from_instance_mask(instance_mask):
+    instance_mask = np.asarray(instance_mask)
+    distance_map = np.zeros(instance_mask.shape, dtype=np.float32)
+
+    for instance_id in np.unique(instance_mask):
+        if instance_id == 0:
+            continue
+
+        current_instance = (instance_mask == instance_id).astype(np.uint8)
+        current_distance = cv2.distanceTransform(current_instance, cv2.DIST_L2, 5)
+        max_distance = current_distance.max()
+        if max_distance > 0:
+            current_distance = current_distance / max_distance
+        distance_map = np.maximum(distance_map, current_distance)
+
+    return distance_map
+
+
+def build_distance_targets(masks, instance_masks=None):
+    distance_maps = []
+
+    if instance_masks is None:
+        instance_masks = masks
+
+    for index in range(instance_masks.shape[0]):
+        instance_mask = instance_masks[index].detach().cpu().numpy()
+        if instance_mask.ndim == 3:
+            instance_mask = instance_mask[0]
+        distance_maps.append(_distance_map_from_instance_mask(instance_mask))
+
+    distance_maps = np.stack(distance_maps)
+    distance_maps = np.expand_dims(distance_maps, axis=1)
+    return torch.from_numpy(distance_maps).to(
+        device=masks.device,
+        dtype=masks.dtype,
+    )
+
+
+def compute_loss(pred, target, instance_masks=None, distance_loss_weight=1.0):
+    if isinstance(pred, dict):
+        nuclei_logits = pred["nuclei_logits"]
+        distance_logits = pred["distance_logits"]
+        distance_target = build_distance_targets(target, instance_masks)
+
+        nuclei_loss = BCE_LOSS(nuclei_logits, target) + DICE_LOSS(nuclei_logits, target)
+        distance_loss = DISTANCE_LOSS(torch.sigmoid(distance_logits), distance_target)
+        return nuclei_loss + distance_loss_weight * distance_loss
+
     return BCE_LOSS(pred, target) + DICE_LOSS(pred, target)
 
 
 BCE_LOSS = nn.BCEWithLogitsLoss()
 DICE_LOSS = DiceLoss()
+DISTANCE_LOSS = nn.MSELoss()
+
+
+class InstanceTargetDataset:
+    def __init__(self, dataset):
+        self.dataset = dataset
+
+    def __len__(self):
+        return len(self.dataset)
+
+    def __getitem__(self, idx):
+        image, mask = self.dataset[idx]
+        instance_mask = self.dataset.load_instance_mask(idx)
+        if instance_mask is None:
+            instance_mask = mask
+
+        return image, mask, instance_mask
 
 
 def collate_samples(batch):
+    if len(batch[0]) == 3:
+        images, masks, instance_masks = zip(*batch)
+        images = [DEFAULT_INPUT_ADAPTER.prepare_image(image) for image in images]
+        masks = [DEFAULT_INPUT_ADAPTER.prepare_mask(mask) for mask in masks]
+        instance_masks = [
+            DEFAULT_INPUT_ADAPTER.prepare_mask(instance_mask)
+            for instance_mask in instance_masks
+        ]
+        return (
+            torch.stack(images),
+            torch.stack(masks),
+            torch.stack(instance_masks),
+        )
+
     return DEFAULT_INPUT_ADAPTER.prepare_batch(batch)
 
-def create_data_loader(dataset, batch_size, shuffle):
+
+def create_data_loader(dataset, batch_size, shuffle, include_instance_masks=False):
+    if include_instance_masks:
+        dataset = InstanceTargetDataset(dataset)
+
     return DataLoader(
         dataset,
         batch_size=batch_size,
@@ -51,6 +142,7 @@ def train_one_epoch(
     output_paths,
     resource_monitor_cls,
     resource_sample_interval,
+    distance_loss_weight=1.0,
 ):
     model.train()
 
@@ -67,12 +159,24 @@ def train_one_epoch(
 
     print_progress(0, total_steps, prefix="Training batches", suffix="Elapsed Time: 0.0s")
 
-    for step, (images, masks) in enumerate(loader, start=1):
+    for step, batch in enumerate(loader, start=1):
+        if len(batch) == 3:
+            images, masks, instance_masks = batch
+            instance_masks = instance_masks.to(device)
+        else:
+            images, masks = batch
+            instance_masks = None
+
         images = images.to(device)
         masks = masks.to(device)
 
         pred = model(images)
-        loss = compute_loss(pred, masks)
+        loss = compute_loss(
+            pred,
+            masks,
+            instance_masks=instance_masks,
+            distance_loss_weight=distance_loss_weight,
+        )
 
         optimizer.zero_grad()
         loss.backward()

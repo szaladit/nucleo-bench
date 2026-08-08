@@ -165,6 +165,10 @@ def create_pipeline_model():
     return create_model(CONFIG)
 
 
+def uses_instance_targets(config):
+    return config["model"].lower() == "distancemap_unet"
+
+
 def run_preprocessing(config):
     for dataset_name, current_split, role in get_preprocess_requests(config):
         dataset = load_raw_dataset(
@@ -251,6 +255,7 @@ def main():
             train_dataset,
             batch_size=config["train_batch_size"],
             shuffle=True,
+            include_instance_masks=uses_instance_targets(config),
         )
         check_cuda_training_memory(
             create_pipeline_model,
@@ -282,6 +287,7 @@ def main():
                 output_paths,
                 ResourceMonitor,
                 config["resource_sample_interval"],
+                distance_loss_weight=config.get("distance_loss_weight", 1.0),
             )
             epoch_losses.append(epoch_loss)
 

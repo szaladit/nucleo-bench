@@ -3,6 +3,7 @@ import os
 from datasets.consep_parser import ConSepParser
 from datasets.cpm17_parser import CPM17Parser
 from datasets.dataset import Dataset
+from datasets.monusac_parser import MoNuSACParser
 from datasets.monuseg_parser import MoNuSegParser
 from datasets.pannuke_parser import PanNukeParser
 from datasets.preprocessed_parser import PreprocessedParser
@@ -12,9 +13,11 @@ def load_raw_dataset(name, root, split="Train"):
     name = name.lower()
 
     if name == "consep":
-        backend = ConSepParser(root=os.path.join(root, "consep"), split=split)
+        backend = ConSepParser(root=os.path.join(root, "ConSep"), split=split)
     elif name == "monuseg":
-        backend = MoNuSegParser(root=os.path.join(root, "monuseg"))
+        backend = MoNuSegParser(root=os.path.join(root, "MoNuSeg"))
+    elif name == "monusac":
+        backend = MoNuSACParser(root=os.path.join(root, "MoNuSAC"))
     elif name == "cpm17":
         backend = CPM17Parser(root=os.path.join(root, "cpm17"), split=split)
     elif name == "pannuke":

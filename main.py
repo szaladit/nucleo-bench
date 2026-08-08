@@ -56,6 +56,8 @@ def get_role_split(dataset_name, role):
         return "Train" if role == "train" else "Test"
     if dataset_name == "monuseg":
         return "Full"
+    if dataset_name == "monusac":
+        return "Full"
     if dataset_name == "cpm17":
         return "train" if role == "train" else "test"
     if dataset_name == "pannuke":

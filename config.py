@@ -17,13 +17,13 @@ CONFIG = {
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
 
     # training settings
-    "train_dataset": "cpm17",  # Dataset used for model training. Available: consep, monuseg, cpm17, pannuke.
+    "train_dataset": "cpm17",  # Dataset used for model training. Available: consep, monuseg, monusac, cpm17, pannuke.
     "epochs": 100,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
     "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings
-    "eval_dataset": "cpm17",  # Dataset used for model evaluation. Available: consep, monuseg, cpm17, pannuke.
+    "eval_dataset": "cpm17",  # Dataset used for model evaluation. Available: consep, monuseg, monusac, cpm17, pannuke.
     "eval_batch_size": 16,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
     "save_eval_visuals": True,  # Enables saving visual comparison images during evaluation. This helps inspect model predictions beyond numeric metrics.
     "eval_visuals_limit": 4,  # Number of best and worst evaluation samples saved as visualizations.

@@ -166,7 +166,6 @@ def main():
     print("Checkpoint:", os.path.normpath(checkpoint_path))
     print("Eval dataset:", config["eval_dataset"])
     print("Model:", config["model"])
-    print("Available models:", ", ".join(get_available_model_names()))
     print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))
     print("New run output:", output_paths["run_dir"])
     if copied_artifacts:

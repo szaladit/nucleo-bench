@@ -5,7 +5,10 @@ import numpy as np
 import torch
 
 from evaluation.metrics import METRIC_FUNCTIONS, compute_all_metrics
-from evaluation.visualization import save_prediction_visualization
+from evaluation.visualization import (
+    save_distancemap_visualization,
+    save_prediction_visualization,
+)
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from utils.csv_logging import append_eval_metric_rows, append_threshold_search_rows
 from utils.progress import format_elapsed, print_progress
@@ -23,6 +26,13 @@ def get_nuclei_logits(prediction):
         return prediction["nuclei_logits"]
 
     return prediction
+
+
+def get_distance_logits(prediction):
+    if isinstance(prediction, dict):
+        return prediction.get("distance_logits")
+
+    return None
 
 
 def threshold_key(threshold):
@@ -209,21 +219,39 @@ def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, th
             mask = mask.numpy()[0]
 
             x = image.unsqueeze(0).to(device)
-            pred = model(x)
-            pred = get_nuclei_logits(pred)
+            model_output = model(x)
+            pred = get_nuclei_logits(model_output)
             pred = torch.sigmoid(pred).cpu().numpy()[0, 0]
+            distance_logits = get_distance_logits(model_output)
 
             output_path = os.path.join(
                 visuals_dir,
                 f"{selection['prefix']}_sample_{selection['rank']:03d}.png",
             )
-            save_prediction_visualization(
-                original_image,
-                mask,
-                pred,
-                output_path,
-                threshold=threshold,
-            )
+
+            if distance_logits is not None:
+                instance_mask = None
+                if hasattr(dataset, "load_instance_mask"):
+                    instance_mask = dataset.load_instance_mask(selection["index"])
+
+                pred_distance = torch.sigmoid(distance_logits).cpu().numpy()[0, 0]
+                save_distancemap_visualization(
+                    original_image,
+                    mask,
+                    instance_mask,
+                    pred,
+                    pred_distance,
+                    output_path,
+                    threshold=threshold,
+                )
+            else:
+                save_prediction_visualization(
+                    original_image,
+                    mask,
+                    pred,
+                    output_path,
+                    threshold=threshold,
+                )
 
 
 def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls):

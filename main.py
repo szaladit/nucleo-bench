@@ -230,7 +230,6 @@ def main():
     print("Eval dataset:", config["eval_dataset"])
     print("Mode:", ", ".join(modes))
     print("Model:", config["model"])
-    print("Available models:", ", ".join(get_available_model_names()))
     print("Run output:", output_paths["run_dir"])
     if any(mode in modes for mode in ["train", "eval"]):
         print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))

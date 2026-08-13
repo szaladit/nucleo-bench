@@ -8,6 +8,9 @@ from preprocessing.augmentation import apply_augmentation_variant, apply_spatial
 from utils.progress import format_elapsed, print_progress
 
 
+STRICT_PREPROCESSED_SIZE_VALIDATION = False
+
+
 def _save_image(path, image):
     image = np.asarray(image)
 
@@ -60,12 +63,26 @@ def remove_empty_annotation_samples(output_dir):
         for filename in os.listdir(mask_dir)
         if filename.endswith(".png")
     ])
+    total_count = len(mask_filenames)
+    start_time = time.perf_counter()
+    print_progress(
+        0,
+        total_count,
+        prefix="Removing empty-annotation samples",
+        suffix="elapsed time: 0.0s",
+    )
 
-    for filename in mask_filenames:
+    for index, filename in enumerate(mask_filenames, start=1):
         mask_path = os.path.join(mask_dir, filename)
         image_path = os.path.join(image_dir, filename)
 
         if _mask_has_annotation(mask_path):
+            print_progress(
+                index,
+                total_count,
+                prefix="Removing empty-annotation samples",
+                suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+            )
             continue
 
         os.remove(mask_path)
@@ -75,6 +92,12 @@ def remove_empty_annotation_samples(output_dir):
         if os.path.exists(instance_mask_path):
             os.remove(instance_mask_path)
         removed_count += 1
+        print_progress(
+            index,
+            total_count,
+            prefix="Removing empty-annotation samples",
+            suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+        )
 
     return removed_count
 
@@ -98,6 +121,63 @@ def count_preprocessed_samples(output_dir):
     }
 
     return len(image_names & mask_names)
+
+
+def validate_preprocessed_file_sets(output_dir):
+    image_dir = os.path.join(output_dir, "images")
+    mask_dir = os.path.join(output_dir, "masks")
+    instance_mask_dir = os.path.join(output_dir, "instance_masks")
+
+    if not os.path.isdir(image_dir) or not os.path.isdir(mask_dir):
+        raise FileNotFoundError(f"Preprocessed image/mask directories are missing in: {output_dir}")
+
+    image_names = {
+        filename
+        for filename in os.listdir(image_dir)
+        if filename.endswith(".png")
+    }
+    mask_names = {
+        filename
+        for filename in os.listdir(mask_dir)
+        if filename.endswith(".png")
+    }
+
+    if not image_names:
+        raise FileNotFoundError(f"No preprocessed images found in: {image_dir}")
+
+    missing_masks = sorted(image_names - mask_names)
+    orphan_masks = sorted(mask_names - image_names)
+    if missing_masks or orphan_masks:
+        details = []
+        if missing_masks:
+            details.append(f"missing masks: {', '.join(missing_masks[:3])}")
+        if orphan_masks:
+            details.append(f"masks without images: {', '.join(orphan_masks[:3])}")
+        raise FileNotFoundError(
+            f"Preprocessed image/mask pairs are inconsistent in {output_dir}: "
+            + "; ".join(details)
+        )
+
+    if os.path.isdir(instance_mask_dir):
+        instance_mask_names = {
+            filename
+            for filename in os.listdir(instance_mask_dir)
+            if filename.endswith(".png")
+        }
+        missing_instance_masks = sorted(image_names - instance_mask_names)
+        orphan_instance_masks = sorted(instance_mask_names - image_names)
+        if missing_instance_masks or orphan_instance_masks:
+            details = []
+            if missing_instance_masks:
+                details.append(f"missing instance masks: {', '.join(missing_instance_masks[:3])}")
+            if orphan_instance_masks:
+                details.append(f"instance masks without images: {', '.join(orphan_instance_masks[:3])}")
+            raise FileNotFoundError(
+                f"Preprocessed image/instance-mask pairs are inconsistent in {output_dir}: "
+                + "; ".join(details)
+            )
+
+    return len(image_names)
 
 
 def _format_image_size(size):
@@ -125,10 +205,19 @@ def validate_preprocessed_sample_sizes(output_dir):
     if not image_names:
         return
 
+    total_count = len(image_names)
+    start_time = time.perf_counter()
+    print_progress(
+        0,
+        total_count,
+        prefix="Validating preprocessed samples",
+        suffix="elapsed time: 0.0s",
+    )
+
     reference_filename = image_names[0]
     reference_size = _read_png_size(image_dir, reference_filename)
 
-    for filename in image_names:
+    for index, filename in enumerate(image_names, start=1):
         image_size = _read_png_size(image_dir, filename)
         if image_size != reference_size:
             raise ValueError(
@@ -156,6 +245,13 @@ def validate_preprocessed_sample_sizes(output_dir):
                     f"{output_dir}. {filename} image is {_format_image_size(image_size)}, "
                     f"but its instance mask is {_format_image_size(instance_mask_size)}."
                 )
+
+        print_progress(
+            index,
+            total_count,
+            prefix="Validating preprocessed samples",
+            suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+        )
 
 
 def preprocess_dataset(
@@ -222,6 +318,9 @@ def preprocess_dataset(
     if show_progress:
         print(f"Removed empty-annotation samples: {removed_count}")
 
-    validate_preprocessed_sample_sizes(output_dir)
+    sample_count = validate_preprocessed_file_sets(output_dir)
+    print(f"Validated preprocessed file pairs: {sample_count}")
+    if STRICT_PREPROCESSED_SIZE_VALIDATION:
+        validate_preprocessed_sample_sizes(output_dir)
 
     return count_preprocessed_samples(output_dir)

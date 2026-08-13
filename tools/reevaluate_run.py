@@ -17,7 +17,13 @@ from config import CONFIG
 from evaluation.evaluator import evaluate
 from evaluation.metrics import METRIC_FUNCTIONS
 from evaluation.resource_monitor import ResourceMonitor
-from main import build_run_summary, load_pipeline_dataset, save_json, summarize_values
+from main import (
+    build_run_summary,
+    load_pipeline_dataset,
+    save_json,
+    save_run_dataset_manifest_snapshot,
+    summarize_values,
+)
 from models.model_factory import create_model, get_available_model_names
 from training.trainer import load_checkpoint
 from utils.run_paths import (
@@ -161,6 +167,7 @@ def main():
     output_paths = create_run_paths()
     copied_artifacts = copy_source_training_artifacts(source_run_dir, output_paths)
     save_json(config, output_paths["config_snapshot"])
+    save_run_dataset_manifest_snapshot(config, output_paths, roles=("eval",))
 
     print("Reevaluating run:", os.path.normpath(source_run_dir))
     print("Checkpoint:", os.path.normpath(checkpoint_path))

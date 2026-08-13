@@ -8,18 +8,18 @@ CONFIG = {
     "tile_size": 256,  # Height and width of each square tile in pixels. Values divisible by the model downsampling factor avoid shape mismatches.
     "tile_stride": 128,  # Pixel step between neighboring tiles. A smaller stride creates overlap and reduces border artifacts, but increases dataset size.
     # augmentation settings
-    "use_augmentation": True,  # Generates the configured fixed geometric variants during preprocessing for the Train split.
+    "use_augmentation": False,  # Generates the configured fixed geometric variants during preprocessing for the Train split.
     "offline_augmentation_variants": ["original", "hflip", "vflip", "rot90", "rot270"],  # Fixed variants saved during offline preprocessing. This explicitly increases the number of training samples.
 
     # model settings
-    "model": "distancemap_unet",  # Selects the model architecture. Available: distancemap_unet, unet.
+    "model": "unet",  # Selects the model architecture. Available: distancemap_unet, unet.
     "in_channels": 3,  # Number of input image channels. RGB histology images use 3 channels.
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
     "distance_loss_weight": 1.0,  # Weight of the auxiliary distance-map MSE loss used by distancemap_unet.
 
     # training settings
     "train_dataset": "cpm17",  # Dataset used for model training. Available: consep, monuseg, monusac, cpm17, pannuke.
-    "epochs": 1,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
+    "epochs": 50,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
     "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 

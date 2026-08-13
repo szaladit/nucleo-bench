@@ -13,6 +13,7 @@ THRESHOLD_SEARCH_FILENAME = "threshold_search.csv"
 TRAIN_RESOURCE_USAGE_FILENAME = "train_resource_usage.csv"
 EVAL_RESOURCE_USAGE_FILENAME = "eval_resource_usage.csv"
 SUMMARY_FILENAME = "summary.json"
+DATASET_MANIFESTS_FILENAME = "dataset_manifests.json"
 EVAL_VISUALS_DIRNAME = "eval_visuals"
 CHECKPOINT_FILENAME = "checkpoint.pth"
 
@@ -37,6 +38,7 @@ def create_run_paths():
         "train_resource_usage": os.path.join(run_dir, TRAIN_RESOURCE_USAGE_FILENAME),
         "eval_resource_usage": os.path.join(run_dir, EVAL_RESOURCE_USAGE_FILENAME),
         "summary": os.path.join(run_dir, SUMMARY_FILENAME),
+        "dataset_manifests": os.path.join(run_dir, DATASET_MANIFESTS_FILENAME),
         "eval_visuals_dir": os.path.join(run_dir, EVAL_VISUALS_DIRNAME),
         "checkpoint": os.path.join(run_dir, CHECKPOINT_FILENAME),
     }

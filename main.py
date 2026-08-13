@@ -14,6 +14,7 @@ from preprocessing.tiling import TiledDataset
 from training.preflight import CudaMemoryError, check_cuda_training_memory
 from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.dataset_manifest import (
+    build_run_dataset_manifest_snapshot,
     build_split_manifest,
     is_preprocessed_split_current,
     update_dataset_manifest,
@@ -80,11 +81,14 @@ def load_pipeline_dataset(dataset_name, role):
     )
 
 
-def get_preprocess_requests(config):
+def get_preprocess_requests(config, roles=("train", "eval")):
     requests = []
     artifacts = {}
 
     for role, config_key in [("train", "train_dataset"), ("eval", "eval_dataset")]:
+        if role not in roles:
+            continue
+
         dataset_name = config[config_key]
         split = get_role_split(dataset_name, role)
         artifact = (dataset_name.lower(), split)
@@ -176,11 +180,12 @@ def uses_instance_targets(config):
 
 def run_preprocessing(config):
     for dataset_name, current_split, role in get_preprocess_requests(config):
-        dataset = load_raw_dataset(
+        raw_dataset = load_raw_dataset(
             dataset_name,
             DATASET_ROOT,
             current_split,
         )
+        dataset = raw_dataset
         if config["use_tiling"]:
             dataset = TiledDataset(
                 dataset,
@@ -202,6 +207,7 @@ def run_preprocessing(config):
             role,
             variants,
             output_dir,
+            raw_dataset,
         ):
             print(f"Preprocessed split is up to date: {dataset_name} {current_split}")
             print(f"Output directory: {output_dir}")
@@ -226,12 +232,23 @@ def run_preprocessing(config):
                 variants,
                 output_dir,
                 saved_count,
+                raw_dataset,
             ),
         )
 
         print(f"Preprocessed split: {current_split}")
         print(f"Output directory: {output_dir}")
         print(f"Saved samples: {saved_count}\n")
+
+
+def save_run_dataset_manifest_snapshot(config, output_paths, roles):
+    save_json(
+        build_run_dataset_manifest_snapshot(
+            PREPROCESSED_ROOT,
+            get_preprocess_requests(config, roles=roles),
+        ),
+        output_paths["dataset_manifests"],
+    )
 
 
 # -----------------------------
@@ -270,8 +287,20 @@ def main():
 
     if "preprocess" in modes:
         run_preprocessing(config)
+        save_run_dataset_manifest_snapshot(
+            config,
+            output_paths,
+            roles=("train", "eval"),
+        )
         if not any(mode in modes for mode in ["train", "eval"]):
             return
+
+    if any(mode in modes for mode in ["train", "eval"]):
+        active_dataset_roles = tuple(
+            role for role in ("train", "eval")
+            if role in modes
+        )
+        save_run_dataset_manifest_snapshot(config, output_paths, active_dataset_roles)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = create_pipeline_model()

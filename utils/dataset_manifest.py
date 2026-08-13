@@ -22,7 +22,88 @@ def sha256_json(data):
     return hashlib.sha256(stable_json(data).encode("utf-8")).hexdigest()
 
 
-def build_preprocess_fingerprint(config, dataset_name, split, role, variants):
+def unwrap_dataset_backend(dataset):
+    return getattr(dataset, "backend", dataset)
+
+
+def normalize_path(path):
+    return os.path.normcase(os.path.normpath(path))
+
+
+def file_metadata(path):
+    stat = os.stat(path)
+    return {
+        "path": normalize_path(os.path.relpath(path)),
+        "size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+    }
+
+
+def get_source_files(dataset):
+    backend = unwrap_dataset_backend(dataset)
+
+    if hasattr(backend, "samples"):
+        return [
+            path
+            for sample in backend.samples
+            for path in sample
+        ]
+
+    if hasattr(backend, "image_dir") and hasattr(backend, "images"):
+        image_paths = [
+            os.path.join(backend.image_dir, filename)
+            for filename in backend.images
+        ]
+    else:
+        return []
+
+    if hasattr(backend, "label_dir"):
+        label_paths = [
+            os.path.join(backend.label_dir, filename.replace(".png", ".mat"))
+            for filename in backend.images
+        ]
+        return image_paths + label_paths
+
+    if hasattr(backend, "ann_dir"):
+        annotation_paths = [
+            os.path.join(
+                backend.ann_dir,
+                os.path.splitext(filename)[0] + ".xml",
+            )
+            for filename in backend.images
+        ]
+        return image_paths + annotation_paths
+
+    if hasattr(backend, "mask_dir"):
+        mask_paths = [
+            os.path.join(backend.mask_dir, filename)
+            for filename in backend.images
+        ]
+        return image_paths + mask_paths
+
+    return image_paths
+
+
+def build_source_metadata(dataset):
+    source_files = sorted(
+        {
+            normalize_path(path)
+            for path in get_source_files(dataset)
+            if os.path.exists(path)
+        }
+    )
+    return [file_metadata(path) for path in source_files]
+
+
+def build_source_metadata_summary(dataset):
+    source_metadata = build_source_metadata(dataset)
+    return {
+        "source_file_count": len(source_metadata),
+        "source_metadata_hash": sha256_json(source_metadata),
+    }
+
+
+def build_preprocess_fingerprint(config, dataset_name, split, role, variants, source_metadata_summary):
     return {
         "dataset": dataset_name.lower(),
         "split": split,
@@ -31,11 +112,21 @@ def build_preprocess_fingerprint(config, dataset_name, split, role, variants):
         "tile_size": int(config["tile_size"]) if config["use_tiling"] else None,
         "tile_stride": int(config["tile_stride"]) if config["use_tiling"] else None,
         "variants": list(variants),
+        "source_file_count": source_metadata_summary["source_file_count"],
+        "source_metadata_hash": source_metadata_summary["source_metadata_hash"],
     }
 
 
-def build_split_manifest(config, dataset_name, split, role, variants, output_dir, sample_count):
-    fingerprint = build_preprocess_fingerprint(config, dataset_name, split, role, variants)
+def build_split_manifest(config, dataset_name, split, role, variants, output_dir, sample_count, source_dataset):
+    source_metadata_summary = build_source_metadata_summary(source_dataset)
+    fingerprint = build_preprocess_fingerprint(
+        config,
+        dataset_name,
+        split,
+        role,
+        variants,
+        source_metadata_summary,
+    )
     return {
         "fingerprint": fingerprint,
         "fingerprint_hash": sha256_json(fingerprint),
@@ -82,13 +173,42 @@ def update_dataset_manifest(preprocessed_root, dataset_name, split, split_manife
     save_dataset_manifest(preprocessed_root, dataset_name, manifest)
 
 
-def is_preprocessed_split_current(preprocessed_root, dataset_name, split, config, role, variants, output_dir):
+def get_split_manifest(preprocessed_root, dataset_name, split):
+    manifest = load_dataset_manifest(preprocessed_root, dataset_name)
+    return manifest.get("splits", {}).get(split)
+
+
+def build_run_dataset_manifest_snapshot(preprocessed_root, requests):
+    snapshot = {
+        "manifest_version": MANIFEST_VERSION,
+        "datasets": {},
+    }
+
+    for dataset_name, split, role in requests:
+        split_manifest = get_split_manifest(preprocessed_root, dataset_name, split)
+        snapshot["datasets"][role] = {
+            "dataset": dataset_name.lower(),
+            "split": split,
+            "manifest": split_manifest,
+        }
+
+    return snapshot
+
+
+def is_preprocessed_split_current(preprocessed_root, dataset_name, split, config, role, variants, output_dir, source_dataset):
     manifest = load_dataset_manifest(preprocessed_root, dataset_name)
     split_manifest = manifest.get("splits", {}).get(split)
     if not split_manifest:
         return False
 
-    desired_fingerprint = build_preprocess_fingerprint(config, dataset_name, split, role, variants)
+    desired_fingerprint = build_preprocess_fingerprint(
+        config,
+        dataset_name,
+        split,
+        role,
+        variants,
+        build_source_metadata_summary(source_dataset),
+    )
     if split_manifest.get("fingerprint_hash") != sha256_json(desired_fingerprint):
         return False
 

@@ -1,9 +1,11 @@
 import os
 import time
 
+import cv2
 import numpy as np
 import torch
 
+from evaluation.instance_metrics import compute_instance_metrics
 from evaluation.metrics import METRIC_FUNCTIONS, compute_all_metrics
 from evaluation.visualization import (
     save_distancemap_visualization,
@@ -19,6 +21,8 @@ THRESHOLD_SEARCH_MIN = 0.00
 THRESHOLD_SEARCH_MAX = 1.00
 THRESHOLD_SEARCH_DEPTH = 4
 THRESHOLD_SELECTION_METRIC = "dice"
+DEFAULT_INSTANCE_MARKER_THRESHOLD = 0.35
+DEFAULT_INSTANCE_MIN_SIZE = 8
 
 
 def get_nuclei_logits(prediction):
@@ -44,25 +48,146 @@ def get_mean_selection_score(result):
     return np.mean(scores) if scores else float("-inf")
 
 
-def score_threshold(prediction_records, threshold, metric_names, visual_metric):
+def remove_small_instances(instance_mask, min_size):
+    if min_size <= 0:
+        return relabel_instances(instance_mask)
+
+    cleaned = np.zeros_like(instance_mask, dtype=np.int32)
+    next_id = 1
+
+    for instance_id in np.unique(instance_mask):
+        if instance_id == 0:
+            continue
+
+        instance_pixels = instance_mask == instance_id
+        if int(instance_pixels.sum()) < min_size:
+            continue
+
+        cleaned[instance_pixels] = next_id
+        next_id += 1
+
+    return cleaned
+
+
+def relabel_instances(instance_mask):
+    relabeled = np.zeros_like(instance_mask, dtype=np.int32)
+    next_id = 1
+
+    for instance_id in np.unique(instance_mask):
+        if instance_id == 0:
+            continue
+
+        relabeled[instance_mask == instance_id] = next_id
+        next_id += 1
+
+    return relabeled
+
+
+def build_connected_component_instances(pred, threshold, min_size):
+    foreground = (pred > threshold).astype(np.uint8)
+    _, labels = cv2.connectedComponents(foreground)
+    return remove_small_instances(labels, min_size)
+
+
+def build_watershed_instances(pred, distance_pred, threshold, marker_threshold, min_size):
+    foreground = (pred > threshold).astype(np.uint8)
+    if foreground.max() == 0:
+        return np.zeros_like(foreground, dtype=np.int32)
+
+    distance_pred = np.asarray(distance_pred, dtype=np.float32)
+    marker_mask = ((distance_pred > marker_threshold) & (foreground > 0)).astype(np.uint8)
+    marker_count, markers = cv2.connectedComponents(marker_mask)
+
+    if marker_count <= 1:
+        return build_connected_component_instances(pred, threshold, min_size)
+
+    markers = markers.astype(np.int32)
+    unknown = ((foreground > 0) & (markers == 0)).astype(np.uint8)
+    watershed_markers = markers + 1
+    watershed_markers[foreground == 0] = 0
+    watershed_markers[unknown > 0] = 0
+
+    image = np.stack([
+        (foreground * 255).astype(np.uint8),
+        (np.clip(distance_pred, 0.0, 1.0) * 255).astype(np.uint8),
+        np.zeros_like(foreground, dtype=np.uint8),
+    ], axis=2)
+
+    watershed_labels = cv2.watershed(image, watershed_markers)
+    instance_mask = np.where(watershed_labels > 1, watershed_labels - 1, 0)
+    instance_mask[foreground == 0] = 0
+    return remove_small_instances(instance_mask, min_size)
+
+
+def build_pred_instance_mask(record, threshold, config):
+    min_size = int(config.get("instance_min_size", DEFAULT_INSTANCE_MIN_SIZE))
+    distance_pred = record.get("distance_pred")
+
+    if distance_pred is None:
+        return build_connected_component_instances(record["pred"], threshold, min_size)
+
+    marker_threshold = float(
+        config.get("instance_marker_threshold", DEFAULT_INSTANCE_MARKER_THRESHOLD)
+    )
+    return build_watershed_instances(
+        record["pred"],
+        distance_pred,
+        threshold,
+        marker_threshold,
+        min_size,
+    )
+
+
+def compute_instance_metric_values(record, threshold, config):
+    true_instance_mask = record.get("instance_mask")
+    if true_instance_mask is None:
+        return {}
+
+    true_instance_mask = np.asarray(true_instance_mask)
+    target_shape = record["mask"].shape
+    if true_instance_mask.shape != target_shape:
+        true_instance_mask = cv2.resize(
+            true_instance_mask.astype(np.int32),
+            (target_shape[1], target_shape[0]),
+            interpolation=cv2.INTER_NEAREST,
+        )
+
+    pred_instance_mask = build_pred_instance_mask(record, threshold, config)
+    return compute_instance_metrics(pred_instance_mask, true_instance_mask)
+
+
+def score_threshold(prediction_records, threshold, metric_names, visual_metric, config):
     threshold = threshold_key(threshold)
     scores = {name: [] for name in metric_names}
     rows = []
     sample_scores = []
 
-    for index, pred, mask in prediction_records:
+    for record in prediction_records:
+        index = record["index"]
+        pred = record["pred"]
+        mask = record["mask"]
         metric_values = compute_all_metrics(pred, mask, threshold=threshold)
+        metric_values.update(compute_instance_metric_values(record, threshold, config))
         sample_scores.append({
             "index": index,
             "score": metric_values[visual_metric],
         })
+        for name, value in metric_values.items():
+            scores.setdefault(name, [])
+            scores[name].append(value)
+
         for name in metric_names:
-            scores[name].append(metric_values[name])
+            scores.setdefault(name, [])
+            if name not in metric_values:
+                scores[name].append("")
+
+        for name in sorted(set(scores) - set(metric_values)):
+            scores[name].append("")
 
         row = {"index": index + 1}
         row.update({
             name: metric_values[name]
-            for name in metric_names
+            for name in sorted(metric_values)
         })
         rows.append(row)
 
@@ -74,7 +199,7 @@ def score_threshold(prediction_records, threshold, metric_names, visual_metric):
     }
 
 
-def evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, threshold, metric_names, visual_metric):
+def evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, threshold, metric_names, visual_metric, config):
     threshold = threshold_key(threshold)
     if threshold not in evaluated_thresholds:
         evaluated_thresholds[threshold] = score_threshold(
@@ -82,18 +207,19 @@ def evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, thres
             threshold,
             metric_names,
             visual_metric,
+            config,
         )
 
     return evaluated_thresholds[threshold]
 
 
-def search_best_threshold(prediction_records, metric_names, visual_metric):
+def search_best_threshold(prediction_records, metric_names, visual_metric, config):
     low = THRESHOLD_SEARCH_MIN
     high = THRESHOLD_SEARCH_MAX
     evaluated_thresholds = {}
 
-    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, low, metric_names, visual_metric)
-    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, high, metric_names, visual_metric)
+    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, low, metric_names, visual_metric, config)
+    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, high, metric_names, visual_metric, config)
 
     for _ in range(THRESHOLD_SEARCH_DEPTH):
         mid = (low + high) / 2
@@ -108,6 +234,7 @@ def search_best_threshold(prediction_records, metric_names, visual_metric):
                 threshold,
                 metric_names,
                 visual_metric,
+                config,
             )
             for threshold in candidates
         ]
@@ -277,13 +404,28 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
     with torch.no_grad():
         for indices, images, masks in iter_eval_batches(dataset, batch_size):
             x = images.to(device)
-            preds = model(x)
-            preds = get_nuclei_logits(preds)
-            preds = torch.sigmoid(preds).cpu().numpy()[:, 0]
+            model_output = model(x)
+            nuclei_preds = get_nuclei_logits(model_output)
+            nuclei_preds = torch.sigmoid(nuclei_preds).cpu().numpy()[:, 0]
+            distance_logits = get_distance_logits(model_output)
+            distance_preds = None
+            if distance_logits is not None:
+                distance_preds = torch.sigmoid(distance_logits).cpu().numpy()[:, 0]
 
-            for index, pred, mask in zip(indices, preds, masks):
+            for batch_item_index, (index, pred, mask) in enumerate(zip(indices, nuclei_preds, masks)):
                 monitor.sample(index + 1)
-                prediction_records.append((index, pred, mask))
+                record = {
+                    "index": index,
+                    "pred": pred,
+                    "mask": mask,
+                    "instance_mask": None,
+                    "distance_pred": None,
+                }
+                if hasattr(dataset, "load_instance_mask"):
+                    record["instance_mask"] = dataset.load_instance_mask(index)
+                if distance_preds is not None:
+                    record["distance_pred"] = distance_preds[batch_item_index]
+                prediction_records.append(record)
 
             print_progress(
                 index + 1,
@@ -296,6 +438,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
         prediction_records,
         metric_names,
         visual_metric,
+        config,
     )
     best_threshold = best_threshold_result["threshold"]
     scores = best_threshold_result["scores"]

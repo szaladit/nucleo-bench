@@ -68,6 +68,10 @@ def get_role_split(dataset_name, role):
         return "train" if role == "train" else "test"
     if dataset_name == "pannuke":
         return "train" if role == "train" else "validate"
+    if dataset_name == "lizard":
+        return "Full"
+    if dataset_name == "nuinsseg":
+        return "Full"
 
     raise ValueError(f"Unknown dataset: {dataset_name}")
 

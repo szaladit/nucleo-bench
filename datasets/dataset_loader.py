@@ -3,8 +3,10 @@ import os
 from datasets.consep_parser import ConSepParser
 from datasets.cpm17_parser import CPM17Parser
 from datasets.dataset import Dataset
+from datasets.lizard_parser import LizardParser
 from datasets.monusac_parser import MoNuSACParser
 from datasets.monuseg_parser import MoNuSegParser
+from datasets.nuinsseg_parser import NuInsSegParser
 from datasets.pannuke_parser import PanNukeParser
 from datasets.preprocessed_parser import PreprocessedParser
 
@@ -22,6 +24,10 @@ def load_raw_dataset(name, root, split="Train"):
         backend = CPM17Parser(root=os.path.join(root, "cpm17"), split=split)
     elif name == "pannuke":
         backend = PanNukeParser(root=os.path.join(root, "PanNuke"), split=split)
+    elif name == "lizard":
+        backend = LizardParser(root=os.path.join(root, "Lizard"))
+    elif name == "nuinsseg":
+        backend = NuInsSegParser(root=os.path.join(root, "NuInsSeg"))
     else:
         raise ValueError(f"Unknown dataset: {name}")
 

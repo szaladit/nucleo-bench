@@ -1,9 +1,11 @@
 import json
 import os
+import random
 import sys
 
 import torch
 
+from datasets.dataset import DatasetSubset
 from datasets.dataset_loader import load_preprocessed_dataset, load_raw_dataset
 from models.model_factory import create_model, get_available_model_names
 from evaluation.evaluator import evaluate
@@ -27,6 +29,11 @@ from utils.run_paths import (
     create_run_paths,
 )
 from config import CONFIG
+
+
+UNSPLIT_DATASETS = {"monuseg", "monusac", "lizard", "nuinsseg"}
+DEFAULT_GENERATED_TRAIN_RATIO = 0.8
+DEFAULT_SPLIT_SEED = 42
 
 
 def normalize_modes(mode):
@@ -55,7 +62,7 @@ def normalize_modes(mode):
     return ordered_modes
 
 
-def get_role_split(dataset_name, role):
+def get_native_role_split(dataset_name, role):
     dataset_name = dataset_name.lower()
 
     if dataset_name == "consep":
@@ -76,8 +83,67 @@ def get_role_split(dataset_name, role):
     raise ValueError(f"Unknown dataset: {dataset_name}")
 
 
-def load_pipeline_dataset(dataset_name, role):
-    split = get_role_split(dataset_name, role)
+def uses_generated_train_eval_split(config, dataset_name):
+    dataset_name = dataset_name.lower()
+    return (
+        dataset_name in UNSPLIT_DATASETS
+        and config["train_dataset"].lower() == dataset_name
+        and config["eval_dataset"].lower() == dataset_name
+    )
+
+
+def get_role_split(dataset_name, role, config=None):
+    dataset_name = dataset_name.lower()
+    if config is not None and uses_generated_train_eval_split(config, dataset_name):
+        return "train" if role == "train" else "eval"
+
+    return get_native_role_split(dataset_name, role)
+
+
+def get_raw_dataset_split(dataset_name, role, config):
+    dataset_name = dataset_name.lower()
+    if uses_generated_train_eval_split(config, dataset_name):
+        return "Full"
+
+    return get_native_role_split(dataset_name, role)
+
+
+def get_generated_split_indices(dataset_length, role, config):
+    indices = list(range(dataset_length))
+    rng = random.Random(DEFAULT_SPLIT_SEED)
+    rng.shuffle(indices)
+
+    train_ratio = DEFAULT_GENERATED_TRAIN_RATIO
+    if not 0 < train_ratio < 1:
+        raise ValueError("DEFAULT_GENERATED_TRAIN_RATIO must be between 0 and 1.")
+
+    train_count = int(dataset_length * train_ratio)
+    if dataset_length > 1:
+        train_count = min(max(train_count, 1), dataset_length - 1)
+
+    if role == "train":
+        return sorted(indices[:train_count])
+    if role == "eval":
+        return sorted(indices[train_count:])
+
+    raise ValueError(f"Unknown split role: {role}")
+
+
+def apply_generated_split_if_needed(dataset, dataset_name, role, config):
+    if not uses_generated_train_eval_split(config, dataset_name):
+        return dataset
+
+    return DatasetSubset(
+        dataset,
+        get_generated_split_indices(len(dataset), role, config),
+    )
+
+
+def load_pipeline_dataset(dataset_name, role, config=None):
+    if config is None:
+        config = CONFIG
+
+    split = get_role_split(dataset_name, role, config)
     return load_preprocessed_dataset(
         dataset_name,
         PREPROCESSED_ROOT,
@@ -94,7 +160,7 @@ def get_preprocess_requests(config, roles=("train", "eval")):
             continue
 
         dataset_name = config[config_key]
-        split = get_role_split(dataset_name, role)
+        split = get_role_split(dataset_name, role, config)
         artifact = (dataset_name.lower(), split)
 
         if artifact in artifacts:
@@ -184,10 +250,17 @@ def uses_instance_targets(config):
 
 def run_preprocessing(config):
     for dataset_name, current_split, role in get_preprocess_requests(config):
+        raw_split = get_raw_dataset_split(dataset_name, role, config)
         raw_dataset = load_raw_dataset(
             dataset_name,
             DATASET_ROOT,
-            current_split,
+            raw_split,
+        )
+        raw_dataset = apply_generated_split_if_needed(
+            raw_dataset,
+            dataset_name,
+            role,
+            config,
         )
         dataset = raw_dataset
         if config["use_tiling"]:
@@ -315,6 +388,7 @@ def main():
         train_dataset = load_pipeline_dataset(
             config["train_dataset"],
             "train",
+            config,
         )
         train_loader = create_data_loader(
             train_dataset,
@@ -373,6 +447,7 @@ def main():
         eval_dataset = load_pipeline_dataset(
             config["eval_dataset"],
             "eval",
+            config,
         )
 
         print("Eval Started:")

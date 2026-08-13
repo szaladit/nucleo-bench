@@ -39,7 +39,58 @@ def file_metadata(path):
     }
 
 
+def get_indexed_source_files(dataset, indices):
+    backend = unwrap_dataset_backend(dataset)
+
+    if hasattr(backend, "samples"):
+        return [
+            path
+            for index in indices
+            for path in backend.samples[index]
+        ]
+
+    if hasattr(backend, "image_dir") and hasattr(backend, "images"):
+        image_paths = [
+            os.path.join(backend.image_dir, backend.images[index])
+            for index in indices
+        ]
+    else:
+        return []
+
+    if hasattr(backend, "label_dir"):
+        label_paths = [
+            os.path.join(
+                backend.label_dir,
+                backend.images[index].replace(".png", ".mat"),
+            )
+            for index in indices
+        ]
+        return image_paths + label_paths
+
+    if hasattr(backend, "ann_dir"):
+        annotation_paths = [
+            os.path.join(
+                backend.ann_dir,
+                os.path.splitext(backend.images[index])[0] + ".xml",
+            )
+            for index in indices
+        ]
+        return image_paths + annotation_paths
+
+    if hasattr(backend, "mask_dir"):
+        mask_paths = [
+            os.path.join(backend.mask_dir, backend.images[index])
+            for index in indices
+        ]
+        return image_paths + mask_paths
+
+    return image_paths
+
+
 def get_source_files(dataset):
+    if hasattr(dataset, "dataset") and hasattr(dataset, "indices"):
+        return get_indexed_source_files(dataset.dataset, dataset.indices)
+
     backend = unwrap_dataset_backend(dataset)
 
     if hasattr(backend, "samples"):

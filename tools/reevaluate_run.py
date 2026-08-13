@@ -185,7 +185,7 @@ def main():
     print("Loaded checkpoint:", os.path.normpath(checkpoint_path))
     print()
 
-    eval_dataset = load_pipeline_dataset(config["eval_dataset"], "eval")
+    eval_dataset = load_pipeline_dataset(config["eval_dataset"], "eval", config)
     print("Eval Started:")
     print(f"Eval dataset size: {len(eval_dataset)}")
 

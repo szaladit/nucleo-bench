@@ -13,6 +13,11 @@ from preprocessing.preprocess_dataset import preprocess_dataset
 from preprocessing.tiling import TiledDataset
 from training.preflight import CudaMemoryError, check_cuda_training_memory
 from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
+from utils.dataset_manifest import (
+    build_split_manifest,
+    is_preprocessed_split_current,
+    update_dataset_manifest,
+)
 from utils.run_paths import (
     CHECKPOINT_FILENAME,
     DATASET_ROOT,
@@ -189,11 +194,39 @@ def run_preprocessing(config):
             variants = ["original"]
 
         output_dir = os.path.join(PREPROCESSED_ROOT, dataset_name.lower(), current_split)
+        if is_preprocessed_split_current(
+            PREPROCESSED_ROOT,
+            dataset_name,
+            current_split,
+            config,
+            role,
+            variants,
+            output_dir,
+        ):
+            print(f"Preprocessed split is up to date: {dataset_name} {current_split}")
+            print(f"Output directory: {output_dir}")
+            print("Skipping preprocessing.\n")
+            continue
+
         saved_count = preprocess_dataset(
             dataset,
             output_dir,
             variants=variants,
             progress_prefix=f"Preprocessing {dataset_name.title()} Dataset",
+        )
+        update_dataset_manifest(
+            PREPROCESSED_ROOT,
+            dataset_name,
+            current_split,
+            build_split_manifest(
+                config,
+                dataset_name,
+                current_split,
+                role,
+                variants,
+                output_dir,
+                saved_count,
+            ),
         )
 
         print(f"Preprocessed split: {current_split}")

@@ -200,9 +200,15 @@ def build_run_summary(loss_stats, eval_scores):
         for stat_name in ["mean", "min", "max"]
     }
 
-    for name in METRIC_FUNCTIONS.keys():
+    metric_names = sorted({
+        key.rsplit("_", 1)[0]
+        for key in eval_scores
+        if key.endswith(("_mean", "_min", "_max"))
+    })
+    for name in metric_names:
         for stat_name in ["mean", "min", "max"]:
-            summary[f"{name}_{stat_name}"] = eval_scores.get(f"{name}_{stat_name}", "")
+            metric_key = f"{name}_{stat_name}"
+            summary[metric_key] = eval_scores.get(metric_key, "")
 
     summary["prediction_threshold"] = eval_scores.get("prediction_threshold", "")
     summary["threshold_selection_metric"] = eval_scores.get("threshold_selection_metric", "")

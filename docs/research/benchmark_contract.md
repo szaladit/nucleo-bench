@@ -4,7 +4,7 @@ This document defines the working contract for the thesis benchmark framework. I
 
 ## Thesis Goal
 
-The thesis compares multiple nuclei segmentation pipelines on digitized H&E pathology images under controlled conditions. The goal is not to find a single universally best model, but to understand the accuracy, robustness, runtime, memory, and integration trade-offs between different segmentation approaches.
+The thesis compares multiple nuclei segmentation pipelines on digitized H&E pathology images under controlled conditions. The goal is not to find a single universally best model, but to understand the accuracy, robustness, runtime, memory, and integration trade-offs between different segmentation approaches. The final goal is to design a custom segmentation pipeline for a specific, well-reasoned use case, and to justify that design with controlled benchmark evidence.
 
 The expected research arc is:
 
@@ -27,10 +27,10 @@ Initial target baselines:
    - Binary semantic nuclei segmentation.
    - Simple CNN baseline.
 
-2. Instance-based U-Net
-   - U-Net-derived model or pipeline that produces instance masks.
-   - Candidate representations: nucleus plus boundary, distance map, HV map, or watershed-ready maps.
-   - Should stay close enough to U-Net to make the comparison meaningful.
+2. DistanceMap U-Net
+   - U-Net-derived model that predicts a semantic nucleus mask and a distance-map representation.
+   - Instance masks are derived from the distance-map branch with watershed postprocessing.
+   - This is the first implemented instance-aware U-Net baseline and should stay close enough to U-Net to make the comparison meaningful.
 
 3. StarDist
    - Instance segmentation with star-convex object representation.
@@ -52,14 +52,9 @@ Initial target baselines:
 Currently fixed:
 
 - CoNSeP
+- CPM17
 - PanNuke
-
-Third dataset candidate:
-
-- MoNuSAC is the strongest current local candidate because it is already available in the workspace, has instance XML annotations, and is richer than MoNuSeg.
-
-Still worth checking before final thesis lock-in:
-
+- MoNuSAC
 - MoNuSeg
 - NuInsSeg
 - Lizard
@@ -85,17 +80,26 @@ Current project behavior:
 - CoNSeP: `Train` for training, `Test` for evaluation.
 - PanNuke: `train` for training, `validate` for evaluation.
 - CPM17: `train` for training, `test` for evaluation.
-- MoNuSeg: `Full`.
-- MoNuSAC: `Full`.
+- MoNuSeg: `Full`, with generated train/eval split when needed.
+- MoNuSAC: `Full`, with generated train/eval split when needed.
+- Lizard: `Full`, with generated train/eval split when needed.
+- NuInsSeg: `Full`, with generated train/eval split when needed.
 
-Datasets with only a `Full` role must not be used as both training and evaluation data without an explicitly designed split policy. The current leakage guard should stay in place until a research-compatible split is chosen.
+For datasets that only expose a `Full` role, the current policy is:
+
+- if the same unsplit dataset is selected for both training and evaluation, create a deterministic generated split;
+- use 80% of the source samples for training and 20% for evaluation;
+- use a fixed split seed (`42`) to make the split reproducible;
+- keep this as a train/eval split for now, not a train/validation/test split.
+
+The leakage guard should still prevent accidental reuse of the exact same source samples across train and evaluation roles. A real validation/test separation can be introduced later, before final thesis-level hyperparameter tuning.
 
 ## Fixed Benchmark Conditions
 
 The benchmark should keep these shared where possible:
 
 - selected datasets
-- train/validation/test samples
+- train/evaluation/test sample policy
 - hardware environment
 - evaluation implementation
 - metric definitions
@@ -103,8 +107,12 @@ The benchmark should keep these shared where possible:
 - logging structure
 - patch size, initially `256 x 256`
 - random seed strategy
+- generated split policy
+- dataset manifest and preprocessing-cache policy
 
 The current development seed can be fixed. For final comparisons, use multiple seeds only if the compute budget makes it realistic.
+
+The preprocessed dataset directory is treated as a reusable cache. Reproducibility comes from the saved run config and dataset manifests, not from storing a full private copy of every preprocessed dataset for every run. A preprocessing cache may be reused only when the stored dataset manifest matches the requested dataset, split, preprocessing, tiling, and source-file metadata.
 
 ## Allowed Pipeline Differences
 
@@ -189,12 +197,13 @@ Instance segmentation:
 
 - AJI
 - PQ
+- SQ
+- DQ
+- TP / FP / FN
 
 Detection / object level:
 
-- precision
-- recall
-- F1
+- precision, recall, and F1 can be derived from object-level TP / FP / FN when needed
 
 Computational performance:
 
@@ -215,6 +224,14 @@ Stability:
 - mean and standard deviation across seeds if feasible
 
 Integration should be documented qualitatively, not collapsed into a fake numeric score.
+
+Current implementation status:
+
+- semantic Dice and IoU are implemented and summarized;
+- instance AJI, PQ, SQ, DQ, TP, FP, and FN are implemented in evaluation;
+- run summaries aggregate all available evaluation metrics;
+- old runs may need reevaluation before instance metrics appear in their `summary.json` files;
+- comparison reports must respect metric direction, for example higher AJI/PQ/SQ/DQ is better, while lower FP/FN/loss is better.
 
 ## Better Pipeline Definition
 
@@ -291,7 +308,8 @@ The shared parts should be:
 - metric implementations,
 - run logging,
 - artifact format,
-- result comparison.
+- result comparison,
+- dataset manifest creation and cache validation.
 
 Model-specific parts should remain swappable:
 
@@ -302,11 +320,12 @@ Model-specific parts should remain swappable:
 
 ## Next Decisions
 
-1. Finalize the third dataset.
-2. Create a dataset inventory table.
-3. Define the instance U-Net pipeline precisely.
-4. Decide the first instance metrics to implement.
-5. Check official implementations for StarDist, HoVer-Net, Cellpose, and CellViT.
-6. Define the common result object in code.
-7. Extend run summaries for instance and resource metrics.
-8. Only then start the full multi-baseline benchmark implementation.
+1. Create a dataset inventory table for CoNSeP, CPM17, PanNuke, MoNuSeg, MoNuSAC, Lizard, and NuInsSeg.
+2. Reevaluate representative old runs so their summaries contain the current instance metrics.
+3. Decide how postprocessing parameters may be tuned without leaking evaluation-set information.
+4. Add derived detection precision, recall, and F1 if they are useful for interpretation.
+5. Keep U-Net and DistanceMap U-Net as the first controlled comparison pair.
+6. Run CellViT first through its released/native pipeline, then decide whether deeper framework integration is justified.
+7. Check official implementations for StarDist, HoVer-Net, Cellpose, and CellViT before selecting the next baseline.
+8. Define the common result object in code once at least two native instance pipelines have been examined.
+9. Extend resource summaries if runtime, RAM, and GPU measurements are stable enough for thesis-level comparison.

@@ -24,9 +24,31 @@ TRAIN_RESOURCE_FILENAME = "train_resource_usage.csv"
 EVAL_RESOURCE_FILENAME = "eval_resource_usage.csv"
 RELATIVE_DELTA_EPS = 1e-8
 
-LOWER_IS_BETTER = {"loss", "loss_mean"}
-HIGHER_IS_BETTER = {"dice", "dice_mean", "iou", "iou_mean"}
-KEY_METRICS = ["dice_mean", "iou_mean", "loss_mean"]
+LOWER_IS_BETTER = {
+    "loss",
+    "loss_mean",
+    "fn",
+    "fn_mean",
+    "fp",
+    "fp_mean",
+}
+HIGHER_IS_BETTER = {
+    "aji",
+    "aji_mean",
+    "dice",
+    "dice_mean",
+    "dq",
+    "dq_mean",
+    "iou",
+    "iou_mean",
+    "pq",
+    "pq_mean",
+    "sq",
+    "sq_mean",
+    "tp",
+    "tp_mean",
+}
+KEY_METRICS = ["dice_mean", "iou_mean", "aji_mean", "pq_mean", "loss_mean"]
 
 
 def read_json_if_exists(path):
@@ -100,6 +122,9 @@ def direction_for_metric(name, delta):
 
     if delta == 0:
         return "same"
+
+    if metric_key.endswith("_count"):
+        return "different"
 
     if metric_key in LOWER_IS_BETTER or metric_key.endswith("_loss"):
         return "better" if delta < 0 else "worse"

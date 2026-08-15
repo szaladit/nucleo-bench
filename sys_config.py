@@ -1,0 +1,78 @@
+# Root directories used by the pipeline. These are system-level locations, not
+# per-experiment choices.
+DATASET_ROOT = "datasets"
+PREPROCESSED_ROOT = "generated_files/preprocessed_dataset"
+RUNS_ROOT = "generated_files/runs"
+COMPARISONS_ROOT = "generated_files/compared_runs"
+
+# Standard artifact filenames inside a run directory.
+CONFIG_SNAPSHOT_FILENAME = "config.json"
+TRAIN_METRICS_FILENAME = "train_metrics.csv"
+EVAL_METRICS_FILENAME = "eval_metrics.csv"
+THRESHOLD_SEARCH_FILENAME = "threshold_search.csv"
+TRAIN_RESOURCE_USAGE_FILENAME = "train_resource_usage.csv"
+EVAL_RESOURCE_USAGE_FILENAME = "eval_resource_usage.csv"
+SUMMARY_FILENAME = "summary.json"
+DATASET_MANIFESTS_FILENAME = "dataset_manifests.json"
+EVAL_VISUALS_DIRNAME = "eval_visuals"
+CHECKPOINT_FILENAME = "checkpoint.pth"
+
+# Dataset-level preprocessing manifest settings.
+DATASET_MANIFEST_FILENAME = "dataset_manifest.json"
+DATASET_MANIFEST_VERSION = 1
+
+# Datasets without a native train/eval split. When the same dataset is selected
+# for both roles, the pipeline generates a deterministic source-sample split.
+UNSPLIT_DATASETS = {"monuseg", "monusac", "lizard", "nuinsseg"}
+GENERATED_TRAIN_SPLIT_RATIO = 0.8
+GENERATED_SPLIT_SEED = 42
+
+# Expensive pixel-size validation can be enabled for debugging, but the normal
+# release path validates file sets and counts only.
+STRICT_PREPROCESSED_SIZE_VALIDATION = False
+
+# Evaluation threshold-search defaults. The selected threshold is optimized on
+# mean Dice, then the full metric set is computed once at that threshold.
+VISUAL_SELECTION_METRIC = "dice"
+THRESHOLD_SEARCH_MIN = 0.0
+THRESHOLD_SEARCH_MAX = 1.0
+THRESHOLD_SEARCH_DEPTH = 4
+THRESHOLD_SELECTION_METRIC = "dice"
+
+# Default instance postprocessing parameters. These can still be overridden from
+# a saved run config if needed, but they are intentionally hidden from config.py.
+INSTANCE_MARKER_THRESHOLD = 0.35
+INSTANCE_MIN_SIZE = 8
+
+# Default plot output directory inside a run.
+PLOTS_DIRNAME = "plots"
+
+# Metric interpretation used by compare_runs.py.
+RELATIVE_DELTA_EPS = 1e-8
+LOWER_IS_BETTER_METRICS = {
+    "loss",
+    "loss_mean",
+    "fn",
+    "fn_mean",
+    "fp",
+    "fp_mean",
+}
+HIGHER_IS_BETTER_METRICS = {
+    "aji",
+    "aji_mean",
+    "dice",
+    "dice_mean",
+    "dq",
+    "dq_mean",
+    "iou",
+    "iou_mean",
+    "pq",
+    "pq_mean",
+    "sq",
+    "sq_mean",
+    "tp",
+    "tp_mean",
+}
+
+# Small set of headline metrics used for the automatic comparison summary.
+COMPARE_KEY_METRICS = ["dice_mean", "iou_mean", "aji_mean", "pq_mean", "loss_mean"]

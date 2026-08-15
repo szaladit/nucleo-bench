@@ -1,7 +1,7 @@
 import os
 import time
 
-from sys_config import (
+from config.sys_config import (
     CHECKPOINT_FILENAME,
     CONFIG_SNAPSHOT_FILENAME,
     DATASET_MANIFESTS_FILENAME,

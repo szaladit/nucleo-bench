@@ -4,7 +4,7 @@ import os
 from datetime import datetime
 
 from preprocessing.preprocess_dataset import count_preprocessed_samples
-from sys_config import DATASET_MANIFEST_FILENAME, DATASET_MANIFEST_VERSION
+from config.sys_config import DATASET_MANIFEST_FILENAME, DATASET_MANIFEST_VERSION
 
 
 MANIFEST_FILENAME = DATASET_MANIFEST_FILENAME

@@ -18,7 +18,7 @@ from config import CONFIG
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from models.model_factory import create_model
 from postprocessing.instance_extraction import probability_to_instances
-from sys_config import (
+from config.sys_config import (
     CHECKPOINT_FILENAME,
     CONFIG_SNAPSHOT_FILENAME,
     INSTANCE_MARKER_THRESHOLD,

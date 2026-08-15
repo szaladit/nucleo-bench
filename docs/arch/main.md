@@ -6,8 +6,8 @@
 
 ```mermaid
 graph TB
-    config[config.py] --> main[main.py]
-    sys_config[sys_config.py] --> main
+    config[config/usr_config.py] --> main[main.py]
+    sys_config[config/sys_config.py] --> main
 
     main --> modes[Normalize Modes]
     main --> paths[Create Run Directory]
@@ -60,7 +60,7 @@ graph TB
     main --> run_paths[Run Paths]
 ```
 
-`config.py` is the user-facing control surface for experiment choices. `sys_config.py` stores rarely changed system defaults such as artifact filenames, generated split policy, threshold-search defaults, and postprocessing defaults. Pipeline modules receive concrete values and objects from `main.py` rather than reading user configuration independently.
+`config/usr_config.py` is the user-facing control surface for experiment choices. `config/sys_config.py` stores rarely changed system defaults such as artifact filenames, generated split policy, threshold-search defaults, and postprocessing defaults. Pipeline modules receive concrete values and objects from `main.py` rather than reading user configuration independently.
 
 Dataset roles resolve to native artifacts when possible. CoNSeP maps training to `Train` and evaluation to `Test`; CPM17 maps to `train` and `test`; PanNuke maps to `train` and `validate`.
 

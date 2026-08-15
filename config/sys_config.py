@@ -5,6 +5,7 @@ PREPROCESSED_ROOT = "generated_files/preprocessed_dataset"
 RUNS_ROOT = "generated_files/runs"
 COMPARISONS_ROOT = "generated_files/compared_runs"
 PREDICTIONS_ROOT = "generated_files/predictions"
+RELEASES_ROOT = "generated_files/releases"
 
 # Standard artifact filenames inside a run directory.
 CONFIG_SNAPSHOT_FILENAME = "config.json"
@@ -41,7 +42,7 @@ THRESHOLD_SEARCH_DEPTH = 4
 THRESHOLD_SELECTION_METRIC = "dice"
 
 # Default instance postprocessing parameters. These can still be overridden from
-# a saved run config if needed, but they are intentionally hidden from config.py.
+# a saved run config if needed, but they are intentionally hidden from usr_config.py.
 INSTANCE_MARKER_THRESHOLD = 0.35
 INSTANCE_MIN_SIZE = 8
 

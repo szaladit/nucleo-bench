@@ -2,6 +2,42 @@
 
 Ezek a segedscriptek a kiserletek utolagos elemzesere, ujraertekelesere es riportolasara vannak. A parancsokat a repo gyokerebol erdemes futtatni.
 
+## `export_release.py`
+
+Cel: egy mentett training runbol hordozhato inference release mappat keszit.
+
+Mikor hasznos:
+- ha egy betanitott modellt a teljes fejlesztoi repo nelkul akarsz hasznalni;
+- ha masik gepre vagy masik szoftver melle akarsz atadhato predikcios csomagot kesziteni;
+- ha a checkpoint, a run config es az inference kod egy helyen kell legyen.
+
+Pelda:
+
+```powershell
+py tools\export_release.py <run_id_vagy_run_mappa>
+py tools\export_release.py <run_id_vagy_run_mappa> --name lizard_distancemap_unet_v1
+py tools\export_release.py <run_id_vagy_run_mappa> --output-dir generated_files\releases\my_release
+```
+
+Kimenet: alapertelmezetten `generated_files/releases/<run_id>_release_<timestamp>` alatt:
+
+- `model/checkpoint.pth`
+- `model/config.json`
+- `model/summary.json`, ha elerheto;
+- `model/dataset_manifests.json`, ha elerheto;
+- `tools/predict.py`
+- `config/`
+- az inference-hez szukseges kodmappak;
+- `requirements.txt`
+- `README.md`
+- `release_metadata.json`
+
+A release mappabol futtathato pelda:
+
+```powershell
+py tools\predict.py model --input path\to\image_or_folder
+```
+
 ## `predict.py`
 
 Cel: egy mentett run checkpointjaval uj, annotacio nelkuli kepekre futtat inference-t.

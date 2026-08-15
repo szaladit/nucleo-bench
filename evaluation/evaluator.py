@@ -13,7 +13,7 @@ from evaluation.visualization import (
 )
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from postprocessing.instance_extraction import probability_to_instances
-from sys_config import (
+from config.sys_config import (
     INSTANCE_MARKER_THRESHOLD,
     INSTANCE_MIN_SIZE,
     THRESHOLD_SEARCH_DEPTH,

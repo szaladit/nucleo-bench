@@ -2,6 +2,8 @@
 
 Inference applies a saved training run to new images without requiring ground truth annotations. The first concrete entrypoint is `tools/predict.py`.
 
+`tools/export_release.py` can export a saved run into a portable inference release folder. The release keeps the checkpoint, saved config, saved summary, minimal prediction code, and a small README together, so prediction can be run without the full experiment workspace.
+
 ## Inference Flow
 
 ```mermaid
@@ -72,6 +74,37 @@ Each input image can produce:
 - `metadata/<name>.json`: per-image metadata and output paths.
 
 The directory also contains `prediction_summary.json` with run-level prediction metadata.
+
+## Release Export
+
+The export flow creates:
+
+```text
+generated_files/releases/<release_name>/
+    model/
+        checkpoint.pth
+        config.json
+        summary.json
+        dataset_manifests.json optional
+    tools/
+        predict.py
+    config/
+    models/
+    postprocessing/
+    training/
+    utils/
+    requirements.txt
+    README.md
+    release_metadata.json
+```
+
+From inside the release folder, prediction uses the exported model directory:
+
+```powershell
+py tools\predict.py model --input path\to\image_or_folder
+```
+
+This is lighter than Docker, but it still requires a compatible Python environment and PyTorch installation on the target machine.
 
 ## Related Documents
 

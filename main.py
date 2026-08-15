@@ -13,7 +13,7 @@ from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 from evaluation.resource_monitor import ResourceMonitor
 from preprocessing.preprocess_dataset import preprocess_dataset
 from preprocessing.tiling import TiledDataset
-from sys_config import (
+from config.sys_config import (
     GENERATED_SPLIT_SEED,
     GENERATED_TRAIN_SPLIT_RATIO,
     UNSPLIT_DATASETS,
@@ -347,7 +347,7 @@ def save_run_dataset_manifest_snapshot(config, output_paths, roles):
 # -----------------------------
 def main():
     if len(sys.argv) > 1:
-        raise ValueError("main.py does not accept CLI arguments. Configure the run in config.py.")
+        raise ValueError("main.py does not accept CLI arguments. Configure the run in config/usr_config.py.")
 
     config = dict(CONFIG)
     config["mode"] = normalize_modes(config["mode"])

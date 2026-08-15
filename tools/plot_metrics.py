@@ -12,7 +12,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from config import CONFIG
 from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
-from sys_config import PLOTS_DIRNAME, RUNS_ROOT
+from config.sys_config import PLOTS_DIRNAME, RUNS_ROOT
 
 
 DEFAULT_OUTPUT_DIRNAME = PLOTS_DIRNAME

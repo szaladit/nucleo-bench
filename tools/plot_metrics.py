@@ -11,6 +11,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config import CONFIG
+from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 
 
 DEFAULT_OUTPUT_DIRNAME = "plots"
@@ -412,11 +413,35 @@ def plot_run(run_dir, output_dir=None):
             run_dir=run_dir,
             output_dir=output_dir,
             csv_name="eval_metrics.csv",
-            columns=["dice", "iou"],
-            title="Evaluation metrics",
+            columns=list(SEMANTIC_METRIC_NAMES),
+            title="Evaluation semantic metrics",
             x_label="Sample",
             y_label="Score",
-            filename="evaluation_metrics.png",
+            filename="evaluation_semantic_metrics.png",
+        )
+    )
+    created_paths.extend(
+        plot_metrics(
+            run_dir=run_dir,
+            output_dir=output_dir,
+            csv_name="eval_metrics.csv",
+            columns=["aji", "pq", "sq", "dq"],
+            title="Evaluation instance quality metrics",
+            x_label="Sample",
+            y_label="Score",
+            filename="evaluation_instance_quality_metrics.png",
+        )
+    )
+    created_paths.extend(
+        plot_metrics(
+            run_dir=run_dir,
+            output_dir=output_dir,
+            csv_name="eval_metrics.csv",
+            columns=[name for name in INSTANCE_METRIC_NAMES if name in {"tp", "fp", "fn"}],
+            title="Evaluation instance detection counts",
+            x_label="Sample",
+            y_label="Count",
+            filename="evaluation_instance_detection_counts.png",
         )
     )
     created_paths.extend(

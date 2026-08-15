@@ -15,7 +15,7 @@ if str(ROOT_DIR) not in sys.path:
 
 from config import CONFIG
 from evaluation.evaluator import evaluate
-from evaluation.metrics import METRIC_FUNCTIONS
+from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 from evaluation.resource_monitor import ResourceMonitor
 from main import (
     build_run_summary,
@@ -134,6 +134,14 @@ def build_summary(eval_scores, source_loss_stats):
     return build_run_summary(source_loss_stats, eval_scores)
 
 
+def print_evaluation_metric_info():
+    print("Semantic metrics:", ", ".join(SEMANTIC_METRIC_NAMES))
+    print(
+        "Instance metrics:",
+        f"{', '.join(INSTANCE_METRIC_NAMES)} when instance masks are available",
+    )
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Run evaluation again for a saved training run checkpoint."
@@ -173,7 +181,7 @@ def main():
     print("Checkpoint:", os.path.normpath(checkpoint_path))
     print("Eval dataset:", config["eval_dataset"])
     print("Model:", config["model"])
-    print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))
+    print_evaluation_metric_info()
     print("New run output:", output_paths["run_dir"])
     if copied_artifacts:
         print("Copied source artifacts:", ", ".join(copied_artifacts))

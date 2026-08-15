@@ -6,6 +6,9 @@ METRIC_FUNCTIONS = {
     "iou": iou_score,
 }
 
+SEMANTIC_METRIC_NAMES = tuple(METRIC_FUNCTIONS.keys())
+INSTANCE_METRIC_NAMES = ("aji", "pq", "sq", "dq", "tp", "fp", "fn")
+
 
 def normalize_metric_names(metric_names):
     if isinstance(metric_names, str):

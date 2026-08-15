@@ -9,7 +9,7 @@ from datasets.dataset import DatasetSubset
 from datasets.dataset_loader import load_preprocessed_dataset, load_raw_dataset
 from models.model_factory import create_model, get_available_model_names
 from evaluation.evaluator import evaluate
-from evaluation.metrics import METRIC_FUNCTIONS
+from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 from evaluation.resource_monitor import ResourceMonitor
 from preprocessing.preprocess_dataset import preprocess_dataset
 from preprocessing.tiling import TiledDataset
@@ -60,6 +60,14 @@ def normalize_modes(mode):
             ordered_modes.append(item)
 
     return ordered_modes
+
+
+def print_evaluation_metric_info():
+    print("Semantic metrics:", ", ".join(SEMANTIC_METRIC_NAMES))
+    print(
+        "Instance metrics:",
+        f"{', '.join(INSTANCE_METRIC_NAMES)} when instance masks are available",
+    )
 
 
 def get_native_role_split(dataset_name, role):
@@ -365,7 +373,7 @@ def main():
     print("Model:", config["model"])
     print("Run output:", output_paths["run_dir"])
     if any(mode in modes for mode in ["train", "eval"]):
-        print("Evaluation metrics:", ", ".join(METRIC_FUNCTIONS.keys()))
+        print_evaluation_metric_info()
         print()
 
     if "preprocess" in modes:

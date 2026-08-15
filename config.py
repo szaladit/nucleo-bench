@@ -19,7 +19,7 @@ CONFIG = {
 
     # training settings
     "train_dataset": "lizard",  # Dataset used for model training. Available: consep, monuseg, monusac, cpm17, pannuke, lizard, nuinsseg.
-    "epochs": 10,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
+    "epochs": 4,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
     "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 

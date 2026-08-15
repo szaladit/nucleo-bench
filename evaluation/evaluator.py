@@ -175,7 +175,7 @@ def update_threshold_search_progress(progress_state, threshold):
     print_progress(
         min(current, total),
         total,
-        prefix="Threshold search",
+        prefix=progress_state["prefix"],
         suffix=(
             f"threshold: {threshold:.4g}, "
             f"elapsed time: {format_elapsed(time.perf_counter() - progress_state['start_time'])}"
@@ -183,7 +183,15 @@ def update_threshold_search_progress(progress_state, threshold):
     )
 
 
-def score_threshold(prediction_records, threshold, metric_names, visual_metric, config, progress_state=None):
+def score_threshold(
+    prediction_records,
+    threshold,
+    metric_names,
+    visual_metric,
+    config,
+    include_instance_metrics=True,
+    progress_state=None,
+):
     threshold = threshold_key(threshold)
     scores = {name: [] for name in metric_names}
     rows = []
@@ -194,7 +202,8 @@ def score_threshold(prediction_records, threshold, metric_names, visual_metric, 
         pred = record["pred"]
         mask = record["mask"]
         metric_values = compute_all_metrics(pred, mask, threshold=threshold)
-        metric_values.update(compute_instance_metric_values(record, threshold, config))
+        if include_instance_metrics:
+            metric_values.update(compute_instance_metric_values(record, threshold, config))
         sample_scores.append({
             "index": index,
             "score": metric_values[visual_metric],
@@ -244,6 +253,7 @@ def evaluate_threshold_if_needed(
             metric_names,
             visual_metric,
             config,
+            include_instance_metrics=False,
             progress_state=progress_state,
         )
 
@@ -261,6 +271,7 @@ def search_best_threshold(prediction_records, metric_names, visual_metric, confi
         "last_printed": 0,
         "print_every": max(1, len(prediction_records) // 20),
         "start_time": time.perf_counter(),
+        "prefix": "Threshold search",
     }
 
     print_progress(0, progress_state["total"], prefix="Threshold search", suffix="elapsed time: 0.0s")
@@ -315,7 +326,7 @@ def search_best_threshold(prediction_records, metric_names, visual_metric, confi
     print_progress(
         progress_state["total"],
         progress_state["total"],
-        prefix="Threshold search",
+        prefix=progress_state["prefix"],
         suffix=f"elapsed time: {format_elapsed(time.perf_counter() - progress_state['start_time'])}",
     )
     return max(evaluated_thresholds.values(), key=get_mean_selection_score), evaluated_thresholds
@@ -510,9 +521,38 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
         config,
     )
     best_threshold = best_threshold_result["threshold"]
-    scores = best_threshold_result["scores"]
-    rows = best_threshold_result["rows"]
-    sample_scores = best_threshold_result["sample_scores"]
+    final_metric_progress = {
+        "current": 0,
+        "total": max(1, len(prediction_records)),
+        "last_printed": 0,
+        "print_every": max(1, len(prediction_records) // 20),
+        "start_time": time.perf_counter(),
+        "prefix": "Final metrics",
+    }
+    print_progress(
+        0,
+        final_metric_progress["total"],
+        prefix=final_metric_progress["prefix"],
+        suffix="elapsed time: 0.0s",
+    )
+    final_threshold_result = score_threshold(
+        prediction_records,
+        best_threshold,
+        metric_names,
+        visual_metric,
+        config,
+        include_instance_metrics=True,
+        progress_state=final_metric_progress,
+    )
+    print_progress(
+        final_metric_progress["total"],
+        final_metric_progress["total"],
+        prefix=final_metric_progress["prefix"],
+        suffix=f"elapsed time: {format_elapsed(time.perf_counter() - final_metric_progress['start_time'])}",
+    )
+    scores = final_threshold_result["scores"]
+    rows = final_threshold_result["rows"]
+    sample_scores = final_threshold_result["sample_scores"]
     avg_scores = summarize_metric_scores(scores)
     avg_scores["prediction_threshold"] = best_threshold
     avg_scores["threshold_selection_metric"] = THRESHOLD_SELECTION_METRIC

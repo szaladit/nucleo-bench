@@ -16,7 +16,9 @@ graph TB
     preflight -->|OOM| error[Actionable Error Before Training]
 
     trainer --> loss[BCE and Dice Loss]
+    trainer --> distance_loss[Optional Distance-map Loss]
     loss --> backward[Backward Pass]
+    distance_loss --> backward
     backward --> optimizer[Adam Step]
     optimizer --> metrics[Training Metrics]
     optimizer --> checkpoint[Checkpoint]
@@ -28,6 +30,8 @@ graph TB
 
 `create_data_loader()` batches samples and uses the shared model input adapter. Images become normalized channel-first float tensors, while masks become single-channel float tensors. Training batches are shuffled.
 
+When the configured model needs instance targets, the loader wraps the dataset so each sample also contains an instance mask. This is currently used by `distancemap_unet` to build normalized per-instance distance-map targets during training.
+
 ### CUDA Preflight
 
 `preflight.py` runs one complete forward, loss, backward, and optimizer step on a temporary model. The real model and checkpoint remain untouched. If CUDA memory is insufficient, training stops before progress can be lost and suggests reducing batch size or enabling tiling.
@@ -35,6 +39,8 @@ graph TB
 ### Trainer
 
 `train_one_epoch()` owns the repeated optimization steps, progress output, resource monitoring, and per-step loss collection. It does not load raw data or perform augmentation.
+
+For plain U-Net outputs, the loss is BCE plus Dice loss on the semantic nucleus mask. For `DistanceMapUNet` dictionary outputs, the trainer adds an auxiliary MSE loss between the predicted distance branch and distance targets derived from instance masks.
 
 ## Outputs
 

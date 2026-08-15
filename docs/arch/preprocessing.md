@@ -17,9 +17,10 @@ graph LR
 generated_files/preprocessed_dataset/<dataset>/<split>/
     images/
     masks/
+    instance_masks/
 ```
 
-Each image and mask pair has the same PNG filename. Every preprocess run clears and regenerates the selected split, preventing artifacts from incompatible configurations from being mixed.
+Each image, mask, and optional instance-mask file has the same PNG filename. Preprocessing writes a standardized cache artifact that can be reused when its manifest still matches the requested configuration and source files.
 
 ## Processing Flow
 
@@ -40,13 +41,16 @@ graph TB
     augment --> save[Save Standard PNG Pair]
     original --> save
     save --> filter[Remove Empty-mask Samples]
+    filter --> validate[Validate File Sets]
+    validate --> manifest[Update Dataset Manifest]
 ```
 
 ## Component Responsibilities
 
 - `tiling.py`: calculates tile coordinates, extracts image and mask tiles, and pads boundary tiles when needed.
 - `augmentation.py`: applies configured deterministic flips and rotations to image and mask together.
-- `preprocess_dataset.py`: writes standardized files, removes empty-mask pairs, tracks progress, and counts final samples.
+- `preprocess_dataset.py`: writes standardized files, removes empty-mask pairs, tracks progress, validates file sets, and counts final samples.
+- `utils/dataset_manifest.py`: fingerprints preprocessing settings and source-file metadata so compatible cached splits can be reused.
 
 Tiling and augmentation belong only to preprocessing. Training and evaluation never modify dataset geometry or create additional samples.
 During sequential preprocessing, tiling caches the current raw image and mask so multiple patches do not repeatedly parse the same source files.
@@ -56,7 +60,28 @@ During sequential preprocessing, tiling caches the current raw image and mask so
 - The dataset selected for training may receive tiling and configured offline augmentation variants.
 - The dataset selected for evaluation may receive tiling but uses only the original orientation.
 - Without tiling, the full raw image and binary mask pass through the same standardization boundary.
-- ConSep uses its native Train/Test split; MoNuSeg currently remains one unsplit Full artifact.
+- ConSep and CPM17 use native train/test-style splits.
+- PanNuke uses native train/validate folders.
+- MoNuSeg, MoNuSAC, Lizard, and NuInsSeg expose a native `Full` role. If the same unsplit dataset is configured for train and eval, `main.py` creates a deterministic 80/20 train/eval split with seed 42.
+
+## Cache And Manifest Policy
+
+The preprocessed dataset directory is a reusable cache, not a private copy per run:
+
+```text
+generated_files/preprocessed_dataset/<dataset>/dataset_manifest.json
+```
+
+Each manifest split stores a fingerprint hash based on:
+
+- dataset name and split;
+- role (`train` or `eval`);
+- tiling settings;
+- offline variants;
+- source file count;
+- source file path, size, and modification-time metadata.
+
+Before preprocessing, the pipeline compares the desired fingerprint with the stored manifest and validates the current file count. If both match, preprocessing is skipped. Each run still saves `dataset_manifests.json` as a snapshot of the dataset artifacts it used.
 
 ## Related Documents
 

@@ -3,7 +3,7 @@
 This document is a living map of the project. Its goal is to keep the codebase understandable while the system grows from a single segmentation model into an experiment framework for comparing and combining multiple models.
 
 For the experiment-framework view, see [highlevel_architecture.md](highlevel_architecture.md).
-For module details, see [main.md](main.md), [datasets.md](datasets.md), [preprocessing.md](preprocessing.md), [training.md](training.md), and [evaluation.md](evaluation.md).
+For module details, see [main.md](main.md), [datasets.md](datasets.md), [preprocessing.md](preprocessing.md), [training.md](training.md), [evaluation.md](evaluation.md), and [postprocessing.md](postprocessing.md).
 
 ## Current High-Level Pipeline
 
@@ -16,14 +16,17 @@ graph LR
     main --> eval["Eval"]
 
     preprocess --> preprocessed["Preprocessed Dataset"]
+    preprocess --> dataset_manifest["dataset_manifest.json"]
     preprocessed --> train
     preprocessed --> eval
+    dataset_manifest --> eval
 
     train --> checkpoint["checkpoint.pth"]
     checkpoint --> eval
 
     train --> train_metrics["train_metrics.csv"]
     eval --> eval_metrics["eval_metrics.csv"]
+    eval --> threshold_search["threshold_search.csv"]
     eval --> summary["summary.json"]
     eval --> visuals["eval_visuals"]
 
@@ -39,8 +42,9 @@ graph TB
         p1["Load raw dataset"]
         p2["Tile images and masks"]
         p3["Apply offline variants"]
-        p4["Save image/mask pairs"]
+        p4["Save image/mask/instance-mask pairs"]
         p5["Remove empty-annotation samples"]
+        p6["Validate file sets and update manifest"]
     end
 
     subgraph T["Train"]
@@ -56,9 +60,10 @@ graph TB
         e1["Load evaluation dataset"]
         e2["Load or reuse checkpoint"]
         e3["Predict masks"]
-        e4["Compute metrics"]
-        e5["Save visual comparisons"]
-        e6["Save summary"]
+        e4["Search semantic threshold"]
+        e5["Compute semantic and instance metrics"]
+        e6["Save visual comparisons"]
+        e7["Save summary"]
     end
 
     P --> T --> E
@@ -79,6 +84,7 @@ graph LR
     train --> run_dir["timestamped run directory"]
 
     run_dir --> cfg["config.json"]
+    run_dir --> manifests["dataset_manifests.json"]
     run_dir --> ckpt["checkpoint.pth"]
     run_dir --> train_csv["train_metrics.csv"]
     run_dir --> train_res["train_resource_usage.csv"]
@@ -87,6 +93,7 @@ graph LR
     pp_test --> eval
 
     eval --> eval_csv["eval_metrics.csv"]
+    eval --> threshold_csv["threshold_search.csv"]
     eval --> eval_res["eval_resource_usage.csv"]
     eval --> summary["summary.json"]
     eval --> eval_visuals["eval_visuals"]
@@ -106,14 +113,24 @@ graph TB
     main --> paths["utils/run_paths.py"]
 
     loader --> consep["datasets/consep_parser.py"]
+    loader --> cpm17["datasets/cpm17_parser.py"]
     loader --> monuseg["datasets/monuseg_parser.py"]
+    loader --> monusac["datasets/monusac_parser.py"]
+    loader --> pannuke["datasets/pannuke_parser.py"]
+    loader --> lizard["datasets/lizard_parser.py"]
+    loader --> nuinsseg["datasets/nuinsseg_parser.py"]
     loader --> pre_ds["datasets/preprocessed_parser.py"]
 
     trainer --> unet["models/unet.py"]
+    trainer --> dist_unet["models/distancemap_unet.py"]
     evaluator --> metrics["evaluation/metrics.py"]
+    evaluator --> instance_metrics["evaluation/instance_metrics.py"]
     evaluator --> viz["evaluation/visualization.py"]
+    main --> manifests_mod["utils/dataset_manifest.py"]
 
     tools_plot["tools/plot_metrics.py"] --> runs["generated_files/runs"]
+    tools_compare["tools/compare_runs.py"] --> runs
+    tools_reeval["tools/reevaluate_run.py"] --> runs
     tools_analyze["tools/analyze_image_quality.py"] --> images["image folders"]
 ```
 
@@ -168,6 +185,7 @@ graph LR
 
 - `preprocess`, `train`, and `eval` should be independently runnable black boxes.
 - The interface between blocks should be explicit artifacts: datasets, checkpoints, metrics, summaries, and visual outputs.
+- Dataset cache reuse should be controlled by manifests rather than by implicit folder state.
 - A model architecture should be selected through configuration, not hard-coded into the training or evaluation stages.
 - A run directory should contain enough information to understand and compare the experiment later.
 - Utility scripts belong in `tools/`; reusable pipeline logic belongs in package modules.

@@ -10,11 +10,13 @@ graph TB
 
     main --> modes[Normalize Modes]
     main --> paths[Create Run Directory]
+    main --> split[Resolve Dataset Splits]
     main --> preprocess[Run Preprocessing]
     main --> model[Create Model]
     main --> train[Run Training]
     main --> eval[Run Evaluation]
     main --> summary[Save Run Summary]
+    main --> manifests[Save Dataset Manifest Snapshot]
 ```
 
 The main module decides which stages run, but it does not implement dataset parsing, image transformations, optimization, or metric calculations.
@@ -59,7 +61,15 @@ graph TB
 
 Configuration is the only user-facing control surface. Pipeline modules receive concrete values and objects from `main.py` rather than reading configuration independently.
 
-Dataset roles resolve to native artifacts. ConSep maps training to `Train` and evaluation to `Test`; MoNuSeg maps either role to `Full`. Using the same unsplit artifact for both roles is rejected to prevent train/evaluation leakage.
+Dataset roles resolve to native artifacts when possible. CoNSeP maps training to `Train` and evaluation to `Test`; CPM17 maps to `train` and `test`; PanNuke maps to `train` and `validate`.
+
+Datasets with only a `Full` role can use a generated split. If the same unsplit dataset is selected for train and eval, `main.py` creates a deterministic 80/20 source-sample split with seed 42 and writes separate `train` and `eval` preprocessed artifacts. The leakage guard still rejects configurations that would reuse the same artifact for both roles.
+
+Each run stores:
+
+- `config.json`: the exact run configuration;
+- `dataset_manifests.json`: the dataset/preprocessing manifest snapshot used by the run;
+- `summary.json`: aggregate loss, semantic metrics, instance metrics when available, and threshold metadata.
 
 ## Related Documents
 

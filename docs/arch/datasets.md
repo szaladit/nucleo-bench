@@ -9,14 +9,24 @@ graph TB
     loader[Dataset Loader]
 
     loader --> consep[ConSepParser]
+    loader --> cpm17[CPM17Parser]
     loader --> monuseg[MoNuSegParser]
+    loader --> monusac[MoNuSACParser]
+    loader --> pannuke[PanNukeParser]
+    loader --> lizard[LizardParser]
+    loader --> nuinsseg[NuInsSegParser]
     loader --> preprocessed[PreprocessedParser]
 
     consep --> dataset[Dataset]
+    cpm17 --> dataset
     monuseg --> dataset
+    monusac --> dataset
+    pannuke --> dataset
+    lizard --> dataset
+    nuinsseg --> dataset
     preprocessed --> dataset
 
-    dataset --> interface[image and mask]
+    dataset --> interface[image, mask, optional instance mask]
 ```
 
 The parsers understand file formats and directory layouts. The generic `Dataset` wrapper exposes every parser through the same indexed interface.
@@ -45,7 +55,13 @@ parser.load_image(index)
 parser.load_mask(index)
 ```
 
-The `Dataset` wrapper converts this parser contract into:
+Parsers that have instance annotations should also provide:
+
+```python
+parser.load_instance_mask(index)
+```
+
+The `Dataset` wrapper converts the required parser contract into:
 
 ```python
 len(dataset)
@@ -54,6 +70,8 @@ image, mask = dataset[index]
 
 The wrapper does not keep all images in memory. Each sample is loaded only when its index is requested.
 
+Instance masks remain optional. Training uses them for DistanceMap U-Net targets, and evaluation uses them for AJI/PQ/SQ/DQ/TP/FP/FN.
+
 ## Raw Dataset Flow
 
 ```mermaid
@@ -61,7 +79,12 @@ graph LR
     config[Dataset Name and Root] --> raw_loader[load_raw_dataset]
 
     raw_loader -->|consep| consep[ConSepParser]
+    raw_loader -->|cpm17| cpm17[CPM17Parser]
     raw_loader -->|monuseg| monuseg[MoNuSegParser]
+    raw_loader -->|monusac| monusac[MoNuSACParser]
+    raw_loader -->|pannuke| pannuke[PanNukeParser]
+    raw_loader -->|lizard| lizard[LizardParser]
+    raw_loader -->|nuinsseg| nuinsseg[NuInsSegParser]
 
     consep --> consep_files[PNG Images and MAT Labels]
     monuseg --> monuseg_files[TIFF Images and XML Annotations]
@@ -77,10 +100,17 @@ graph LR
 Dataset-specific responsibilities:
 
 - `ConSepParser` understands ConSep splits, PNG images, and MAT instance maps.
+- `CPM17Parser` understands CPM17 train/test folders, PNG images, and MAT instance maps.
 - `MoNuSegParser` understands TIFF images and XML polygon annotations.
+- `MoNuSACParser` understands MoNuSAC image folders and XML polygon annotations.
+- `PanNukeParser` understands PanNuke train/validate image and mask folders.
+- `LizardParser` understands Lizard image folders and MAT label maps.
+- `NuInsSegParser` scans tissue folders and pairs tissue images with label masks.
 - ConSep exposes its native `Train` and `Test` splits.
-- MoNuSeg currently exposes one native `Full` dataset artifact. No artificial split is introduced until a research-compatible protocol is selected.
-- Both parsers expose RGB images and binary masks to the rest of the system.
+- CPM17 exposes native `train` and `test` splits.
+- PanNuke exposes native `train` and `validate` splits.
+- MoNuSeg, MoNuSAC, Lizard, and NuInsSeg expose a native `Full` role and can be split deterministically by `main.py` when the same dataset is selected for train and eval.
+- Parsers expose RGB images, binary masks, and optional instance masks to the rest of the system.
 - Dataset-specific storage details do not leak into preprocessing.
 
 ## Preprocessed Dataset Flow
@@ -100,15 +130,21 @@ graph LR
 generated_files/preprocessed_dataset/<dataset>/<split>/
     images/
     masks/
+    instance_masks/
 ```
 
-The image and mask files have matching names. Images are loaded as RGB arrays, while masks are loaded as binary arrays containing zero and one.
+The image, mask, and optional instance-mask files have matching names. Images are loaded as RGB arrays, masks are loaded as binary arrays containing zero and one, and instance masks keep integer object IDs.
 `PreprocessedParser` validates the complete image/mask filename sets before exposing any samples.
 
 Current split names are:
 
 - `consep/Train` and `consep/Test`
-- `monuseg/Full`
+- `cpm17/train` and `cpm17/test`
+- `pannuke/train` and `pannuke/validate`
+- `monuseg/train` and `monuseg/eval` when generated split is used
+- `monusac/train` and `monusac/eval` when generated split is used
+- `lizard/train` and `lizard/eval` when generated split is used
+- `nuinsseg/train` and `nuinsseg/eval` when generated split is used
 
 ## Loader Responsibilities
 

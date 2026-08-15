@@ -57,14 +57,18 @@ graph TB
     run[Standardized Run Directory]
 
     run --> config_json[config.json]
+    run --> dataset_manifests[dataset_manifests.json]
     run --> checkpoint[checkpoint.pth]
     run --> train_metrics[train_metrics.csv]
     run --> eval_metrics[eval_metrics.csv]
+    run --> threshold_search[threshold_search.csv]
+    run --> resources[resource usage CSVs]
     run --> summary[summary.json]
     run --> visuals[eval_visuals]
     run --> plots[plots]
 
     config_json --> comparison[Comparison Tools]
+    dataset_manifests --> comparison
     eval_metrics --> comparison
     summary --> comparison
     visuals --> qualitative[Qualitative Inspection]
@@ -77,3 +81,13 @@ graph TB
 - Pipeline architecture: preprocess, train, eval, predict, and their artifact flow.
 - Module architecture: concrete Python packages and files.
 - Component architecture: replaceable implementations such as model registry entries, preprocessing variants, metrics, and ensemble strategies.
+- Postprocessing architecture: semantic thresholding, connected components, watershed, and instance-mask extraction.
+
+## Current Baseline Level
+
+The current framework supports two local model baselines:
+
+- `unet`: semantic U-Net with connected-component instance extraction during evaluation;
+- `distancemap_unet`: U-Net-style model with a semantic branch and a distance-map branch, evaluated with watershed instance extraction.
+
+Both baselines can be compared through the same run contract. The first pilot benchmark therefore compares complete pipelines, not only neural network architectures.

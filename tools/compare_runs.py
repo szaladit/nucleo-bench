@@ -331,13 +331,33 @@ def load_run(run_dir):
     }
 
 
-def metric_rows_from_summary(baseline, candidate):
-    keys = sorted(set(baseline["summary"]) | set(candidate["summary"]))
+def summary_with_eval_fallback(summary, eval_stats):
+    enriched = dict(summary)
+
+    for metric, stats in eval_stats.items():
+        for stat_name in ["mean", "min", "max"]:
+            key = f"{metric}_{stat_name}"
+            if enriched.get(key) in (None, "") and stats.get(stat_name) is not None:
+                enriched[key] = stats[stat_name]
+
+    return enriched
+
+
+def metric_rows_from_summary(baseline, candidate, baseline_eval_stats=None, candidate_eval_stats=None):
+    baseline_summary = summary_with_eval_fallback(
+        baseline["summary"],
+        baseline_eval_stats or {},
+    )
+    candidate_summary = summary_with_eval_fallback(
+        candidate["summary"],
+        candidate_eval_stats or {},
+    )
+    keys = sorted(set(baseline_summary) | set(candidate_summary))
     rows = []
 
     for key in keys:
-        baseline_value = to_float(baseline["summary"].get(key))
-        candidate_value = to_float(candidate["summary"].get(key))
+        baseline_value = to_float(baseline_summary.get(key))
+        candidate_value = to_float(candidate_summary.get(key))
         if baseline_value is None and candidate_value is None:
             continue
 
@@ -572,7 +592,12 @@ def render_report(baseline, candidate, args):
         "",
     ]
 
-    summary_rows = metric_rows_from_summary(baseline, candidate)
+    summary_rows = metric_rows_from_summary(
+        baseline,
+        candidate,
+        baseline_eval_stats=baseline_eval,
+        candidate_eval_stats=candidate_eval,
+    )
 
     render_metric_delta_table(lines, "Summary metrics", summary_rows)
     render_metric_delta_table(

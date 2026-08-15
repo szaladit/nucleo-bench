@@ -13,6 +13,11 @@ from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 from evaluation.resource_monitor import ResourceMonitor
 from preprocessing.preprocess_dataset import preprocess_dataset
 from preprocessing.tiling import TiledDataset
+from sys_config import (
+    GENERATED_SPLIT_SEED,
+    GENERATED_TRAIN_SPLIT_RATIO,
+    UNSPLIT_DATASETS,
+)
 from training.preflight import CudaMemoryError, check_cuda_training_memory
 from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.dataset_manifest import (
@@ -29,11 +34,6 @@ from utils.run_paths import (
     create_run_paths,
 )
 from config import CONFIG
-
-
-UNSPLIT_DATASETS = {"monuseg", "monusac", "lizard", "nuinsseg"}
-DEFAULT_GENERATED_TRAIN_RATIO = 0.8
-DEFAULT_SPLIT_SEED = 42
 
 
 def normalize_modes(mode):
@@ -118,12 +118,12 @@ def get_raw_dataset_split(dataset_name, role, config):
 
 def get_generated_split_indices(dataset_length, role, config):
     indices = list(range(dataset_length))
-    rng = random.Random(DEFAULT_SPLIT_SEED)
+    rng = random.Random(GENERATED_SPLIT_SEED)
     rng.shuffle(indices)
 
-    train_ratio = DEFAULT_GENERATED_TRAIN_RATIO
+    train_ratio = GENERATED_TRAIN_SPLIT_RATIO
     if not 0 < train_ratio < 1:
-        raise ValueError("DEFAULT_GENERATED_TRAIN_RATIO must be between 0 and 1.")
+        raise ValueError("GENERATED_TRAIN_SPLIT_RATIO must be between 0 and 1.")
 
     train_count = int(dataset_length * train_ratio)
     if dataset_length > 1:

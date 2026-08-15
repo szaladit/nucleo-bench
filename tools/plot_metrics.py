@@ -12,10 +12,11 @@ if str(ROOT_DIR) not in sys.path:
 
 from config import CONFIG
 from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
+from sys_config import PLOTS_DIRNAME, RUNS_ROOT
 
 
-DEFAULT_OUTPUT_DIRNAME = "plots"
-DEFAULT_RUNS_ROOT = Path("generated_files/runs")
+DEFAULT_OUTPUT_DIRNAME = PLOTS_DIRNAME
+DEFAULT_RUNS_ROOT = Path(RUNS_ROOT)
 
 
 def read_csv_if_exists(path):

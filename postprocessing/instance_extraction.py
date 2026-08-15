@@ -1,6 +1,9 @@
 from postprocessing.connected_components import binary_mask_to_connected_components
 from postprocessing.thresholding import probability_to_binary_mask
-from postprocessing.watershed import binary_mask_to_watershed_instances
+from postprocessing.watershed import (
+    binary_mask_and_distance_map_to_watershed_instances,
+    binary_mask_to_watershed_instances,
+)
 
 
 INSTANCE_EXTRACTION_METHODS = {
@@ -12,7 +15,9 @@ INSTANCE_EXTRACTION_METHODS = {
 def binary_mask_to_instances(
     binary_mask,
     method="connected_components",
+    distance_map=None,
     probability_map=None,
+    marker_threshold=0.35,
     min_area=0,
     watershed_distance_threshold_ratio=0.4,
 ):
@@ -22,6 +27,14 @@ def binary_mask_to_instances(
         return binary_mask_to_connected_components(binary_mask, min_area=min_area)
 
     if method == "watershed":
+        if distance_map is not None:
+            return binary_mask_and_distance_map_to_watershed_instances(
+                binary_mask,
+                distance_map,
+                marker_threshold=marker_threshold,
+                min_area=min_area,
+            )
+
         return binary_mask_to_watershed_instances(
             binary_mask,
             probability_map=probability_map,
@@ -37,6 +50,8 @@ def probability_to_instances(
     probability_map,
     threshold,
     method="connected_components",
+    distance_map=None,
+    marker_threshold=0.35,
     min_area=0,
     watershed_distance_threshold_ratio=0.4,
 ):
@@ -44,7 +59,9 @@ def probability_to_instances(
     return binary_mask_to_instances(
         binary_mask,
         method=method,
+        distance_map=distance_map,
         probability_map=probability_map,
+        marker_threshold=marker_threshold,
         min_area=min_area,
         watershed_distance_threshold_ratio=watershed_distance_threshold_ratio,
     )

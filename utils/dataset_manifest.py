@@ -4,10 +4,11 @@ import os
 from datetime import datetime
 
 from preprocessing.preprocess_dataset import count_preprocessed_samples
+from sys_config import DATASET_MANIFEST_FILENAME, DATASET_MANIFEST_VERSION
 
 
-MANIFEST_FILENAME = "dataset_manifest.json"
-MANIFEST_VERSION = 1
+MANIFEST_FILENAME = DATASET_MANIFEST_FILENAME
+MANIFEST_VERSION = DATASET_MANIFEST_VERSION
 
 
 def dataset_manifest_path(preprocessed_root, dataset_name):

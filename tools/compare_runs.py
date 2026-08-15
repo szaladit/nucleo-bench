@@ -13,42 +13,30 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from sys_config import (
+    COMPARE_KEY_METRICS,
+    COMPARISONS_ROOT,
+    CONFIG_SNAPSHOT_FILENAME,
+    EVAL_METRICS_FILENAME,
+    EVAL_RESOURCE_USAGE_FILENAME,
+    HIGHER_IS_BETTER_METRICS,
+    LOWER_IS_BETTER_METRICS,
+    RELATIVE_DELTA_EPS,
+    RUNS_ROOT,
+    SUMMARY_FILENAME,
+    TRAIN_METRICS_FILENAME,
+    TRAIN_RESOURCE_USAGE_FILENAME,
+)
 
-DEFAULT_RUNS_ROOT = Path("generated_files/runs")
-DEFAULT_COMPARISONS_ROOT = Path("generated_files/compared_runs")
-SUMMARY_FILENAME = "summary.json"
-CONFIG_FILENAME = "config.json"
-TRAIN_METRICS_FILENAME = "train_metrics.csv"
-EVAL_METRICS_FILENAME = "eval_metrics.csv"
-TRAIN_RESOURCE_FILENAME = "train_resource_usage.csv"
-EVAL_RESOURCE_FILENAME = "eval_resource_usage.csv"
-RELATIVE_DELTA_EPS = 1e-8
 
-LOWER_IS_BETTER = {
-    "loss",
-    "loss_mean",
-    "fn",
-    "fn_mean",
-    "fp",
-    "fp_mean",
-}
-HIGHER_IS_BETTER = {
-    "aji",
-    "aji_mean",
-    "dice",
-    "dice_mean",
-    "dq",
-    "dq_mean",
-    "iou",
-    "iou_mean",
-    "pq",
-    "pq_mean",
-    "sq",
-    "sq_mean",
-    "tp",
-    "tp_mean",
-}
-KEY_METRICS = ["dice_mean", "iou_mean", "aji_mean", "pq_mean", "loss_mean"]
+DEFAULT_RUNS_ROOT = Path(RUNS_ROOT)
+DEFAULT_COMPARISONS_ROOT = Path(COMPARISONS_ROOT)
+CONFIG_FILENAME = CONFIG_SNAPSHOT_FILENAME
+TRAIN_RESOURCE_FILENAME = TRAIN_RESOURCE_USAGE_FILENAME
+EVAL_RESOURCE_FILENAME = EVAL_RESOURCE_USAGE_FILENAME
+LOWER_IS_BETTER = LOWER_IS_BETTER_METRICS
+HIGHER_IS_BETTER = HIGHER_IS_BETTER_METRICS
+KEY_METRICS = COMPARE_KEY_METRICS
 
 
 def read_json_if_exists(path):

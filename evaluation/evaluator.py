@@ -12,17 +12,18 @@ from evaluation.visualization import (
     save_prediction_visualization,
 )
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
+from postprocessing.instance_extraction import probability_to_instances
+from sys_config import (
+    INSTANCE_MARKER_THRESHOLD,
+    INSTANCE_MIN_SIZE,
+    THRESHOLD_SEARCH_DEPTH,
+    THRESHOLD_SEARCH_MAX,
+    THRESHOLD_SEARCH_MIN,
+    THRESHOLD_SELECTION_METRIC,
+    VISUAL_SELECTION_METRIC,
+)
 from utils.csv_logging import append_eval_metric_rows, append_threshold_search_rows
 from utils.progress import format_elapsed, print_progress
-
-
-VISUAL_SELECTION_METRIC = "dice"
-THRESHOLD_SEARCH_MIN = 0.00
-THRESHOLD_SEARCH_MAX = 1.00
-THRESHOLD_SEARCH_DEPTH = 4
-THRESHOLD_SELECTION_METRIC = "dice"
-DEFAULT_INSTANCE_MARKER_THRESHOLD = 0.35
-DEFAULT_INSTANCE_MIN_SIZE = 8
 
 
 def get_nuclei_logits(prediction):
@@ -48,93 +49,28 @@ def get_mean_selection_score(result):
     return np.mean(scores) if scores else float("-inf")
 
 
-def remove_small_instances(instance_mask, min_size):
-    if min_size <= 0:
-        return relabel_instances(instance_mask)
-
-    cleaned = np.zeros_like(instance_mask, dtype=np.int32)
-    next_id = 1
-
-    for instance_id in np.unique(instance_mask):
-        if instance_id == 0:
-            continue
-
-        instance_pixels = instance_mask == instance_id
-        if int(instance_pixels.sum()) < min_size:
-            continue
-
-        cleaned[instance_pixels] = next_id
-        next_id += 1
-
-    return cleaned
-
-
-def relabel_instances(instance_mask):
-    relabeled = np.zeros_like(instance_mask, dtype=np.int32)
-    next_id = 1
-
-    for instance_id in np.unique(instance_mask):
-        if instance_id == 0:
-            continue
-
-        relabeled[instance_mask == instance_id] = next_id
-        next_id += 1
-
-    return relabeled
-
-
-def build_connected_component_instances(pred, threshold, min_size):
-    foreground = (pred > threshold).astype(np.uint8)
-    _, labels = cv2.connectedComponents(foreground)
-    return remove_small_instances(labels, min_size)
-
-
-def build_watershed_instances(pred, distance_pred, threshold, marker_threshold, min_size):
-    foreground = (pred > threshold).astype(np.uint8)
-    if foreground.max() == 0:
-        return np.zeros_like(foreground, dtype=np.int32)
-
-    distance_pred = np.asarray(distance_pred, dtype=np.float32)
-    marker_mask = ((distance_pred > marker_threshold) & (foreground > 0)).astype(np.uint8)
-    marker_count, markers = cv2.connectedComponents(marker_mask)
-
-    if marker_count <= 1:
-        return build_connected_component_instances(pred, threshold, min_size)
-
-    markers = markers.astype(np.int32)
-    unknown = ((foreground > 0) & (markers == 0)).astype(np.uint8)
-    watershed_markers = markers + 1
-    watershed_markers[foreground == 0] = 0
-    watershed_markers[unknown > 0] = 0
-
-    image = np.stack([
-        (foreground * 255).astype(np.uint8),
-        (np.clip(distance_pred, 0.0, 1.0) * 255).astype(np.uint8),
-        np.zeros_like(foreground, dtype=np.uint8),
-    ], axis=2)
-
-    watershed_labels = cv2.watershed(image, watershed_markers)
-    instance_mask = np.where(watershed_labels > 1, watershed_labels - 1, 0)
-    instance_mask[foreground == 0] = 0
-    return remove_small_instances(instance_mask, min_size)
-
-
 def build_pred_instance_mask(record, threshold, config):
-    min_size = int(config.get("instance_min_size", DEFAULT_INSTANCE_MIN_SIZE))
+    min_size = int(config.get("instance_min_size", INSTANCE_MIN_SIZE))
     distance_pred = record.get("distance_pred")
 
     if distance_pred is None:
-        return build_connected_component_instances(record["pred"], threshold, min_size)
+        return probability_to_instances(
+            record["pred"],
+            threshold,
+            method="connected_components",
+            min_area=min_size,
+        )
 
     marker_threshold = float(
-        config.get("instance_marker_threshold", DEFAULT_INSTANCE_MARKER_THRESHOLD)
+        config.get("instance_marker_threshold", INSTANCE_MARKER_THRESHOLD)
     )
-    return build_watershed_instances(
+    return probability_to_instances(
         record["pred"],
-        distance_pred,
         threshold,
-        marker_threshold,
-        min_size,
+        method="watershed",
+        distance_map=distance_pred,
+        marker_threshold=marker_threshold,
+        min_area=min_size,
     )
 
 

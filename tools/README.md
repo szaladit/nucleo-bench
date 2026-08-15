@@ -18,7 +18,9 @@ py tools\reevaluate_run.py <run_id_vagy_run_mappa>
 py tools\reevaluate_run.py <run_id_vagy_run_mappa> --eval-dataset consep
 ```
 
-Kimenet: uj mappa a `generated_files/runs` alatt, benne friss `eval_metrics.csv`, `summary.json`, eval visualok, valamint atmasolt checkpoint es training artifactok, ha elerhetok.
+Kimenet: uj mappa a `generated_files/runs` alatt, benne friss `eval_metrics.csv`, `threshold_search.csv`, `summary.json`, eval visualok, valamint atmasolt checkpoint es training artifactok, ha elerhetok.
+
+Megjegyzes: az ujraertekeles mindig az aktualis evaluation es postprocessing kodot hasznalja. Ezert regi checkpointokat is ezzel lehet friss, osszehasonlithato metrika-formatumra hozni.
 
 ## `compare_runs.py`
 
@@ -38,13 +40,17 @@ py tools\compare_runs.py <baseline_run_id> <candidate_run_id> --print
 
 Kimenet: Markdown riport a `generated_files/compared_runs` alatt, hacsak nem adsz meg explicit `--output` utvonalat.
 
+A riport osszeveti a `summary.json`, `eval_metrics.csv`, `train_metrics.csv`, resource CSV-k es `config.json` tartalmat. Ha egy regi run `summary.json` fajljabol hianyzik egy eval metrika, de az `eval_metrics.csv` tartalmazza, a tool a summary tablaban is potolja a mean/min/max ertekeket.
+
 ## `plot_metrics.py`
 
 Cel: PNG grafikonokat keszit egy run CSV fajljaibol.
 
 Mikor hasznos:
 - loss gorbe gyors megnezesere;
-- eval metrikak mintankenti attekintesere;
+- semantic eval metrikak mintankenti attekintesere;
+- instance quality metrikak attekintesere, ha vannak;
+- TP/FP/FN detekcios darabszamok attekintesere, ha vannak;
 - CPU/RAM/GPU hasznalat vizualizalasara.
 
 Pelda:
@@ -56,6 +62,14 @@ py tools\plot_metrics.py --run generated_files\runs\<run_id> --output-dir genera
 ```
 
 Kimenet: alapertelmezetten a run mappan beluli `plots` almappa.
+
+Tipikus kimeneti fajlok:
+
+- `training_loss_*.png`
+- `evaluation_semantic_metrics.png`
+- `evaluation_instance_quality_metrics.png`
+- `evaluation_instance_detection_counts.png`
+- resource usage plotok train es eval fazisra
 
 ## `analyze_image_quality.py`
 

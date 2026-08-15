@@ -1,21 +1,21 @@
 import os
 import time
 
-
-DATASET_ROOT = "datasets"
-PREPROCESSED_ROOT = "generated_files/preprocessed_dataset"
-RUNS_ROOT = "generated_files/runs"
-
-CONFIG_SNAPSHOT_FILENAME = "config.json"
-TRAIN_METRICS_FILENAME = "train_metrics.csv"
-EVAL_METRICS_FILENAME = "eval_metrics.csv"
-THRESHOLD_SEARCH_FILENAME = "threshold_search.csv"
-TRAIN_RESOURCE_USAGE_FILENAME = "train_resource_usage.csv"
-EVAL_RESOURCE_USAGE_FILENAME = "eval_resource_usage.csv"
-SUMMARY_FILENAME = "summary.json"
-DATASET_MANIFESTS_FILENAME = "dataset_manifests.json"
-EVAL_VISUALS_DIRNAME = "eval_visuals"
-CHECKPOINT_FILENAME = "checkpoint.pth"
+from sys_config import (
+    CHECKPOINT_FILENAME,
+    CONFIG_SNAPSHOT_FILENAME,
+    DATASET_MANIFESTS_FILENAME,
+    DATASET_ROOT,
+    EVAL_METRICS_FILENAME,
+    EVAL_RESOURCE_USAGE_FILENAME,
+    EVAL_VISUALS_DIRNAME,
+    PREPROCESSED_ROOT,
+    RUNS_ROOT,
+    SUMMARY_FILENAME,
+    THRESHOLD_SEARCH_FILENAME,
+    TRAIN_METRICS_FILENAME,
+    TRAIN_RESOURCE_USAGE_FILENAME,
+)
 
 
 def create_run_paths():

@@ -10,6 +10,7 @@ For module details, see [main.md](main.md), [datasets.md](datasets.md), [preproc
 ```mermaid
 graph LR
     config["config.py"] --> main["main.py"]
+    sys_config["sys_config.py"] --> main
 
     main --> preprocess["Preprocess"]
     main --> train["Train"]
@@ -104,6 +105,7 @@ graph LR
 ```mermaid
 graph TB
     main["main.py"] --> config["config.py"]
+    main --> sys_config["sys_config.py"]
     main --> loader["datasets/dataset_loader.py"]
     main --> tiled["preprocessing/tiling.py"]
     main --> preprocess_mod["preprocessing/preprocess_dataset.py"]

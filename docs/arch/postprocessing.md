@@ -61,9 +61,9 @@ This can split touching nuclei more effectively, but it introduces postprocessin
 - `postprocessing/connected_components.py`: connected-component instance extraction and relabeling.
 - `postprocessing/watershed.py`: watershed-based instance extraction.
 - `postprocessing/instance_extraction.py`: method selection wrapper for connected components and watershed.
-- `evaluation/evaluator.py`: currently contains evaluation-specific connected-component and watershed helpers used by the benchmark path.
+- `evaluation/evaluator.py`: uses the shared postprocessing API to derive instance masks for metrics.
 
-The last point is intentional documentation of the current state: release cleanup should eventually make evaluation reuse the shared `postprocessing/` package directly, so the inference tool and benchmark evaluator cannot drift apart.
+The shared `postprocessing/` package is the intended reuse point for both benchmark evaluation and the future inference tool, so they cannot drift apart.
 
 ## Benchmark Interpretation
 

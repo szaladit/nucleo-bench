@@ -3,7 +3,7 @@
 This document is a living map of the project. Its goal is to keep the codebase understandable while the system grows from a single segmentation model into an experiment framework for comparing and combining multiple models.
 
 For the experiment-framework view, see [highlevel_architecture.md](highlevel_architecture.md).
-For module details, see [main.md](main.md), [datasets.md](datasets.md), [preprocessing.md](preprocessing.md), [training.md](training.md), [evaluation.md](evaluation.md), and [postprocessing.md](postprocessing.md).
+For module details, see [main.md](main.md), [datasets.md](datasets.md), [preprocessing.md](preprocessing.md), [training.md](training.md), [evaluation.md](evaluation.md), [postprocessing.md](postprocessing.md), and [inference.md](inference.md).
 
 ## Current High-Level Pipeline
 
@@ -24,12 +24,14 @@ graph LR
 
     train --> checkpoint["checkpoint.pth"]
     checkpoint --> eval
+    checkpoint --> predict["tools/predict.py"]
 
     train --> train_metrics["train_metrics.csv"]
     eval --> eval_metrics["eval_metrics.csv"]
     eval --> threshold_search["threshold_search.csv"]
     eval --> summary["summary.json"]
     eval --> visuals["eval_visuals"]
+    predict --> predictions["generated_files/predictions"]
 
     train_metrics --> plots["tools/plot_metrics.py"]
     eval_metrics --> plots

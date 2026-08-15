@@ -2,6 +2,36 @@
 
 Ezek a segedscriptek a kiserletek utolagos elemzesere, ujraertekelesere es riportolasara vannak. A parancsokat a repo gyokerebol erdemes futtatni.
 
+## `predict.py`
+
+Cel: egy mentett run checkpointjaval uj, annotacio nelkuli kepekre futtat inference-t.
+
+Mikor hasznos:
+- ha egy betanitott modellt kulso kepeken akarsz kiprobalni;
+- ha masik szoftverbe integralhato predikcios artifactokat akarsz kesziteni;
+- ha semantic es instance maszkokat szeretnel menteni ground truth nelkul.
+
+Pelda:
+
+```powershell
+py tools\predict.py <run_id_vagy_run_mappa> --input path\to\image.png
+py tools\predict.py <run_id_vagy_run_mappa> --input path\to\images --recursive
+py tools\predict.py <run_id_vagy_run_mappa> --input path\to\images --output-dir generated_files\predictions\my_prediction
+```
+
+Kimenet: alapertelmezetten `generated_files/predictions/<run_id>_<timestamp>` alatt:
+
+- `semantic_masks/`
+- `instance_masks/`
+- `overlays/`
+- `probability_maps/`
+- `distance_maps/`, ha a modell distance agat ad;
+- `instance_previews/`
+- `metadata/`
+- `prediction_summary.json`
+
+Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A postprocessing ugyanazt a kozos `postprocessing/` API-t hasznalja, mint az evaluator.
+
 ## `reevaluate_run.py`
 
 Cel: egy mar letezo training run checkpointjat ujraertekeli, es uj run mappat hoz letre az aktualis evaluation logikaval.

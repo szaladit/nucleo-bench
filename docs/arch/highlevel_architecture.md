@@ -82,6 +82,7 @@ graph TB
 - Module architecture: concrete Python packages and files.
 - Component architecture: replaceable implementations such as model registry entries, preprocessing variants, metrics, and ensemble strategies.
 - Postprocessing architecture: semantic thresholding, connected components, watershed, and instance-mask extraction.
+- Inference architecture: applying saved runs to new images and exporting prediction artifacts.
 
 ## Current Baseline Level
 

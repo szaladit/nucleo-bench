@@ -4,6 +4,7 @@ DATASET_ROOT = "datasets"
 PREPROCESSED_ROOT = "generated_files/preprocessed_dataset"
 RUNS_ROOT = "generated_files/runs"
 COMPARISONS_ROOT = "generated_files/compared_runs"
+PREDICTIONS_ROOT = "generated_files/predictions"
 
 # Standard artifact filenames inside a run directory.
 CONFIG_SNAPSHOT_FILENAME = "config.json"

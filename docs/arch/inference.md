@@ -1,0 +1,80 @@
+# Inference Architecture
+
+Inference applies a saved training run to new images without requiring ground truth annotations. The first concrete entrypoint is `tools/predict.py`.
+
+## Inference Flow
+
+```mermaid
+graph LR
+    run[Saved Run Directory] --> config[config.json]
+    run --> checkpoint[checkpoint.pth]
+    run --> summary[summary.json]
+
+    input[Input Image or Folder] --> predict[tools/predict.py]
+    config --> predict
+    checkpoint --> predict
+    summary --> threshold[Prediction Threshold]
+    threshold --> predict
+
+    predict --> semantic[semantic_masks]
+    predict --> instance[instance_masks]
+    predict --> overlay[overlays]
+    predict --> probability[probability_maps]
+    predict --> distance[distance_maps optional]
+    predict --> metadata[metadata JSON]
+```
+
+## Inputs
+
+`predict.py` accepts:
+
+- a run ID or run directory;
+- one image file or a directory of images;
+- an optional output directory;
+- an optional threshold override;
+- optional recursive directory scanning;
+- optional device override.
+
+The tool loads the saved run config and checkpoint, then uses the run `summary.json` prediction threshold when available. If no saved threshold exists, it falls back to `0.5`.
+
+## Prediction Strategy
+
+The input image is converted to RGB and normalized with the same model input adapter used by training and evaluation.
+
+If the saved run config has tiling enabled, inference uses tiled prediction with the saved `tile_size` and `tile_stride`. Overlapping tile probabilities are averaged back into one full-size probability map. If tiling is disabled, the image is padded to the model downsampling factor and cropped back after prediction.
+
+## Postprocessing
+
+The inference tool uses the shared `postprocessing/` package:
+
+- `unet` style outputs use connected components;
+- `distancemap_unet` style outputs use watershed with the predicted distance map;
+- marker threshold and minimum instance size come from system defaults unless a saved config overrides them.
+
+This keeps benchmark evaluation and release inference aligned.
+
+## Outputs
+
+The default output root is:
+
+```text
+generated_files/predictions/<run_id>_<timestamp>/
+```
+
+Each input image can produce:
+
+- `semantic_masks/<name>.png`: binary foreground mask;
+- `instance_masks/<name>.png`: integer-labeled instance mask;
+- `overlays/<name>.png`: semantic overlay on the original RGB image;
+- `probability_maps/<name>.png`: uint8 visualization of the predicted probability map;
+- `distance_maps/<name>.png`: uint8 visualization of the predicted distance map when available;
+- `instance_previews/<name>.png`: colored preview of instance IDs;
+- `metadata/<name>.json`: per-image metadata and output paths.
+
+The directory also contains `prediction_summary.json` with run-level prediction metadata.
+
+## Related Documents
+
+- [Postprocessing](postprocessing.md)
+- [Evaluation](evaluation.md)
+- [Pipeline architecture](pipeline_architecture.md)

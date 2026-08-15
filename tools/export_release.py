@@ -15,6 +15,8 @@ from config.sys_config import (
     CHECKPOINT_FILENAME,
     CONFIG_SNAPSHOT_FILENAME,
     DATASET_MANIFESTS_FILENAME,
+    PROJECT_NAME,
+    RELEASE_NAME_PREFIX,
     RELEASES_ROOT,
     RUNS_ROOT,
     SUMMARY_FILENAME,
@@ -60,9 +62,19 @@ def resolve_release_dir(run_dir, name, output_dir):
     if output_dir:
         return Path(output_dir).resolve()
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    release_name = name or f"{run_dir.name}_release_{timestamp}"
-    return (Path(RELEASES_ROOT) / release_name).resolve()
+    date = datetime.now().strftime("%Y%m%d")
+    release_name = name or f"{RELEASE_NAME_PREFIX}_{date}"
+    release_dir = Path(RELEASES_ROOT) / release_name
+
+    if name:
+        return release_dir.resolve()
+
+    suffix = 2
+    while release_dir.exists():
+        release_dir = Path(RELEASES_ROOT) / f"{release_name}_{suffix}"
+        suffix += 1
+
+    return release_dir.resolve()
 
 
 def copy_required_file(source, destination):
@@ -102,9 +114,9 @@ def write_release_readme(release_dir, run_dir, config, summary):
     model_name = config.get("model", "unknown")
     threshold = summary.get("prediction_threshold", "0.5 fallback")
 
-    readme = f"""# Inference Release
+    readme = f"""# {PROJECT_NAME} Inference Release
 
-This folder is a portable inference release exported from run `{run_dir.name}`.
+This folder is a portable {PROJECT_NAME} inference release exported from run `{run_dir.name}`.
 
 ## Contents
 
@@ -177,6 +189,8 @@ def export_release(run_dir, release_dir):
 
     metadata = {
         "created_at": datetime.now().isoformat(timespec="seconds"),
+        "project_name": PROJECT_NAME,
+        "release_name": release_dir.name,
         "source_run": str(run_dir),
         "release_dir": str(release_dir),
         "model": config.get("model"),
@@ -200,7 +214,7 @@ def parse_args():
     )
     parser.add_argument(
         "--name",
-        help="Release folder name under generated_files/releases. Defaults to a timestamped name.",
+        help=f"Release folder name under generated_files/releases. Defaults to {RELEASE_NAME_PREFIX}_<date>.",
     )
     parser.add_argument(
         "--output-dir",

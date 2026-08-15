@@ -1,4 +1,4 @@
-# MscThesis
+# NucleoBench
 
 A feladat:
 

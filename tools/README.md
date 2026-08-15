@@ -15,11 +15,11 @@ Pelda:
 
 ```powershell
 py tools\export_release.py <run_id_vagy_run_mappa>
-py tools\export_release.py <run_id_vagy_run_mappa> --name lizard_distancemap_unet_v1
+py tools\export_release.py <run_id_vagy_run_mappa> --name NucleoBenchV1_20260815
 py tools\export_release.py <run_id_vagy_run_mappa> --output-dir generated_files\releases\my_release
 ```
 
-Kimenet: alapertelmezetten `generated_files/releases/<run_id>_release_<timestamp>` alatt:
+Kimenet: alapertelmezetten `generated_files/releases/NucleoBenchV1_<date>` alatt:
 
 - `model/checkpoint.pth`
 - `model/config.json`

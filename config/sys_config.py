@@ -1,3 +1,7 @@
+# Project identity used by exported inference releases.
+PROJECT_NAME = "NucleoBench"
+RELEASE_NAME_PREFIX = "NucleoBenchV1"
+
 # Root directories used by the pipeline. These are system-level locations, not
 # per-experiment choices.
 DATASET_ROOT = "datasets"

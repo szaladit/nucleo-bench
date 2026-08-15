@@ -156,7 +156,34 @@ def compute_instance_metric_values(record, threshold, config):
     return compute_instance_metrics(pred_instance_mask, true_instance_mask)
 
 
-def score_threshold(prediction_records, threshold, metric_names, visual_metric, config):
+def update_threshold_search_progress(progress_state, threshold):
+    if progress_state is None:
+        return
+
+    progress_state["current"] += 1
+    current = progress_state["current"]
+    total = progress_state["total"]
+    should_print = (
+        current == 1
+        or current >= total
+        or current - progress_state["last_printed"] >= progress_state["print_every"]
+    )
+    if not should_print:
+        return
+
+    progress_state["last_printed"] = current
+    print_progress(
+        min(current, total),
+        total,
+        prefix="Threshold search",
+        suffix=(
+            f"threshold: {threshold:.4g}, "
+            f"elapsed time: {format_elapsed(time.perf_counter() - progress_state['start_time'])}"
+        ),
+    )
+
+
+def score_threshold(prediction_records, threshold, metric_names, visual_metric, config, progress_state=None):
     threshold = threshold_key(threshold)
     scores = {name: [] for name in metric_names}
     rows = []
@@ -190,6 +217,7 @@ def score_threshold(prediction_records, threshold, metric_names, visual_metric, 
             for name in sorted(metric_values)
         })
         rows.append(row)
+        update_threshold_search_progress(progress_state, threshold)
 
     return {
         "threshold": threshold,
@@ -199,7 +227,15 @@ def score_threshold(prediction_records, threshold, metric_names, visual_metric, 
     }
 
 
-def evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, threshold, metric_names, visual_metric, config):
+def evaluate_threshold_if_needed(
+    evaluated_thresholds,
+    prediction_records,
+    threshold,
+    metric_names,
+    visual_metric,
+    config,
+    progress_state=None,
+):
     threshold = threshold_key(threshold)
     if threshold not in evaluated_thresholds:
         evaluated_thresholds[threshold] = score_threshold(
@@ -208,6 +244,7 @@ def evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, thres
             metric_names,
             visual_metric,
             config,
+            progress_state=progress_state,
         )
 
     return evaluated_thresholds[threshold]
@@ -217,9 +254,34 @@ def search_best_threshold(prediction_records, metric_names, visual_metric, confi
     low = THRESHOLD_SEARCH_MIN
     high = THRESHOLD_SEARCH_MAX
     evaluated_thresholds = {}
+    threshold_budget = 2 if THRESHOLD_SEARCH_DEPTH <= 0 else 2 * THRESHOLD_SEARCH_DEPTH + 3
+    progress_state = {
+        "current": 0,
+        "total": max(1, threshold_budget * len(prediction_records)),
+        "last_printed": 0,
+        "print_every": max(1, len(prediction_records) // 20),
+        "start_time": time.perf_counter(),
+    }
 
-    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, low, metric_names, visual_metric, config)
-    evaluate_threshold_if_needed(evaluated_thresholds, prediction_records, high, metric_names, visual_metric, config)
+    print_progress(0, progress_state["total"], prefix="Threshold search", suffix="elapsed time: 0.0s")
+    evaluate_threshold_if_needed(
+        evaluated_thresholds,
+        prediction_records,
+        low,
+        metric_names,
+        visual_metric,
+        config,
+        progress_state=progress_state,
+    )
+    evaluate_threshold_if_needed(
+        evaluated_thresholds,
+        prediction_records,
+        high,
+        metric_names,
+        visual_metric,
+        config,
+        progress_state=progress_state,
+    )
 
     for _ in range(THRESHOLD_SEARCH_DEPTH):
         mid = (low + high) / 2
@@ -235,6 +297,7 @@ def search_best_threshold(prediction_records, metric_names, visual_metric, confi
                 metric_names,
                 visual_metric,
                 config,
+                progress_state=progress_state,
             )
             for threshold in candidates
         ]
@@ -249,6 +312,12 @@ def search_best_threshold(prediction_records, metric_names, visual_metric, confi
             low = left_mid
             high = right_mid
 
+    print_progress(
+        progress_state["total"],
+        progress_state["total"],
+        prefix="Threshold search",
+        suffix=f"elapsed time: {format_elapsed(time.perf_counter() - progress_state['start_time'])}",
+    )
     return max(evaluated_thresholds.values(), key=get_mean_selection_score), evaluated_thresholds
 
 

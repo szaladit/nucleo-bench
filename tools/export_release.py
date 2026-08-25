@@ -23,7 +23,7 @@ from config.sys_config import (
 )
 
 
-CODE_DIRECTORIES = ["config", "models", "postprocessing", "training", "utils"]
+CODE_DIRECTORIES = ["config", "models", "pipeline", "utils"]
 REQUIREMENTS = [
     "torch",
     "numpy",
@@ -123,7 +123,7 @@ This folder is a portable {PROJECT_NAME} inference release exported from run `{r
 - `model/`: checkpoint and saved run metadata.
 - `tools/predict.py`: inference entrypoint.
 - `config/`: user and system configuration modules required by inference.
-- `models/`, `postprocessing/`, `training/`, `utils/`: code required by inference.
+- `models/`, `pipeline/postprocessing/`, `pipeline/training/`, `utils/`: code required by inference.
 - `requirements.txt`: minimal Python dependencies.
 - `release_metadata.json`: export metadata.
 

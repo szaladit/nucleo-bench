@@ -1,6 +1,6 @@
 import numpy as np
 
-from evaluation.instance_matching import (
+from pipeline.evaluation.instance_matching import (
     compute_iou_table,
     compute_overlap_table,
     greedy_match_by_iou,

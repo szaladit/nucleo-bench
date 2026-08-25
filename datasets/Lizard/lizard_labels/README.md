@@ -28,4 +28,3 @@ We are currently holding back the TCGA part of this dataset as we wish to use it
 
 For further information, please visit warwick.ac.uk/lizard-dataset.
 Contact: simon.graham@warwick.ac.uk 
-

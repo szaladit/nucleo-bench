@@ -4,7 +4,7 @@ import time
 import numpy as np
 from PIL import Image
 
-from preprocessing.augmentation import apply_augmentation_variant, apply_spatial_variant
+from pipeline.preprocessing.augmentation import apply_augmentation_variant, apply_spatial_variant
 from config.sys_config import STRICT_PREPROCESSED_SIZE_VALIDATION
 from utils.progress import format_elapsed, print_progress
 

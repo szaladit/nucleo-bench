@@ -8,18 +8,18 @@ import torch
 from datasets.dataset import DatasetSubset
 from datasets.dataset_loader import load_preprocessed_dataset, load_raw_dataset
 from models.model_factory import create_model, get_available_model_names
-from evaluation.evaluator import evaluate
-from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
-from evaluation.resource_monitor import ResourceMonitor
-from preprocessing.preprocess_dataset import preprocess_dataset
-from preprocessing.tiling import TiledDataset
+from pipeline.evaluation.evaluator import evaluate
+from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
+from pipeline.evaluation.resource_monitor import ResourceMonitor
+from pipeline.preprocessing.preprocess_dataset import preprocess_dataset
+from pipeline.preprocessing.tiling import TiledDataset
 from config.sys_config import (
     GENERATED_SPLIT_SEED,
     GENERATED_TRAIN_SPLIT_RATIO,
     UNSPLIT_DATASETS,
 )
-from training.preflight import CudaMemoryError, check_cuda_training_memory
-from training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
+from pipeline.training.preflight import CudaMemoryError, check_cuda_training_memory
+from pipeline.training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.dataset_manifest import (
     build_run_dataset_manifest_snapshot,
     build_split_manifest,

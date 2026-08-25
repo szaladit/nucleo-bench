@@ -14,9 +14,9 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config import CONFIG
-from evaluation.evaluator import evaluate
-from evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
-from evaluation.resource_monitor import ResourceMonitor
+from pipeline.evaluation.evaluator import evaluate
+from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
+from pipeline.evaluation.resource_monitor import ResourceMonitor
 from main import (
     build_run_summary,
     load_pipeline_dataset,
@@ -25,7 +25,7 @@ from main import (
     summarize_values,
 )
 from models.model_factory import create_model, get_available_model_names
-from training.trainer import load_checkpoint
+from pipeline.training.trainer import load_checkpoint
 from utils.run_paths import (
     CHECKPOINT_FILENAME,
     CONFIG_SNAPSHOT_FILENAME,

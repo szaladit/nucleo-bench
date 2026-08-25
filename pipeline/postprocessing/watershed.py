@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-from postprocessing.connected_components import (
+from pipeline.postprocessing.connected_components import (
     binary_mask_to_connected_components,
     relabel_instances,
     remove_small_instances,

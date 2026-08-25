@@ -17,7 +17,7 @@ if str(ROOT_DIR) not in sys.path:
 from config import CONFIG
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from models.model_factory import create_model
-from postprocessing.instance_extraction import probability_to_instances
+from pipeline.postprocessing.instance_extraction import probability_to_instances
 from config.sys_config import (
     CHECKPOINT_FILENAME,
     CONFIG_SNAPSHOT_FILENAME,
@@ -27,7 +27,7 @@ from config.sys_config import (
     RUNS_ROOT,
     SUMMARY_FILENAME,
 )
-from training.trainer import load_checkpoint
+from pipeline.training.trainer import load_checkpoint
 from utils.progress import format_elapsed, print_progress
 
 

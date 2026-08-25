@@ -5,14 +5,14 @@ import cv2
 import numpy as np
 import torch
 
-from evaluation.instance_metrics import compute_instance_metrics
-from evaluation.metrics import METRIC_FUNCTIONS, compute_all_metrics
-from evaluation.visualization import (
+from pipeline.evaluation.instance_metrics import compute_instance_metrics
+from pipeline.evaluation.metrics import METRIC_FUNCTIONS, compute_all_metrics
+from pipeline.evaluation.visualization import (
     save_distancemap_visualization,
     save_prediction_visualization,
 )
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
-from postprocessing.instance_extraction import probability_to_instances
+from pipeline.postprocessing.instance_extraction import probability_to_instances
 from config.sys_config import (
     INSTANCE_MARKER_THRESHOLD,
     INSTANCE_MIN_SIZE,

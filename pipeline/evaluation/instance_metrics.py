@@ -1,5 +1,5 @@
-from evaluation.aji import aji_score
-from evaluation.pq import panoptic_quality
+from pipeline.evaluation.aji import aji_score
+from pipeline.evaluation.pq import panoptic_quality
 
 
 def compute_instance_metrics(pred_instance_mask, true_instance_mask, pq_iou_threshold=0.5):

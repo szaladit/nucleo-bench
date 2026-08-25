@@ -66,7 +66,7 @@ Kimenet: alapertelmezetten `generated_files/predictions/<run_id>_<timestamp>` al
 - `metadata/`
 - `prediction_summary.json`
 
-Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A postprocessing ugyanazt a kozos `postprocessing/` API-t hasznalja, mint az evaluator.
+Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A postprocessing ugyanazt a kozos `pipeline/postprocessing/` API-t hasznalja, mint az evaluator.
 
 ## `reevaluate_run.py`
 

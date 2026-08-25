@@ -2,7 +2,7 @@ import gc
 
 import torch
 
-from training.trainer import compute_loss
+from pipeline.training.trainer import compute_loss
 
 
 class CudaMemoryError(RuntimeError):

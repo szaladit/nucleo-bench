@@ -47,7 +47,7 @@ If the saved run config has tiling enabled, inference uses tiled prediction with
 
 ## Postprocessing
 
-The inference tool uses the shared `postprocessing/` package:
+The inference tool uses the shared `pipeline/postprocessing/` package:
 
 - `unet` style outputs use connected components;
 - `distancemap_unet` style outputs use watershed with the predicted distance map;
@@ -90,8 +90,7 @@ generated_files/releases/<release_name>/
         predict.py
     config/
     models/
-    postprocessing/
-    training/
+    pipeline/
     utils/
     requirements.txt
     README.md

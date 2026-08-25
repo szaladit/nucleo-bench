@@ -57,13 +57,13 @@ This can split touching nuclei more effectively, but it introduces postprocessin
 
 ## Code Locations
 
-- `postprocessing/thresholding.py`: converts probability maps into binary masks.
-- `postprocessing/connected_components.py`: connected-component instance extraction and relabeling.
-- `postprocessing/watershed.py`: watershed-based instance extraction.
-- `postprocessing/instance_extraction.py`: method selection wrapper for connected components and watershed.
-- `evaluation/evaluator.py`: uses the shared postprocessing API to derive instance masks for metrics.
+- `pipeline/postprocessing/thresholding.py`: converts probability maps into binary masks.
+- `pipeline/postprocessing/connected_components.py`: connected-component instance extraction and relabeling.
+- `pipeline/postprocessing/watershed.py`: watershed-based instance extraction.
+- `pipeline/postprocessing/instance_extraction.py`: method selection wrapper for connected components and watershed.
+- `pipeline/evaluation/evaluator.py`: uses the shared postprocessing API to derive instance masks for metrics.
 
-The shared `postprocessing/` package is the intended reuse point for both benchmark evaluation and the future inference tool, so they cannot drift apart.
+The shared `pipeline/postprocessing/` package is the intended reuse point for both benchmark evaluation and the future inference tool, so they cannot drift apart.
 
 ## Benchmark Interpretation
 

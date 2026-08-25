@@ -1,6 +1,6 @@
-from postprocessing.connected_components import binary_mask_to_connected_components
-from postprocessing.thresholding import probability_to_binary_mask
-from postprocessing.watershed import (
+from pipeline.postprocessing.connected_components import binary_mask_to_connected_components
+from pipeline.postprocessing.thresholding import probability_to_binary_mask
+from pipeline.postprocessing.watershed import (
     binary_mask_and_distance_map_to_watershed_instances,
     binary_mask_to_watershed_instances,
 )

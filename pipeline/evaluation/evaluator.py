@@ -259,12 +259,6 @@ def search_best_threshold(prediction_records, metric_names, visual_metric, confi
             low = left_mid
             high = right_mid
 
-    print_progress(
-        progress_state["total"],
-        progress_state["total"],
-        prefix=progress_state["prefix"],
-        suffix=f"elapsed time: {format_elapsed(time.perf_counter() - progress_state['start_time'])}",
-    )
     return max(evaluated_thresholds.values(), key=get_mean_selection_score), evaluated_thresholds
 
 
@@ -479,12 +473,6 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
         config,
         include_instance_metrics=True,
         progress_state=final_metric_progress,
-    )
-    print_progress(
-        final_metric_progress["total"],
-        final_metric_progress["total"],
-        prefix=final_metric_progress["prefix"],
-        suffix=f"elapsed time: {format_elapsed(time.perf_counter() - final_metric_progress['start_time'])}",
     )
     scores = final_threshold_result["scores"]
     rows = final_threshold_result["rows"]

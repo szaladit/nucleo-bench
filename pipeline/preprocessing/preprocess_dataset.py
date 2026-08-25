@@ -121,7 +121,14 @@ def count_preprocessed_samples(output_dir):
     return len(image_names & mask_names)
 
 
-def validate_preprocessed_file_sets(output_dir):
+def dataset_has_instance_masks(dataset):
+    if len(dataset) == 0 or not hasattr(dataset, "load_instance_mask"):
+        return False
+
+    return dataset.load_instance_mask(0) is not None
+
+
+def validate_preprocessed_file_sets(output_dir, expect_instance_masks=False):
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
     instance_mask_dir = os.path.join(output_dir, "instance_masks")
@@ -156,7 +163,10 @@ def validate_preprocessed_file_sets(output_dir):
             + "; ".join(details)
         )
 
-    if os.path.isdir(instance_mask_dir):
+    if expect_instance_masks:
+        if not os.path.isdir(instance_mask_dir):
+            raise FileNotFoundError(f"Preprocessed instance-mask directory is missing in: {output_dir}")
+
         instance_mask_names = {
             filename
             for filename in os.listdir(instance_mask_dir)
@@ -266,9 +276,12 @@ def preprocess_dataset(
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
     instance_mask_dir = os.path.join(output_dir, "instance_masks")
+    has_instance_masks = dataset_has_instance_masks(dataset)
+
     os.makedirs(image_dir, exist_ok=True)
     os.makedirs(mask_dir, exist_ok=True)
-    os.makedirs(instance_mask_dir, exist_ok=True)
+    if has_instance_masks:
+        os.makedirs(instance_mask_dir, exist_ok=True)
     _clear_png_files(image_dir, mask_dir, instance_mask_dir)
 
     total_count = len(dataset) * len(variants)
@@ -281,7 +294,7 @@ def preprocess_dataset(
     for index in range(len(dataset)):
         image, mask = dataset[index]
         instance_mask = None
-        if hasattr(dataset, "load_instance_mask"):
+        if has_instance_masks:
             instance_mask = dataset.load_instance_mask(index)
 
         for variant in variants:
@@ -316,7 +329,10 @@ def preprocess_dataset(
     if show_progress:
         print(f"Removed empty-annotation samples: {removed_count}")
 
-    sample_count = validate_preprocessed_file_sets(output_dir)
+    sample_count = validate_preprocessed_file_sets(
+        output_dir,
+        expect_instance_masks=has_instance_masks,
+    )
     print(f"Validated preprocessed file pairs: {sample_count}")
     if STRICT_PREPROCESSED_SIZE_VALIDATION:
         validate_preprocessed_sample_sizes(output_dir)

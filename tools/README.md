@@ -166,3 +166,17 @@ Kimenet: CSV, alapertelmezetten `generated_files/image_quality.csv`.
 ## `__init__.py`
 
 Cel: Python package jelolo fajl. Kozvetlenul nem kell futtatni.
+
+## Developer/Internal Tools
+
+A `tools/dev/` mappa olyan segedeszkozoket tartalmaz, amelyeket foleg fejlesztes, migracio, dokumentumfeldolgozas vagy hibakereses kozben hasznalunk. Ezek nem reszei a normal felhasznaloi workflow-nak.
+
+### `dev/extract_docx_text.py`
+
+Cel: `.docx` fajlbol nyers szoveget nyer ki, hogy a szakdolgozat aktualis tartalma gyorsan osszevetheto legyen a kodbazissal es a research jegyzetekkel.
+
+Pelda:
+
+```powershell
+py tools\dev\extract_docx_text.py Diplomamunka_piszkozat.docx generated_files\diplomamunka_text.txt
+```

@@ -3,17 +3,35 @@ PROJECT_NAME = "NucleoBench"
 RELEASE_NAME_PREFIX = "NucleoBenchV1"
 
 # Compact run naming metadata. Run folders use:
-# <timestamp>_<pipeline_type>_<model_code>
-DEFAULT_PIPELINE_TYPE_CODE = "IM"
+# <timestamp>_<pipeline_code>
+# Pipeline code format: <train_dataset><eval_dataset><preprocess><model><postprocess>
+DEFAULT_DATASET_CODE = "XX"
+DEFAULT_PIPELINE_TYPE_CODE = "I"
 DEFAULT_MODEL_CODE = "M"
+DEFAULT_PREPROCESSING_CODE = "N"
+DEFAULT_POSTPROCESSING_CODE = "N"
+DATASET_CODE_BY_DATASET = {
+    "consep": "CS",
+    "monuseg": "MS",
+    "monusac": "MC",
+    "cpm17": "CP",
+    "pannuke": "PN",
+    "lizard": "LZ",
+    "nuinsseg": "NI",
+}
 PIPELINE_TYPE_BY_MODEL = {
-    "unet": "SM",
-    "distancemap_unet": "DM",
-    "cellvit": "IM",
+    "unet": "S",
+    "distancemap_unet": "D",
+    "cellvit": "I",
 }
 MODEL_CODE_BY_MODEL = {
     "unet": "U",
-    "distancemap_unet": "DU",
+    "distancemap_unet": "D",
+    "cellvit": "C",
+}
+POSTPROCESSING_CODE_BY_MODEL = {
+    "unet": "C",
+    "distancemap_unet": "W",
     "cellvit": "C",
 }
 

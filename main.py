@@ -32,7 +32,11 @@ from utils.run_paths import (
     PREPROCESSED_ROOT,
     RUNS_ROOT,
     create_run_paths,
+    get_dataset_code,
     get_model_code,
+    get_pipeline_code,
+    get_postprocessing_code,
+    get_preprocessing_code,
     get_pipeline_type_code,
 )
 from config import CONFIG
@@ -209,8 +213,13 @@ def build_run_summary(loss_stats, eval_scores, config):
         f"loss_{stat_name}": loss_stats.get(stat_name, "")
         for stat_name in ["mean", "min", "max"]
     }
+    summary["pipeline_code"] = get_pipeline_code(config)
     summary["pipeline_type"] = get_pipeline_type_code(config)
+    summary["train_dataset_code"] = get_dataset_code(config.get("train_dataset", ""))
+    summary["eval_dataset_code"] = get_dataset_code(config.get("eval_dataset", ""))
+    summary["preprocessing_code"] = get_preprocessing_code(config)
     summary["model_code"] = get_model_code(config)
+    summary["postprocessing_code"] = get_postprocessing_code(config)
     summary["model"] = config.get("model", "")
 
     metric_names = sorted({

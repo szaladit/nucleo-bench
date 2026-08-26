@@ -75,10 +75,32 @@ Each run stores:
 Run directory names use a compact type/model code convention:
 
 ```text
-YYYYMMDD_HHMMSS_<TYPE>_<MODEL>
+YYYYMMDD_HHMMSS_<PIPELINE_CODE>
 ```
 
-Current mappings are `SM_U` for semantic U-Net, `DM_DU` for DistanceMapUNet, and `IM_C` for CellViT. The same values are also stored in `summary.json` as `pipeline_type` and `model_code`.
+Pipeline codes are written without separators. The format is `<train_dataset><eval_dataset><preprocess><model><postprocess>`, where dataset codes use two letters and the other components use one letter. For example, `PNCPTUC` means PanNuke train, CPM17 eval, tiled preprocessing, U-Net, connected components postprocessing. The same values are also stored in `summary.json` as `pipeline_code` and component-level code fields.
+
+Current code mappings:
+
+| Component | Code | Meaning |
+|---|---:|---|
+| Dataset | `CS` | ConSep |
+| Dataset | `MS` | MoNuSeg |
+| Dataset | `MC` | MoNuSAC |
+| Dataset | `CP` | CPM17 |
+| Dataset | `PN` | PanNuke |
+| Dataset | `LZ` | Lizard |
+| Dataset | `NI` | NuInsSeg |
+| Preprocess | `N` | no tiling and no offline augmentation |
+| Preprocess | `T` | tiling |
+| Preprocess | `A` | offline augmentation |
+| Preprocess | `B` | tiling and offline augmentation |
+| Model | `U` | U-Net |
+| Model | `D` | DistanceMapUNet |
+| Model | `C` | CellViT |
+| Postprocess | `C` | connected components |
+| Postprocess | `W` | watershed |
+| Postprocess | `N` | none or unknown |
 
 ## Related Documents
 

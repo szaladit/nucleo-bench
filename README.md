@@ -23,7 +23,7 @@ Ket futas osszehasonlitasa run ID vagy run konyvtar alapjan:
 python tools/compare_runs.py 20260620_100011 20260623_093713
 ```
 
-Alapertelmezetten a riport a `generated_files/compared_runs` mappaba kerul, `YYYYMMDD_HHMMSS.md` fajlnevvel. A training runok neve a `YYYYMMDD_HHMMSS_<TYPE>_<MODEL>` formatumot hasznalja, peldaul `20260826_221231_SM_U` vagy `20260826_230502_DM_DU`.
+Alapertelmezetten a riport a `generated_files/compared_runs` mappaba kerul, `YYYYMMDD_HHMMSS.md` fajlnevvel. A training runok neve a `YYYYMMDD_HHMMSS_<PIPELINE_CODE>` formatumot hasznalja, peldaul `20260826_221231_PNCPTUC`. Ebben a kodban a datasetek ketbetusek, a tobbi pipeline elem egybetus.
 
 Egyedi riport utvonal megadasa:
 

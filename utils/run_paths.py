@@ -6,12 +6,17 @@ from config.sys_config import (
     CONFIG_SNAPSHOT_FILENAME,
     DATASET_MANIFESTS_FILENAME,
     DATASET_ROOT,
+    DATASET_CODE_BY_DATASET,
+    DEFAULT_DATASET_CODE,
     DEFAULT_MODEL_CODE,
+    DEFAULT_POSTPROCESSING_CODE,
+    DEFAULT_PREPROCESSING_CODE,
     DEFAULT_PIPELINE_TYPE_CODE,
     EVAL_METRICS_FILENAME,
     EVAL_RESOURCE_USAGE_FILENAME,
     EVAL_VISUALS_DIRNAME,
     MODEL_CODE_BY_MODEL,
+    POSTPROCESSING_CODE_BY_MODEL,
     PREPROCESSED_ROOT,
     PIPELINE_TYPE_BY_MODEL,
     RUNS_ROOT,
@@ -20,6 +25,10 @@ from config.sys_config import (
     TRAIN_METRICS_FILENAME,
     TRAIN_RESOURCE_USAGE_FILENAME,
 )
+
+
+def get_dataset_code(dataset_name):
+    return DATASET_CODE_BY_DATASET.get(str(dataset_name).lower(), DEFAULT_DATASET_CODE)
 
 
 def get_pipeline_type_code(config):
@@ -32,12 +41,40 @@ def get_model_code(config):
     return MODEL_CODE_BY_MODEL.get(model_name, DEFAULT_MODEL_CODE)
 
 
+def get_preprocessing_code(config):
+    use_tiling = bool(config.get("use_tiling", False))
+    use_augmentation = bool(config.get("use_augmentation", False))
+
+    if use_tiling and use_augmentation:
+        return "B"
+    if use_tiling:
+        return "T"
+    if use_augmentation:
+        return "A"
+    return DEFAULT_PREPROCESSING_CODE
+
+
+def get_postprocessing_code(config):
+    model_name = config.get("model", "").lower()
+    return POSTPROCESSING_CODE_BY_MODEL.get(model_name, DEFAULT_POSTPROCESSING_CODE)
+
+
+def get_pipeline_code(config):
+    return "".join([
+        get_dataset_code(config.get("train_dataset", "")),
+        get_dataset_code(config.get("eval_dataset", "")),
+        get_preprocessing_code(config),
+        get_model_code(config),
+        get_postprocessing_code(config),
+    ])
+
+
 def create_run_paths(config=None):
     timestamp = time.strftime("%Y%m%d_%H%M%S")
     if config is None:
         run_id = timestamp
     else:
-        run_id = f"{timestamp}_{get_pipeline_type_code(config)}_{get_model_code(config)}"
+        run_id = f"{timestamp}_{get_pipeline_code(config)}"
 
     run_dir = os.path.join(RUNS_ROOT, run_id)
     suffix = 1

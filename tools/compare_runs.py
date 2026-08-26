@@ -17,16 +17,19 @@ from config.sys_config import (
     COMPARE_KEY_METRICS,
     COMPARISONS_ROOT,
     CONFIG_SNAPSHOT_FILENAME,
+    DATASET_CODE_BY_DATASET,
     EVAL_METRICS_FILENAME,
     EVAL_RESOURCE_USAGE_FILENAME,
     HIGHER_IS_BETTER_METRICS,
     LOWER_IS_BETTER_METRICS,
+    MODEL_CODE_BY_MODEL,
     RELATIVE_DELTA_EPS,
     RUNS_ROOT,
     SUMMARY_FILENAME,
     TRAIN_METRICS_FILENAME,
     TRAIN_RESOURCE_USAGE_FILENAME,
 )
+from utils.run_paths import get_pipeline_code
 
 
 DEFAULT_RUNS_ROOT = Path(RUNS_ROOT)
@@ -37,6 +40,19 @@ EVAL_RESOURCE_FILENAME = EVAL_RESOURCE_USAGE_FILENAME
 LOWER_IS_BETTER = LOWER_IS_BETTER_METRICS
 HIGHER_IS_BETTER = HIGHER_IS_BETTER_METRICS
 KEY_METRICS = COMPARE_KEY_METRICS
+DATASET_NAME_BY_CODE = {code: name for name, code in DATASET_CODE_BY_DATASET.items()}
+MODEL_NAME_BY_CODE = {code: name for name, code in MODEL_CODE_BY_MODEL.items()}
+POSTPROCESSING_NAME_BY_CODE = {
+    "C": "connected components",
+    "W": "watershed",
+    "N": "none/unknown",
+}
+PREPROCESSING_NAME_BY_CODE = {
+    "N": "none/basic",
+    "T": "tiling",
+    "A": "augmentation",
+    "B": "tiling + augmentation",
+}
 
 
 def read_json_if_exists(path):
@@ -319,6 +335,48 @@ def load_run(run_dir):
     }
 
 
+def pipeline_code_for_run(run):
+    summary_code = run["summary"].get("pipeline_code")
+    if summary_code:
+        return str(summary_code)
+
+    if run["config"]:
+        return get_pipeline_code(run["config"])
+
+    run_id_parts = run["id"].split("_")
+    if run_id_parts:
+        candidate = run_id_parts[-1]
+        if len(candidate) >= 7:
+            return candidate
+
+    return ""
+
+
+def describe_pipeline_code(code):
+    if len(code) < 7:
+        return {
+            "train_dataset": "n/a",
+            "eval_dataset": "n/a",
+            "preprocessing": "n/a",
+            "model": "n/a",
+            "postprocessing": "n/a",
+        }
+
+    train_code = code[0:2]
+    eval_code = code[2:4]
+    preprocessing_code = code[4]
+    model_code = code[5]
+    postprocessing_code = code[6]
+
+    return {
+        "train_dataset": DATASET_NAME_BY_CODE.get(train_code, f"unknown ({train_code})"),
+        "eval_dataset": DATASET_NAME_BY_CODE.get(eval_code, f"unknown ({eval_code})"),
+        "preprocessing": PREPROCESSING_NAME_BY_CODE.get(preprocessing_code, f"unknown ({preprocessing_code})"),
+        "model": MODEL_NAME_BY_CODE.get(model_code, f"unknown ({model_code})"),
+        "postprocessing": POSTPROCESSING_NAME_BY_CODE.get(postprocessing_code, f"unknown ({postprocessing_code})"),
+    }
+
+
 def summary_with_eval_fallback(summary, eval_stats):
     enriched = dict(summary)
 
@@ -455,6 +513,30 @@ def render_config_diff(lines, differences, max_config_diffs):
         lines.append("")
 
 
+def render_run_code_legend(lines, baseline, candidate):
+    rows = []
+    for label, run in [("Baseline", baseline), ("Candidate", candidate)]:
+        code = pipeline_code_for_run(run)
+        decoded = describe_pipeline_code(code)
+        rows.append([
+            label,
+            run["id"],
+            code or "n/a",
+            decoded["train_dataset"],
+            decoded["eval_dataset"],
+            decoded["preprocessing"],
+            decoded["model"],
+            decoded["postprocessing"],
+        ])
+
+    lines.append("## Run code legend")
+    append_table(
+        lines,
+        ["Run", "ID", "Code", "Train", "Eval", "Preprocess", "Model", "Postprocess"],
+        rows,
+    )
+
+
 def render_paired_eval(lines, paired_eval):
     lines.append("## Paired evaluation samples")
     if not paired_eval:
@@ -587,6 +669,7 @@ def render_report(baseline, candidate, args):
         candidate_eval_stats=candidate_eval,
     )
 
+    render_run_code_legend(lines, baseline, candidate)
     render_config_diff(lines, config_diffs, args.max_config_diffs)
     render_metric_delta_table(lines, "Summary metrics", summary_rows)
     render_metric_delta_table(

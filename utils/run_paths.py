@@ -6,10 +6,14 @@ from config.sys_config import (
     CONFIG_SNAPSHOT_FILENAME,
     DATASET_MANIFESTS_FILENAME,
     DATASET_ROOT,
+    DEFAULT_MODEL_CODE,
+    DEFAULT_PIPELINE_TYPE_CODE,
     EVAL_METRICS_FILENAME,
     EVAL_RESOURCE_USAGE_FILENAME,
     EVAL_VISUALS_DIRNAME,
+    MODEL_CODE_BY_MODEL,
     PREPROCESSED_ROOT,
+    PIPELINE_TYPE_BY_MODEL,
     RUNS_ROOT,
     SUMMARY_FILENAME,
     THRESHOLD_SEARCH_FILENAME,
@@ -18,8 +22,23 @@ from config.sys_config import (
 )
 
 
-def create_run_paths():
-    run_id = time.strftime("%Y%m%d_%H%M%S")
+def get_pipeline_type_code(config):
+    model_name = config.get("model", "").lower()
+    return PIPELINE_TYPE_BY_MODEL.get(model_name, DEFAULT_PIPELINE_TYPE_CODE)
+
+
+def get_model_code(config):
+    model_name = config.get("model", "").lower()
+    return MODEL_CODE_BY_MODEL.get(model_name, DEFAULT_MODEL_CODE)
+
+
+def create_run_paths(config=None):
+    timestamp = time.strftime("%Y%m%d_%H%M%S")
+    if config is None:
+        run_id = timestamp
+    else:
+        run_id = f"{timestamp}_{get_pipeline_type_code(config)}_{get_model_code(config)}"
+
     run_dir = os.path.join(RUNS_ROOT, run_id)
     suffix = 1
 

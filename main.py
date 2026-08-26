@@ -32,6 +32,8 @@ from utils.run_paths import (
     PREPROCESSED_ROOT,
     RUNS_ROOT,
     create_run_paths,
+    get_model_code,
+    get_pipeline_type_code,
 )
 from config import CONFIG
 
@@ -202,11 +204,14 @@ def summarize_values(values):
     }
 
 
-def build_run_summary(loss_stats, eval_scores):
+def build_run_summary(loss_stats, eval_scores, config):
     summary = {
         f"loss_{stat_name}": loss_stats.get(stat_name, "")
         for stat_name in ["mean", "min", "max"]
     }
+    summary["pipeline_type"] = get_pipeline_type_code(config)
+    summary["model_code"] = get_model_code(config)
+    summary["model"] = config.get("model", "")
 
     metric_names = sorted({
         key.rsplit("_", 1)[0]
@@ -364,7 +369,7 @@ def main():
             print(f"Error: {error}")
             sys.exit(1)
 
-    output_paths = create_run_paths()
+    output_paths = create_run_paths(config)
     save_json(config, output_paths["config_snapshot"])
 
     print("Train dataset:", config["train_dataset"])
@@ -476,7 +481,7 @@ def main():
             ResourceMonitor,
         )
 
-    save_json(build_run_summary(train_loss_stats, eval_scores), output_paths["summary"])
+    save_json(build_run_summary(train_loss_stats, eval_scores, config), output_paths["summary"])
 
     print()
     print("End of run.")

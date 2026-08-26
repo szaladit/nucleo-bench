@@ -72,6 +72,14 @@ Each run stores:
 - `dataset_manifests.json`: the dataset/preprocessing manifest snapshot used by the run;
 - `summary.json`: aggregate loss, semantic metrics, instance metrics when available, and threshold metadata.
 
+Run directory names use a compact type/model code convention:
+
+```text
+YYYYMMDD_HHMMSS_<TYPE>_<MODEL>
+```
+
+Current mappings are `SM_U` for semantic U-Net, `DM_DU` for DistanceMapUNet, and `IM_C` for CellViT. The same values are also stored in `summary.json` as `pipeline_type` and `model_code`.
+
 ## Related Documents
 
 - [High-level architecture](highlevel_architecture.md)

@@ -2,6 +2,21 @@
 PROJECT_NAME = "NucleoBench"
 RELEASE_NAME_PREFIX = "NucleoBenchV1"
 
+# Compact run naming metadata. Run folders use:
+# <timestamp>_<pipeline_type>_<model_code>
+DEFAULT_PIPELINE_TYPE_CODE = "IM"
+DEFAULT_MODEL_CODE = "M"
+PIPELINE_TYPE_BY_MODEL = {
+    "unet": "SM",
+    "distancemap_unet": "DM",
+    "cellvit": "IM",
+}
+MODEL_CODE_BY_MODEL = {
+    "unet": "U",
+    "distancemap_unet": "DU",
+    "cellvit": "C",
+}
+
 # Root directories used by the pipeline. These are system-level locations, not
 # per-experiment choices.
 DATASET_ROOT = "datasets"

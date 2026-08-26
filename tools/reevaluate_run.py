@@ -130,8 +130,8 @@ def load_source_loss_stats(source_run_dir):
     return summarize_values(epoch_losses)
 
 
-def build_summary(eval_scores, source_loss_stats):
-    return build_run_summary(source_loss_stats, eval_scores)
+def build_summary(eval_scores, source_loss_stats, config):
+    return build_run_summary(source_loss_stats, eval_scores, config)
 
 
 def print_evaluation_metric_info():
@@ -172,7 +172,7 @@ def main():
     if args.eval_dataset:
         config["eval_dataset"] = args.eval_dataset
 
-    output_paths = create_run_paths()
+    output_paths = create_run_paths(config)
     copied_artifacts = copy_source_training_artifacts(source_run_dir, output_paths)
     save_json(config, output_paths["config_snapshot"])
     save_run_dataset_manifest_snapshot(config, output_paths, roles=("eval",))
@@ -206,7 +206,10 @@ def main():
         ResourceMonitor,
     )
 
-    save_json(build_summary(eval_scores, load_source_loss_stats(source_run_dir)), output_paths["summary"])
+    save_json(
+        build_summary(eval_scores, load_source_loss_stats(source_run_dir), config),
+        output_paths["summary"],
+    )
 
     print()
     print("End of reevaluation.")

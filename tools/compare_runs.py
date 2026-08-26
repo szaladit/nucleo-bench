@@ -587,6 +587,7 @@ def render_report(baseline, candidate, args):
         candidate_eval_stats=candidate_eval,
     )
 
+    render_config_diff(lines, config_diffs, args.max_config_diffs)
     render_metric_delta_table(lines, "Summary metrics", summary_rows)
     render_metric_delta_table(
         lines,
@@ -608,7 +609,6 @@ def render_report(baseline, candidate, args):
         "Eval resource statistics",
         summary_rows_for_named_stats("eval resource", baseline_eval_resource, candidate_eval_resource, ["mean", "max", "last"]),
     )
-    render_config_diff(lines, config_diffs, args.max_config_diffs)
     render_paired_eval(lines, paired_eval)
     render_overall_assessment(lines, summary_rows, baseline, candidate)
 

@@ -14,6 +14,7 @@ from pipeline.evaluation.resource_monitor import ResourceMonitor
 from pipeline.preprocessing.preprocess_dataset import preprocess_dataset
 from pipeline.preprocessing.tiling import TiledDataset
 from config.sys_config import (
+    ALL_DATASET_NAME,
     GENERATED_SPLIT_SEED,
     GENERATED_TRAIN_SPLIT_RATIO,
     UNSPLIT_DATASETS,
@@ -79,6 +80,8 @@ def print_evaluation_metric_info():
 def get_native_role_split(dataset_name, role):
     dataset_name = dataset_name.lower()
 
+    if dataset_name == ALL_DATASET_NAME:
+        return role
     if dataset_name == "consep":
         return "Train" if role == "train" else "Test"
     if dataset_name == "monuseg":
@@ -99,6 +102,9 @@ def get_native_role_split(dataset_name, role):
 
 def uses_generated_train_eval_split(config, dataset_name):
     dataset_name = dataset_name.lower()
+    if dataset_name == ALL_DATASET_NAME:
+        return False
+
     return (
         dataset_name in UNSPLIT_DATASETS
         and config["train_dataset"].lower() == dataset_name

@@ -125,7 +125,12 @@ def dataset_has_instance_masks(dataset):
     if len(dataset) == 0 or not hasattr(dataset, "load_instance_mask"):
         return False
 
-    return dataset.load_instance_mask(0) is not None
+    sample_count = min(len(dataset), 16)
+    for index in range(sample_count):
+        if dataset.load_instance_mask(index) is not None:
+            return True
+
+    return False
 
 
 def validate_preprocessed_file_sets(output_dir, expect_instance_masks=False):
@@ -296,6 +301,8 @@ def preprocess_dataset(
         instance_mask = None
         if has_instance_masks:
             instance_mask = dataset.load_instance_mask(index)
+            if instance_mask is None:
+                instance_mask = mask
 
         for variant in variants:
             aug_image, aug_mask = apply_augmentation_variant(image, mask, variant)

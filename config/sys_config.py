@@ -11,6 +11,7 @@ DEFAULT_MODEL_CODE = "M"
 DEFAULT_PREPROCESSING_CODE = "N"
 DEFAULT_POSTPROCESSING_CODE = "N"
 DATASET_CODE_BY_DATASET = {
+    "all_dataset": "AD",
     "consep": "CS",
     "monuseg": "MS",
     "monusac": "MC",
@@ -60,6 +61,7 @@ CHECKPOINT_FILENAME = "checkpoint.pth"
 # Dataset-level preprocessing manifest settings.
 DATASET_MANIFEST_FILENAME = "dataset_manifest.json"
 DATASET_MANIFEST_VERSION = 1
+ALL_DATASET_NAME = "all_dataset"
 
 # Datasets without a native train/eval split. When the same dataset is selected
 # for both roles, the pipeline generates a deterministic source-sample split.

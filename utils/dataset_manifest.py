@@ -83,7 +83,14 @@ def get_indexed_source_files(dataset, indices):
             os.path.join(backend.mask_dir, backend.images[index])
             for index in indices
         ]
-        return image_paths + mask_paths
+        instance_mask_paths = []
+        if hasattr(backend, "instance_mask_dir"):
+            instance_mask_paths = [
+                os.path.join(backend.instance_mask_dir, backend.images[index])
+                for index in indices
+                if os.path.exists(os.path.join(backend.instance_mask_dir, backend.images[index]))
+            ]
+        return image_paths + mask_paths + instance_mask_paths
 
     return image_paths
 
@@ -131,7 +138,14 @@ def get_source_files(dataset):
             os.path.join(backend.mask_dir, filename)
             for filename in backend.images
         ]
-        return image_paths + mask_paths
+        instance_mask_paths = []
+        if hasattr(backend, "instance_mask_dir"):
+            instance_mask_paths = [
+                os.path.join(backend.instance_mask_dir, filename)
+                for filename in backend.images
+                if os.path.exists(os.path.join(backend.instance_mask_dir, filename))
+            ]
+        return image_paths + mask_paths + instance_mask_paths
 
     return image_paths
 
@@ -234,15 +248,20 @@ def build_run_dataset_manifest_snapshot(preprocessed_root, requests):
     snapshot = {
         "manifest_version": MANIFEST_VERSION,
         "datasets": {},
+        "datasets_by_role": {},
     }
 
     for dataset_name, split, role in requests:
         split_manifest = get_split_manifest(preprocessed_root, dataset_name, split)
-        snapshot["datasets"][role] = {
+        entry = {
             "dataset": dataset_name.lower(),
             "split": split,
             "manifest": split_manifest,
         }
+        snapshot["datasets_by_role"].setdefault(role, []).append(entry)
+
+    for role, entries in snapshot["datasets_by_role"].items():
+        snapshot["datasets"][role] = entries[0] if len(entries) == 1 else entries
 
     return snapshot
 

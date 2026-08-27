@@ -2,6 +2,10 @@
 
 This folder contains the raw datasets supported by NucleoBench. The parsers convert each dataset into the same internal interface: RGB image, binary nucleus mask, and, when available, integer-labeled instance mask.
 
+## AllDatasets
+
+AllDatasets is a generated mixed dataset stored under `AllDatasets/train` and `AllDatasets/eval`. It combines the currently available supported datasets into one larger training/evaluation source, while keeping a deterministic 80/20 split inside each original source group. This means, for example, that ConSep Train, ConSep Test, CPM17 train, CPM17 test, PanNuke train, PanNuke validate, and each unsplit dataset source are split independently before being merged. It is useful for training a more general release-oriented model, but it should be interpreted differently from a clean single-benchmark experiment because samples from official benchmark test folders may be redistributed into the mixed train/eval pool.
+
 ## ConSep
 
 ConSep contains colorectal histology image patches with `.mat` label files. In this project it is read from `ConSep/Train` and `ConSep/Test`, so it has an explicit train/eval-style split. Its labels contain an `inst_map`, which makes it useful for both semantic segmentation and instance-level metrics such as AJI and PQ. It is a good benchmark for crowded nuclei, touching objects, and glandular tissue regions where simple binary segmentation can look acceptable but instance separation still fails.
@@ -32,4 +36,4 @@ NuInsSeg is organized by tissue type, for example separate folders for different
 
 ## Current Split Policy
 
-Some datasets have an explicit folder-level split, such as ConSep, CPM17, and PanNuke. Others are treated as unsplit by the current pipeline, including MoNuSeg, MoNuSAC, Lizard, and NuInsSeg. For unsplit datasets, when the same dataset is selected for training and evaluation, NucleoBench creates a deterministic 80/20 train/eval split using the system seed in `config/sys_config.py`.
+Some datasets have an explicit folder-level split, such as ConSep, CPM17, PanNuke, and the generated AllDatasets folder. Others are treated as unsplit by the current pipeline, including MoNuSeg, MoNuSAC, Lizard, and NuInsSeg. For unsplit datasets, when the same dataset is selected for training and evaluation, NucleoBench creates a deterministic 80/20 train/eval split using the system seed in `config/sys_config.py`. AllDatasets already contains a materialized 80/20 split and is therefore loaded directly from its `train` and `eval` folders.

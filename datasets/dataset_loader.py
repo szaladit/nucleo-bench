@@ -1,5 +1,6 @@
 import os
 
+from datasets.all_datasets_parser import AllDatasetsParser
 from datasets.consep_parser import ConSepParser
 from datasets.cpm17_parser import CPM17Parser
 from datasets.dataset import Dataset
@@ -28,6 +29,8 @@ def load_raw_dataset(name, root, split="Train"):
         backend = LizardParser(root=os.path.join(root, "Lizard"))
     elif name == "nuinsseg":
         backend = NuInsSegParser(root=os.path.join(root, "NuInsSeg"))
+    elif name == "all_dataset":
+        backend = AllDatasetsParser(root=os.path.join(root, "AllDatasets"), split=split)
     else:
         raise ValueError(f"Unknown dataset: {name}")
 

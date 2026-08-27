@@ -60,7 +60,7 @@ This keeps benchmark evaluation and release inference aligned.
 The default output root is:
 
 ```text
-generated_files/predictions/<run_id>_<timestamp>/
+generated_files/predictions/Prediction_<timestamp>/
 ```
 
 Each input image can produce:

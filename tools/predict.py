@@ -23,6 +23,7 @@ from config.sys_config import (
     CONFIG_SNAPSHOT_FILENAME,
     INSTANCE_MARKER_THRESHOLD,
     INSTANCE_MIN_SIZE,
+    PREDICTION_NAME_PREFIX,
     PREDICTIONS_ROOT,
     RUNS_ROOT,
     SUMMARY_FILENAME,
@@ -82,7 +83,7 @@ def resolve_input_images(input_path, recursive=False):
 
 def default_output_dir(run_dir):
     timestamp = time.strftime("%Y%m%d_%H%M%S")
-    return Path(PREDICTIONS_ROOT) / f"{run_dir.name}_{timestamp}"
+    return Path(PREDICTIONS_ROOT) / f"{PREDICTION_NAME_PREFIX}_{timestamp}"
 
 
 def load_run_config(run_dir):
@@ -340,7 +341,7 @@ def parse_args():
     )
     parser.add_argument("run", help="Run directory path or run ID containing checkpoint.pth and config.json.")
     parser.add_argument("--input", required=True, help="Input image file or directory.")
-    parser.add_argument("--output-dir", default=None, help="Output directory. Defaults to generated_files/predictions/<run_id>_<timestamp>.")
+    parser.add_argument("--output-dir", default=None, help="Output directory. Defaults to generated_files/predictions/Prediction_<timestamp>.")
     parser.add_argument("--threshold", type=float, default=None, help="Optional semantic threshold override. Defaults to run summary prediction_threshold or 0.5.")
     parser.add_argument("--device", default=None, help="Optional device override, for example 'cpu' or 'cuda'.")
     parser.add_argument("--recursive", action="store_true", help="Search input directories recursively.")

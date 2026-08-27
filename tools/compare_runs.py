@@ -314,12 +314,22 @@ def resolve_run_dir(run_arg, runs_root):
     raise FileNotFoundError(f"Run directory not found: {run_arg}")
 
 
-def create_timestamped_output_path(output_dir):
+def safe_filename_part(value):
+    value = str(value).strip()
+    return "".join(character if character.isalnum() else "_" for character in value).strip("_") or "NA"
+
+
+def create_timestamped_output_path(output_dir, baseline=None, candidate=None):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return output_dir / f"{timestamp}.md"
+    if baseline is None or candidate is None:
+        return output_dir / f"{timestamp}.md"
+
+    baseline_code = safe_filename_part(pipeline_code_for_run(baseline))
+    candidate_code = safe_filename_part(pipeline_code_for_run(candidate))
+    return output_dir / f"{timestamp}_{baseline_code}_{candidate_code}.md"
 
 
 def load_run(run_dir):
@@ -753,7 +763,11 @@ def main():
     candidate = load_run(candidate_dir)
     report = render_report(baseline, candidate, args)
 
-    output_path = Path(args.output) if args.output else create_timestamped_output_path(args.output_dir)
+    output_path = Path(args.output) if args.output else create_timestamped_output_path(
+        args.output_dir,
+        baseline,
+        candidate,
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(report, encoding="utf-8")
 

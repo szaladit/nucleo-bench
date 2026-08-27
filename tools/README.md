@@ -33,11 +33,11 @@ Pelda:
 
 ```powershell
 py tools\export_release.py <run_id_vagy_run_mappa>
-py tools\export_release.py <run_id_vagy_run_mappa> --name NucleoBenchV1_20260815
+py tools\export_release.py <run_id_vagy_run_mappa> --name NucleoBenchV1_20260827_193000
 py tools\export_release.py <run_id_vagy_run_mappa> --output-dir generated_files\releases\my_release
 ```
 
-Kimenet: alapertelmezetten `generated_files/releases/NucleoBenchV1_<date>` alatt:
+Kimenet: alapertelmezetten `generated_files/releases/NucleoBenchV1_<timestamp>` alatt:
 
 - `model/checkpoint.pth`
 - `model/config.json`
@@ -73,7 +73,7 @@ py tools\predict.py <run_id_vagy_run_mappa> --input path\to\images --recursive
 py tools\predict.py <run_id_vagy_run_mappa> --input path\to\images --output-dir generated_files\predictions\my_prediction
 ```
 
-Kimenet: alapertelmezetten `generated_files/predictions/<run_id>_<timestamp>` alatt:
+Kimenet: alapertelmezetten `generated_files/predictions/Prediction_<timestamp>` alatt:
 
 - `semantic_masks/`
 - `instance_masks/`

@@ -43,6 +43,7 @@ RUNS_ROOT = "generated_files/runs"
 COMPARISONS_ROOT = "generated_files/compared_runs"
 PREDICTIONS_ROOT = "generated_files/predictions"
 RELEASES_ROOT = "generated_files/releases"
+PREDICTION_NAME_PREFIX = "Prediction"
 
 # Standard artifact filenames inside a run directory.
 CONFIG_SNAPSHOT_FILENAME = "config.json"

@@ -62,8 +62,8 @@ def resolve_release_dir(run_dir, name, output_dir):
     if output_dir:
         return Path(output_dir).resolve()
 
-    date = datetime.now().strftime("%Y%m%d")
-    release_name = name or f"{RELEASE_NAME_PREFIX}_{date}"
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    release_name = name or f"{RELEASE_NAME_PREFIX}_{timestamp}"
     release_dir = Path(RELEASES_ROOT) / release_name
 
     if name:
@@ -214,7 +214,7 @@ def parse_args():
     )
     parser.add_argument(
         "--name",
-        help=f"Release folder name under generated_files/releases. Defaults to {RELEASE_NAME_PREFIX}_<date>.",
+        help=f"Release folder name under generated_files/releases. Defaults to {RELEASE_NAME_PREFIX}_<timestamp>.",
     )
     parser.add_argument(
         "--output-dir",

@@ -1,8 +1,8 @@
 # Inference Architecture
 
-Inference applies a saved training run to new images without requiring ground truth annotations. The first concrete entrypoint is `tools/predict.py`.
+Inference applies a saved training run to new images without requiring ground truth annotations. The development entrypoint is `tools/predict.py`; exported releases use a root `NucleoBench.py` launcher.
 
-`tools/export_release.py` can export a saved run into a portable inference release folder. The release keeps the checkpoint, saved config, saved summary, minimal prediction code, and a small README together, so prediction can be run without the full experiment workspace.
+`tools/export_release.py` can export a saved run into a portable inference release folder. The release keeps a root `NucleoBench.py` launcher and a user-editable `config.json` visible, while the checkpoint, saved config, saved summary, prediction code, and supporting modules live under `nucleo_core/`.
 
 ## Inference Flow
 
@@ -84,27 +84,33 @@ The export flow creates:
 
 ```text
 generated_files/releases/<release_name>/
-    model/
-        checkpoint.pth
-        config.json
-        summary.json
-        dataset_manifests.json optional
-    tools/
-        predict.py
-    config/
-    models/
-    pipeline/
-    utils/
+    NucleoBench.py
+    config.json
+    nucleo_core/
+        model/
+            checkpoint.pth
+            config.json
+            summary.json
+            dataset_manifests.json optional
+        tools/
+            predict.py
+        config/
+        models/
+        pipeline/
+        utils/
     requirements.txt
     README.md
     release_metadata.json
 ```
 
-From inside the release folder, prediction uses the exported model directory:
+From inside the release folder, prediction uses the root launcher:
 
 ```powershell
-py tools\predict.py model --input path\to\image_or_folder
+py NucleoBench.py --input path\to\image_or_folder
+py NucleoBench.py
 ```
+
+The second command reads input and optional inference settings from the root `config.json`.
 
 This is lighter than Docker, but it still requires a compatible Python environment and PyTorch installation on the target machine.
 

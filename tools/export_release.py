@@ -24,6 +24,7 @@ from config.sys_config import (
 
 
 CODE_DIRECTORIES = ["config", "models", "pipeline", "utils"]
+CORE_DIR_NAME = "nucleo_core"
 REQUIREMENTS = [
     "torch",
     "numpy",
@@ -110,6 +111,85 @@ def write_requirements(release_dir):
     requirements_path.write_text("\n".join(REQUIREMENTS) + "\n", encoding="utf-8")
 
 
+def write_launcher_config(release_dir):
+    launcher_config = {
+        "input": "",
+        "output_dir": "predictions",
+        "threshold": None,
+        "device": "",
+        "recursive": False,
+        "no_tiling": False,
+    }
+    save_json(launcher_config, release_dir / "config.json")
+
+
+def write_launcher(release_dir):
+    launcher = f'''import argparse
+import json
+import sys
+from pathlib import Path
+
+
+ROOT_DIR = Path(__file__).resolve().parent
+CORE_DIR = ROOT_DIR / "{CORE_DIR_NAME}"
+MODEL_DIR = CORE_DIR / "model"
+CONFIG_PATH = ROOT_DIR / "config.json"
+
+
+def load_launcher_config():
+    if not CONFIG_PATH.exists():
+        return {{}}
+
+    with open(CONFIG_PATH, encoding="utf-8") as config_file:
+        return json.load(config_file)
+
+
+def parse_args():
+    config = load_launcher_config()
+    parser = argparse.ArgumentParser(
+        description="Run NucleoBench inference with the packaged model."
+    )
+    parser.add_argument("--input", default=config.get("input") or None, help="Input image file or directory.")
+    parser.add_argument("--output-dir", default=config.get("output_dir") or None, help="Output directory.")
+    parser.add_argument("--threshold", type=float, default=config.get("threshold"), help="Optional threshold override.")
+    parser.add_argument("--device", default=config.get("device") or None, help="Optional device override, for example cpu or cuda.")
+    parser.add_argument("--recursive", action="store_true", default=bool(config.get("recursive", False)), help="Search input directories recursively.")
+    parser.add_argument("--no-tiling", action="store_true", default=bool(config.get("no_tiling", False)), help="Disable tiled inference.")
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    if not args.input:
+        raise SystemExit("Missing input. Set it in config.json or pass --input path\\\\to\\\\image_or_folder.")
+
+    if str(CORE_DIR) not in sys.path:
+        sys.path.insert(0, str(CORE_DIR))
+
+    predict_args = ["predict.py", str(MODEL_DIR), "--input", args.input]
+    if args.output_dir:
+        predict_args.extend(["--output-dir", args.output_dir])
+    if args.threshold is not None:
+        predict_args.extend(["--threshold", str(args.threshold)])
+    if args.device:
+        predict_args.extend(["--device", args.device])
+    if args.recursive:
+        predict_args.append("--recursive")
+    if args.no_tiling:
+        predict_args.append("--no-tiling")
+
+    from tools.predict import main as predict_main
+
+    sys.argv = predict_args
+    predict_main()
+
+
+if __name__ == "__main__":
+    main()
+'''
+    (release_dir / f"{PROJECT_NAME}.py").write_text(launcher, encoding="utf-8")
+
+
 def write_release_readme(release_dir, run_dir, config, summary):
     model_name = config.get("model", "unknown")
     threshold = summary.get("prediction_threshold", "0.5 fallback")
@@ -120,10 +200,9 @@ This folder is a portable {PROJECT_NAME} inference release exported from run `{r
 
 ## Contents
 
-- `model/`: checkpoint and saved run metadata.
-- `tools/predict.py`: inference entrypoint.
-- `config/`: user and system configuration modules required by inference.
-- `models/`, `pipeline/postprocessing/`, `pipeline/training/`, `utils/`: code required by inference.
+- `{PROJECT_NAME}.py`: Windows-friendly inference launcher.
+- `config.json`: user-editable inference settings for the launcher.
+- `{CORE_DIR_NAME}/`: packaged model, prediction tool, and code required by inference.
 - `requirements.txt`: minimal Python dependencies.
 - `release_metadata.json`: export metadata.
 
@@ -147,10 +226,13 @@ For CUDA builds, install PyTorch from the official PyTorch instructions for the 
 From this release folder:
 
 ```powershell
-py tools\\predict.py model --input path\\to\\image_or_folder
-py tools\\predict.py model --input path\\to\\image_or_folder --output-dir predictions
-py tools\\predict.py model --input path\\to\\image_or_folder --recursive
+py {PROJECT_NAME}.py --input path\\to\\image_or_folder
+py {PROJECT_NAME}.py --input path\\to\\image_or_folder --output-dir predictions
+py {PROJECT_NAME}.py --input path\\to\\image_or_folder --recursive
+py {PROJECT_NAME}.py
 ```
+
+The last command reads input and optional settings from `config.json`.
 
 The outputs contain semantic masks, instance masks, overlays, probability maps, and per-image metadata.
 """
@@ -163,7 +245,8 @@ def export_release(run_dir, release_dir):
 
     os.makedirs(release_dir, exist_ok=False)
 
-    model_dir = release_dir / "model"
+    core_dir = release_dir / CORE_DIR_NAME
+    model_dir = core_dir / "model"
     copied_optional_artifacts = []
 
     copy_required_file(run_dir / CHECKPOINT_FILENAME, model_dir / CHECKPOINT_FILENAME)
@@ -174,9 +257,9 @@ def export_release(run_dir, release_dir):
             copied_optional_artifacts.append(filename)
 
     for dirname in CODE_DIRECTORIES:
-        copy_code_directory(ROOT_DIR / dirname, release_dir / dirname)
+        copy_code_directory(ROOT_DIR / dirname, core_dir / dirname)
 
-    tools_dir = release_dir / "tools"
+    tools_dir = core_dir / "tools"
     os.makedirs(tools_dir, exist_ok=True)
     copy_required_file(ROOT_DIR / "tools" / "predict.py", tools_dir / "predict.py")
     copy_optional_file(ROOT_DIR / "tools" / "__init__.py", tools_dir / "__init__.py")
@@ -185,6 +268,8 @@ def export_release(run_dir, release_dir):
     summary = read_json_if_exists(run_dir / SUMMARY_FILENAME)
 
     write_requirements(release_dir)
+    write_launcher_config(release_dir)
+    write_launcher(release_dir)
     write_release_readme(release_dir, run_dir, config, summary)
 
     metadata = {
@@ -196,10 +281,13 @@ def export_release(run_dir, release_dir):
         "model": config.get("model"),
         "train_dataset": config.get("train_dataset"),
         "eval_dataset": config.get("eval_dataset"),
-        "checkpoint": f"model/{CHECKPOINT_FILENAME}",
-        "config": f"model/{CONFIG_SNAPSHOT_FILENAME}",
+        "launcher": f"{PROJECT_NAME}.py",
+        "launcher_config": "config.json",
+        "core_dir": CORE_DIR_NAME,
+        "checkpoint": f"{CORE_DIR_NAME}/model/{CHECKPOINT_FILENAME}",
+        "model_config": f"{CORE_DIR_NAME}/model/{CONFIG_SNAPSHOT_FILENAME}",
         "optional_artifacts": copied_optional_artifacts,
-        "prediction_command": "py tools\\predict.py model --input path\\to\\image_or_folder",
+        "prediction_command": f"py {PROJECT_NAME}.py --input path\\to\\image_or_folder",
     }
     save_json(metadata, release_dir / "release_metadata.json")
 
@@ -232,7 +320,7 @@ def main():
 
     print(f"Exported release: {release_dir}")
     print("Prediction command from the release folder:")
-    print("py tools\\predict.py model --input path\\to\\image_or_folder")
+    print(f"py {PROJECT_NAME}.py --input path\\to\\image_or_folder")
 
 
 if __name__ == "__main__":

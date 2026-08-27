@@ -39,13 +39,14 @@ py tools\export_release.py <run_id_vagy_run_mappa> --output-dir generated_files\
 
 Kimenet: alapertelmezetten `generated_files/releases/NucleoBenchV1_<timestamp>` alatt:
 
-- `model/checkpoint.pth`
-- `model/config.json`
-- `model/summary.json`, ha elerheto;
-- `model/dataset_manifests.json`, ha elerheto;
-- `tools/predict.py`
-- `config/`
-- az inference-hez szukseges kodmappak;
+- `NucleoBench.py`
+- `config.json`
+- `nucleo_core/model/checkpoint.pth`
+- `nucleo_core/model/config.json`
+- `nucleo_core/model/summary.json`, ha elerheto;
+- `nucleo_core/model/dataset_manifests.json`, ha elerheto;
+- `nucleo_core/tools/predict.py`
+- `nucleo_core/` alatt az inference-hez szukseges kodmappak;
 - `requirements.txt`
 - `README.md`
 - `release_metadata.json`
@@ -53,8 +54,11 @@ Kimenet: alapertelmezetten `generated_files/releases/NucleoBenchV1_<timestamp>` 
 A release mappabol futtathato pelda:
 
 ```powershell
-py tools\predict.py model --input path\to\image_or_folder
+py NucleoBench.py --input path\to\image_or_folder
+py NucleoBench.py
 ```
+
+A masodik parancs a release gyokereben levo `config.json` ertekeit hasznalja.
 
 ## `predict.py`
 

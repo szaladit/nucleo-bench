@@ -68,12 +68,15 @@ Each input image can produce:
 - `semantic_masks/<name>.png`: binary foreground mask;
 - `instance_masks/<name>.png`: integer-labeled instance mask;
 - `overlays/<name>.png`: semantic overlay on the original RGB image;
+- `instance_overlays/<name>.png`: colored instance overlay on the original RGB image;
 - `probability_maps/<name>.png`: uint8 visualization of the predicted probability map;
 - `distance_maps/<name>.png`: uint8 visualization of the predicted distance map when available;
 - `instance_previews/<name>.png`: colored preview of instance IDs;
 - `metadata/<name>.json`: per-image metadata and output paths.
 
 The directory also contains `prediction_summary.json` with run-level prediction metadata.
+Common inference settings are stored once under `settings`, while `results` keeps only
+per-image fields such as source path, image shape, and predicted instance count.
 
 ## Release Export
 

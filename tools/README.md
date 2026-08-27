@@ -78,13 +78,14 @@ Kimenet: alapertelmezetten `generated_files/predictions/Prediction_<timestamp>` 
 - `semantic_masks/`
 - `instance_masks/`
 - `overlays/`
+- `instance_overlays/`
 - `probability_maps/`
 - `distance_maps/`, ha a modell distance agat ad;
 - `instance_previews/`
 - `metadata/`
 - `prediction_summary.json`
 
-Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A postprocessing ugyanazt a kozos `pipeline/postprocessing/` API-t hasznalja, mint az evaluator.
+Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A `prediction_summary.json` a kozos inference beallitasokat egyszer, `settings` alatt tarolja, a `results` lista pedig csak a kepenkent valtozo adatokat tartalmazza. A postprocessing ugyanazt a kozos `pipeline/postprocessing/` API-t hasznalja, mint az evaluator.
 
 ## `reevaluate_run.py`
 

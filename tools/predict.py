@@ -272,6 +272,19 @@ def overlay_semantic_mask(image, semantic_mask, alpha=0.45):
     return np.clip(output, 0, 255).astype(np.uint8)
 
 
+def overlay_instance_mask(image, instance_mask, alpha=0.45):
+    output = image.astype(np.float32).copy()
+    colors = colorize_instance_mask(instance_mask).astype(np.float32)
+    mask = instance_mask > 0
+    output[mask] = (1.0 - alpha) * output[mask] + alpha * colors[mask]
+    return np.clip(output, 0, 255).astype(np.uint8)
+
+
+def count_instances(instance_mask):
+    instance_ids = np.unique(instance_mask)
+    return int(np.count_nonzero(instance_ids))
+
+
 def safe_stem(path, root=None):
     path = Path(path)
     if root is not None and Path(root).is_dir():
@@ -292,6 +305,7 @@ def save_prediction_outputs(output_dir, stem, image, probability, distance, inst
         "semantic_mask": output_dir / "semantic_masks" / f"{stem}.png",
         "instance_mask": output_dir / "instance_masks" / f"{stem}.png",
         "overlay": output_dir / "overlays" / f"{stem}.png",
+        "instance_overlay": output_dir / "instance_overlays" / f"{stem}.png",
         "probability_map": output_dir / "probability_maps" / f"{stem}.png",
         "metadata": output_dir / "metadata" / f"{stem}.json",
     }
@@ -304,6 +318,7 @@ def save_prediction_outputs(output_dir, stem, image, probability, distance, inst
     Image.fromarray(semantic_mask).save(output_paths["semantic_mask"])
     Image.fromarray(instance_mask.astype(np.uint16)).save(output_paths["instance_mask"])
     Image.fromarray(overlay_semantic_mask(image, semantic_mask)).save(output_paths["overlay"])
+    Image.fromarray(overlay_instance_mask(image, instance_mask)).save(output_paths["instance_overlay"])
     Image.fromarray(probability_image).save(output_paths["probability_map"])
     if distance is not None:
         Image.fromarray(np.clip(distance * 255, 0, 255).astype(np.uint8)).save(output_paths["distance_map"])
@@ -383,6 +398,17 @@ def main():
     print("Output directory:", os.path.normpath(output_dir))
     print()
 
+    postprocessing = "watershed" if config["model"] == "distancemap_unet" else "connected_components"
+    summary_settings = {
+        "model": config["model"],
+        "threshold": threshold,
+        "use_tiling": use_tiling,
+        "tile_size": config.get("tile_size") if use_tiling else None,
+        "tile_stride": config.get("tile_stride") if use_tiling else None,
+        "postprocessing": postprocessing,
+        "device": str(device),
+    }
+
     results = []
     print_progress(0, len(image_paths), prefix="Prediction", suffix="elapsed time: 0.0s")
     for index, image_path in enumerate(image_paths, start=1):
@@ -390,17 +416,15 @@ def main():
         probability, distance = predict_image(model, image, device, config, use_tiling)
         instance_mask = build_instance_mask(probability, distance, threshold, config)
         stem = safe_stem(image_path, root=input_path if input_path.is_dir() else None)
-        metadata = {
+        image_result = {
             "source_image": os.path.normpath(str(image_path)),
-            "run_dir": os.path.normpath(str(run_dir)),
-            "model": config["model"],
-            "threshold": threshold,
-            "use_tiling": use_tiling,
-            "tile_size": config.get("tile_size") if use_tiling else None,
-            "tile_stride": config.get("tile_stride") if use_tiling else None,
-            "postprocessing": "watershed" if distance is not None else "connected_components",
             "image_shape": list(image.shape),
-            "instance_count": int(instance_mask.max()),
+            "instance_count": count_instances(instance_mask),
+        }
+        metadata = {
+            **image_result,
+            "run_dir": os.path.normpath(str(run_dir)),
+            **summary_settings,
         }
         save_prediction_outputs(
             output_dir,
@@ -412,7 +436,7 @@ def main():
             threshold,
             metadata,
         )
-        results.append(metadata)
+        results.append(image_result)
         print_progress(
             index,
             len(image_paths),
@@ -427,6 +451,7 @@ def main():
             "output_dir": os.path.normpath(str(output_dir)),
             "threshold": threshold,
             "image_count": len(results),
+            "settings": summary_settings,
             "results": results,
         },
         output_dir / "prediction_summary.json",

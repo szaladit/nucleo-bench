@@ -2,6 +2,24 @@
 
 Ezek a segedscriptek a kiserletek utolagos elemzesere, ujraertekelesere es riportolasara vannak. A parancsokat a repo gyokerebol erdemes futtatni.
 
+## `setup/setup_environment.py`
+
+Cel: elso futas elott ellenorzi a Python kornyezetet, a fontos fuggosegeket, a PyTorch/CUDA allapotot, a hardverkapacitast es a projekt alapmappait.
+
+Mikor hasznos:
+- ha uj gepen huzod le a repot;
+- ha gyorsan latni akarod, milyen Python csomagok hianyoznak;
+- ha nem akarsz kezzel dependency hibakat vadaszni az elso `main.py` futas kozben.
+
+Pelda:
+
+```powershell
+py tools\setup\setup_environment.py
+py tools\setup\setup_environment.py --install
+```
+
+Megjegyzes: a `--install` csak a `tools/setup/requirements.txt` nem-Torch csomagjait telepiti, es elotte megerositest ker. A PyTorch telepites szandekosan manualis marad, mert CPU/CUDA buildet gep szerint kell valasztani.
+
 ## `export_release.py`
 
 Cel: egy mentett training runbol hordozhato inference release mappat keszit.

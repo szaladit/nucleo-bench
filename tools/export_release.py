@@ -114,7 +114,7 @@ def write_requirements(release_dir):
 def write_launcher_config(release_dir):
     launcher_config = {
         "input": "",
-        "output_dir": "predictions",
+        "output_dir": "",
         "threshold": None,
         "device": "",
         "recursive": False,
@@ -123,9 +123,14 @@ def write_launcher_config(release_dir):
     save_json(launcher_config, release_dir / "config.json")
 
 
+def create_release_output_roots(release_dir):
+    os.makedirs(release_dir / "generated_files" / "predictions", exist_ok=True)
+
+
 def write_launcher(release_dir):
     launcher = f'''import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -162,6 +167,8 @@ def main():
     args = parse_args()
     if not args.input:
         raise SystemExit("Missing input. Set it in config.json or pass --input path\\\\to\\\\image_or_folder.")
+
+    os.chdir(ROOT_DIR)
 
     if str(CORE_DIR) not in sys.path:
         sys.path.insert(0, str(CORE_DIR))
@@ -203,6 +210,7 @@ This folder is a portable {PROJECT_NAME} inference release exported from run `{r
 - `{PROJECT_NAME}.py`: Windows-friendly inference launcher.
 - `config.json`: user-editable inference settings for the launcher.
 - `{CORE_DIR_NAME}/`: packaged model, prediction tool, and code required by inference.
+- `generated_files/predictions/`: default prediction output root.
 - `requirements.txt`: minimal Python dependencies.
 - `release_metadata.json`: export metadata.
 
@@ -234,6 +242,7 @@ py {PROJECT_NAME}.py
 
 The last command reads input and optional settings from `config.json`.
 
+By default, outputs are written under `generated_files/predictions/Prediction_<timestamp>` inside this release folder.
 The outputs contain semantic masks, instance masks, overlays, probability maps, and per-image metadata.
 """
     (release_dir / "README.md").write_text(readme, encoding="utf-8")
@@ -269,6 +278,7 @@ def export_release(run_dir, release_dir):
 
     write_requirements(release_dir)
     write_launcher_config(release_dir)
+    create_release_output_roots(release_dir)
     write_launcher(release_dir)
     write_release_readme(release_dir, run_dir, config, summary)
 

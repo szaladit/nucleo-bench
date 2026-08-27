@@ -86,6 +86,8 @@ The export flow creates:
 generated_files/releases/<release_name>/
     NucleoBench.py
     config.json
+    generated_files/
+        predictions/
     nucleo_core/
         model/
             checkpoint.pth
@@ -111,6 +113,8 @@ py NucleoBench.py
 ```
 
 The second command reads input and optional inference settings from the root `config.json`.
+Without an explicit output directory, release predictions are stored under
+`generated_files/predictions/Prediction_<timestamp>` inside the release folder.
 
 This is lighter than Docker, but it still requires a compatible Python environment and PyTorch installation on the target machine.
 

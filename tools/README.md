@@ -41,6 +41,7 @@ Kimenet: alapertelmezetten `generated_files/releases/NucleoBenchV1_<timestamp>` 
 
 - `NucleoBench.py`
 - `config.json`
+- `generated_files/predictions/`
 - `nucleo_core/model/checkpoint.pth`
 - `nucleo_core/model/config.json`
 - `nucleo_core/model/summary.json`, ha elerheto;
@@ -59,6 +60,7 @@ py NucleoBench.py
 ```
 
 A masodik parancs a release gyokereben levo `config.json` ertekeit hasznalja.
+Ha nincs explicit `--output-dir` vagy `config.json` `output_dir`, akkor a kimenet a release-en beluli `generated_files/predictions/Prediction_<timestamp>` mappaba kerul.
 
 ## `predict.py`
 

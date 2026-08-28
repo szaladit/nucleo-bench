@@ -1,0 +1,7 @@
+1. TDK Január
+2. Feladatok 3 hét múlvára
+	- Alap GUI
+	- VAn e olyan pipeline ahol nem fixen egymás után jönnek a lépések, van e új fajta lépés, ami nálam még nincs?
+	  Legyünk képesek sorrend felcserélésre
+	
+		

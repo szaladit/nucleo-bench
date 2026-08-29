@@ -19,6 +19,7 @@ from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_N
 from pipeline.evaluation.resource_monitor import ResourceMonitor
 from main import (
     build_run_summary,
+    create_run_plots,
     load_pipeline_dataset,
     save_json,
     save_run_dataset_manifest_snapshot,
@@ -211,6 +212,8 @@ def main():
         output_paths["summary"],
     )
 
+    print()
+    create_run_plots(output_paths["run_dir"])
     print()
     print("End of reevaluation.")
     print("Created run:", output_paths["run_dir"])

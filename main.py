@@ -362,6 +362,20 @@ def save_run_dataset_manifest_snapshot(config, output_paths, roles):
     )
 
 
+def create_run_plots(run_dir):
+    from tools.plot_metrics import plot_run
+
+    created_paths = plot_run(run_dir)
+    if not created_paths:
+        print("No metric plots were created.")
+        return []
+
+    print("Created metric plots:")
+    for path in created_paths:
+        print(f"- {os.path.normpath(path)}")
+    return created_paths
+
+
 # -----------------------------
 # MAIN
 # -----------------------------
@@ -498,6 +512,8 @@ def main():
 
     save_json(build_run_summary(train_loss_stats, eval_scores, config), output_paths["summary"])
 
+    print()
+    create_run_plots(output_paths["run_dir"])
     print()
     print("End of run.")
     print()

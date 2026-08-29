@@ -17,6 +17,7 @@ graph TB
     main --> train[Run Training]
     main --> eval[Run Evaluation]
     main --> summary[Save Run Summary]
+    summary --> plots[Create Metric Plots]
     main --> manifests[Save Dataset Manifest Snapshot]
 ```
 
@@ -71,6 +72,7 @@ Each run stores:
 - `config.json`: the exact run configuration;
 - `dataset_manifests.json`: the dataset/preprocessing manifest snapshot used by the run;
 - `summary.json`: aggregate loss, semantic metrics, instance metrics when available, and threshold metadata.
+- `plots/`: metric and resource-usage diagrams generated automatically as the final run step.
 
 Run directory names use a compact type/model code convention:
 

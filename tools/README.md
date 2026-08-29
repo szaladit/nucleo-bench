@@ -154,6 +154,10 @@ py tools\plot_metrics.py --run generated_files\runs\<run_id> --output-dir genera
 
 Kimenet: alapertelmezetten a run mappan beluli `plots` almappa.
 
+A fo pipeline es a `reevaluate_run.py` ezt automatikusan meghivja a `summary.json`
+mentese utan. A fenti parancsok korabbi runok ujraplotolasara vagy egyedi kimeneti
+mappa hasznalatara maradnak hasznosak.
+
 Tipikus kimeneti fajlok:
 
 - `training_loss_*.png`

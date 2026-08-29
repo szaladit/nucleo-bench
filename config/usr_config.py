@@ -33,9 +33,6 @@ CONFIG = {
     "resource_sample_interval": 10,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.
 
     # plot settings
-    "plot_epoch_selection_mode": "first_last",  # Selects train epochs for epoch-based plots. Use "first_last", "selected", or "all".
-    "plot_first_epochs": 2,  # Number of earliest epochs shown when plot_epoch_selection_mode is "first_last".
-    "plot_last_epochs": 2,  # Number of latest epochs shown when plot_epoch_selection_mode is "first_last".
-    "plot_selected_epochs": [],  # Explicit epoch numbers shown when plot_epoch_selection_mode is "selected", for example [1, 5, 10].
+    "plot_selected_epochs": [1, 25, 50],  # Epoch numbers shown in epoch-based plots, for example [1, 5, 10].
     "plot_max_epochs_per_image": 4,  # Maximum number of epochs drawn on one epoch-based plot image.
 }

@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from scipy.signal import savgol_filter
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
@@ -12,7 +13,12 @@ if str(ROOT_DIR) not in sys.path:
 
 from config import CONFIG
 from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
-from config.sys_config import PLOTS_DIRNAME, RUNS_ROOT
+from config.sys_config import (
+    PLOTS_DIRNAME,
+    PLOT_LOSS_SMOOTHING_POLYORDER,
+    PLOT_LOSS_SMOOTHING_WINDOW,
+    RUNS_ROOT,
+)
 
 
 DEFAULT_OUTPUT_DIRNAME = PLOTS_DIRNAME
@@ -129,6 +135,43 @@ def collect_series(rows, x_column, y_columns, group_by_epoch=False, epoch_column
     return series
 
 
+def smooth_loss_values(values):
+    point_count = len(values)
+    if point_count < 3:
+        return values
+
+    requested_window = max(3, int(PLOT_LOSS_SMOOTHING_WINDOW))
+    window_length = min(requested_window, point_count)
+    if window_length % 2 == 0:
+        window_length -= 1
+
+    polyorder = max(1, int(PLOT_LOSS_SMOOTHING_POLYORDER))
+    polyorder = min(polyorder, window_length - 1)
+    if window_length <= polyorder:
+        return values
+
+    return savgol_filter(values, window_length=window_length, polyorder=polyorder).tolist()
+
+
+def build_epoch_smoothed_series(rows, epoch_column="epoch", value_column="loss"):
+    grouped_values = {}
+
+    for row in rows:
+        epoch = row.get(epoch_column)
+        value = to_float(row.get(value_column))
+        if epoch is None or value is None:
+            continue
+        grouped_values.setdefault(epoch, []).append(value)
+
+    series = []
+    for epoch in sorted(grouped_values, key=epoch_sort_key):
+        values = grouped_values[epoch]
+        x_values = list(range(1, len(values) + 1))
+        series.append((f"Epoch {epoch}", x_values, smooth_loss_values(values)))
+
+    return series
+
+
 def indexed_output_path(output_path, index):
     return output_path.with_name(f"{output_path.stem}_{index:03d}{output_path.suffix}")
 
@@ -163,33 +206,13 @@ def get_series_epochs(series):
     return epochs
 
 
-def get_plot_epoch_selection(epochs):
-    mode = CONFIG.get("plot_epoch_selection_mode", "first_last").lower()
-
-    if mode == "all":
-        return None
-
-    if mode == "selected":
-        selected_epochs = CONFIG.get("plot_selected_epochs", [])
-        return {normalize_epoch_id(epoch) for epoch in selected_epochs}
-
-    if mode != "first_last":
-        raise ValueError(
-            "CONFIG['plot_epoch_selection_mode'] must be 'first_last', 'selected', or 'all'."
-        )
-
-    first_count = max(0, int(CONFIG.get("plot_first_epochs", 2)))
-    last_count = max(0, int(CONFIG.get("plot_last_epochs", 2)))
-    selected_epochs = epochs[:first_count] + epochs[-last_count:] if last_count else epochs[:first_count]
-    return set(selected_epochs)
+def get_plot_epoch_selection():
+    selected_epochs = CONFIG.get("plot_selected_epochs", [])
+    return {normalize_epoch_id(epoch) for epoch in selected_epochs}
 
 
 def filter_series_by_config(series):
-    epochs = get_series_epochs(series)
-    selected_epochs = get_plot_epoch_selection(epochs)
-
-    if selected_epochs is None:
-        return series
+    selected_epochs = get_plot_epoch_selection()
 
     return [
         item
@@ -228,18 +251,34 @@ def chunk_title_suffix(series_chunk):
     return f"Epoch {epochs[0]} - Epoch {epochs[-1]}"
 
 
-def save_series_plot(series, title, x_label, y_label, output_path, group_by_epoch=False):
+def save_series_plot(
+    series,
+    title,
+    x_label,
+    y_label,
+    output_path,
+    group_by_epoch=False,
+    label_overrides=None,
+    color_overrides=None,
+):
     if not series:
         return None
 
+    label_overrides = label_overrides or {}
+    color_overrides = color_overrides or {}
     plt.figure(figsize=(10, 5))
 
     color_by_label = {}
     color_cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
     for label, x_values, y_values in series:
-        plot_args = {"label": label, "linewidth": 2}
-        if group_by_epoch:
+        plot_args = {
+            "label": label_overrides.get(label, label),
+            "linewidth": 2,
+        }
+        if label in color_overrides:
+            plot_args["color"] = color_overrides[label]
+        elif group_by_epoch:
             if label not in color_by_label:
                 color_by_label[label] = color_cycle[len(color_by_label) % len(color_cycle)]
             plot_args["color"] = color_by_label[label]
@@ -262,7 +301,18 @@ def save_series_plot(series, title, x_label, y_label, output_path, group_by_epoc
     return output_path
 
 
-def save_plot(rows, x_column, y_columns, title, x_label, y_label, output_path, group_by_epoch=False):
+def save_plot(
+    rows,
+    x_column,
+    y_columns,
+    title,
+    x_label,
+    y_label,
+    output_path,
+    group_by_epoch=False,
+    label_overrides=None,
+    color_overrides=None,
+):
     series = collect_series(rows, x_column, y_columns, group_by_epoch=group_by_epoch)
     if not series:
         return []
@@ -294,6 +344,8 @@ def save_plot(rows, x_column, y_columns, title, x_label, y_label, output_path, g
             y_label=y_label,
             output_path=current_output_path,
             group_by_epoch=group_by_epoch,
+            label_overrides=label_overrides,
+            color_overrides=color_overrides,
         )
         if created_path:
             created_paths.append(created_path)
@@ -311,6 +363,8 @@ def plot_metrics(
     y_label,
     filename,
     group_by_epoch=False,
+    label_overrides=None,
+    color_overrides=None,
 ):
     rows = read_csv_if_exists(run_dir / csv_name)
     if not rows:
@@ -326,6 +380,8 @@ def plot_metrics(
         y_label=y_label,
         output_path=output_path,
         group_by_epoch=group_by_epoch,
+        label_overrides=label_overrides,
+        color_overrides=color_overrides,
     )
     return created_paths
 
@@ -391,6 +447,42 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=Fa
     return created_paths
 
 
+def plot_training_epoch_curves(run_dir, output_dir):
+    rows = read_csv_if_exists(run_dir / "train_metrics.csv")
+    series = filter_series_by_config(build_epoch_smoothed_series(rows))
+    if not series:
+        return []
+
+    max_epochs = int(CONFIG.get("plot_max_epochs_per_image", 5))
+    series_chunks = chunk_series_by_epoch(series, max_epochs)
+    output_path = output_dir / "training_loss_epoch_curves.png"
+    created_paths = []
+
+    for index, series_chunk in enumerate(series_chunks, start=1):
+        current_output_path = (
+            indexed_output_path(output_path, index)
+            if len(series_chunks) > 1
+            else output_path
+        )
+        title = "Smoothed training-loss curves for selected epochs"
+        suffix = chunk_title_suffix(series_chunk)
+        if len(series_chunks) > 1 and suffix:
+            title = f"{title} ({suffix})"
+
+        created_path = save_series_plot(
+            series_chunk,
+            title=title,
+            x_label="Step within epoch",
+            y_label="Smoothed loss",
+            output_path=current_output_path,
+            group_by_epoch=True,
+        )
+        if created_path:
+            created_paths.append(created_path)
+
+    return created_paths
+
+
 def plot_run(run_dir, output_dir=None):
     run_dir = Path(run_dir)
     output_dir = prepare_output_dir(run_dir, output_dir)
@@ -409,6 +501,7 @@ def plot_run(run_dir, output_dir=None):
             group_by_epoch=True,
         )
     )
+    created_paths.extend(plot_training_epoch_curves(run_dir, output_dir))
     created_paths.extend(
         plot_metrics(
             run_dir=run_dir,
@@ -443,6 +536,16 @@ def plot_run(run_dir, output_dir=None):
             x_label="Sample",
             y_label="Count",
             filename="evaluation_instance_detection_counts.png",
+            label_overrides={
+                "tp": "True Positive",
+                "fp": "False Positive",
+                "fn": "False Negative",
+            },
+            color_overrides={
+                "tp": "green",
+                "fp": "red",
+                "fn": "blue",
+            },
         )
     )
     created_paths.extend(

@@ -88,6 +88,8 @@ INSTANCE_MIN_SIZE = 8
 
 # Default plot output directory inside a run.
 PLOTS_DIRNAME = "plots"
+PLOT_LOSS_SMOOTHING_WINDOW = 101
+PLOT_LOSS_SMOOTHING_POLYORDER = 3
 
 # Metric interpretation used by compare_runs.py.
 RELATIVE_DELTA_EPS = 1e-8

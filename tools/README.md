@@ -161,6 +161,7 @@ mappa hasznalatara maradnak hasznosak.
 Tipikus kimeneti fajlok:
 
 - `training_loss_*.png`
+- `training_loss_epoch_curves.png`, amely minden kivalasztott epoch batch lossait Savitzky-Golay algoritmussal simitott gorbekent mutatja
 - `evaluation_semantic_metrics.png`
 - `evaluation_instance_quality_metrics.png`
 - `evaluation_instance_detection_counts.png`

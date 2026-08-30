@@ -2,6 +2,8 @@
 
 The raw dataset parsers expose one common interface: RGB image, binary semantic mask, integer instance mask, stable sample/group identifiers, optional stratum, and source-file metadata. Every currently supported raw dataset has instance annotations.
 
+Raw files are stored under the repository-level `raw_datasets/` directory, which is excluded from Git. Keep each downloaded dataset in its original layout under `raw_datasets/<dataset>/`. The pipeline resolves this location through `DATASET_ROOT` in `config/sys_config.py`.
+
 Parser implementations are grouped under `datasets/dataset_parsers/`; `dataset_loader.py` imports their public classes from that package. Shared dataset views live in `dataset_wrappers.py`, while `dataset_splitter.py` owns train/eval/test assignment.
 
 ## Split strategies
@@ -11,7 +13,7 @@ Parser implementations are grouped under `datasets/dataset_parsers/`; `dataset_l
 - `official`: preserves native roles wherever they exist. PanNuke uses fold1/fold2/fold3 as train/eval/test. ConSep and CPM17 keep their native test set intact and deterministically divide only the native training set into train and eval. Datasets without native splits receive a deterministic group-aware 70/15/15 fallback.
 - `generated`: combines all native roles within each source dataset, then creates a deterministic, group-aware and, where metadata is available, stratified 70/15/15 train/eval/test split.
 
-The generated split seed and ratios are system defaults in `config/sys_config.py`. Group IDs are assigned before splitting, so related samples cannot cross role boundaries. `all_dataset` is assembled dynamically from the selected role of each source dataset; the old materialized `AllDatasets` directory is no longer read.
+The generated split seed and ratios are system defaults in `config/sys_config.py`. Group IDs are assigned before splitting, so related samples cannot cross role boundaries. `all_dataset` is assembled dynamically from the selected role of each source dataset; the old materialized `AllDatasets` directory is no longer read. A locally preserved legacy copy may exist under `raw_datasets/AllDatasets`, but the pipeline ignores it.
 
 Preprocessed artifacts always use these role names:
 

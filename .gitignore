@@ -66,9 +66,10 @@ tensorboard/
 .ipynb_checkpoints/
 
 # =========================
-# Dataset generated files
+# Local dataset files
 # =========================
-datasets/PanNuke/
+raw_datasets/*
+!raw_datasets/.gitkeep
 datasets/processed/
 datasets/**/cache/
 datasets/**/temp/

@@ -38,7 +38,7 @@ POSTPROCESSING_CODE_BY_MODEL = {
 
 # Root directories used by the pipeline. These are system-level locations, not
 # per-experiment choices.
-DATASET_ROOT = "datasets"
+DATASET_ROOT = "raw_datasets"
 PREPROCESSED_ROOT = "generated_files/preprocessed_dataset"
 RUNS_ROOT = "generated_files/runs"
 COMPARISONS_ROOT = "generated_files/compared_runs"

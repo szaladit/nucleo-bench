@@ -338,6 +338,8 @@ def create_timestamped_output_path(output_dir, baseline=None, candidate=None):
 def load_run(run_dir):
     test_metrics = read_csv_if_exists(run_dir / TEST_METRICS_FILENAME)
     test_resource = read_csv_if_exists(run_dir / TEST_RESOURCE_FILENAME)
+    metric_role = "test" if test_metrics else "eval"
+    resource_role = "test" if test_resource else "eval"
     if not test_metrics:
         test_metrics = read_csv_if_exists(run_dir / EVAL_METRICS_FILENAME)
     if not test_resource:
@@ -350,9 +352,22 @@ def load_run(run_dir):
         "config": read_json_if_exists(run_dir / CONFIG_FILENAME),
         "train_metrics": read_csv_if_exists(run_dir / TRAIN_METRICS_FILENAME),
         "test_metrics": test_metrics,
+        "metric_role": metric_role,
         "train_resource": read_csv_if_exists(run_dir / TRAIN_RESOURCE_FILENAME),
         "test_resource": test_resource,
+        "resource_role": resource_role,
     }
+
+
+def resolve_comparison_role(baseline, candidate, role_key, artifact_name):
+    baseline_role = baseline[role_key]
+    candidate_role = candidate[role_key]
+    if baseline_role != candidate_role:
+        raise ValueError(
+            f"Cannot compare {artifact_name} from different roles: "
+            f"baseline uses {baseline_role}, candidate uses {candidate_role}."
+        )
+    return baseline_role
 
 
 def pipeline_code_for_run(run):
@@ -557,10 +572,10 @@ def render_run_code_legend(lines, baseline, candidate):
     )
 
 
-def render_paired_metrics(lines, paired_metrics):
-    lines.append("## Paired evaluation samples")
+def render_paired_metrics(lines, paired_metrics, stage_label="Evaluation"):
+    lines.append(f"## Paired {stage_label.lower()} samples")
     if not paired_metrics:
-        lines.append("No paired evaluation samples could be compared.")
+        lines.append(f"No paired {stage_label.lower()} samples could be compared.")
         lines.append("")
         return
 
@@ -663,6 +678,21 @@ def render_overall_assessment(lines, summary_rows, baseline, candidate):
 
 
 def render_report(baseline, candidate, args):
+    metric_role = resolve_comparison_role(
+        baseline,
+        candidate,
+        "metric_role",
+        "metric CSV files",
+    )
+    resource_role = resolve_comparison_role(
+        baseline,
+        candidate,
+        "resource_role",
+        "resource CSV files",
+    )
+    metric_stage_label = "Test" if metric_role == "test" else "Evaluation"
+    resource_stage_label = "Test" if resource_role == "test" else "Eval"
+
     baseline_test = summarize_metric_rows(baseline["test_metrics"])
     candidate_test = summarize_metric_rows(candidate["test_metrics"])
     baseline_train = summarize_training_metrics(baseline["train_metrics"])
@@ -694,8 +724,8 @@ def render_report(baseline, candidate, args):
     render_metric_delta_table(lines, "Summary metrics", summary_rows)
     render_metric_delta_table(
         lines,
-        "Test CSV statistics",
-        summary_rows_for_named_stats("test", baseline_test, candidate_test, ["count", "mean", "median", "min", "max"]),
+        f"{metric_stage_label} CSV statistics",
+        summary_rows_for_named_stats(metric_role, baseline_test, candidate_test, ["count", "mean", "median", "min", "max"]),
     )
     render_metric_delta_table(
         lines,
@@ -709,10 +739,10 @@ def render_report(baseline, candidate, args):
     )
     render_metric_delta_table(
         lines,
-        "Test resource statistics",
-        summary_rows_for_named_stats("test resource", baseline_test_resource, candidate_test_resource, ["mean", "max", "last"]),
+        f"{resource_stage_label} resource statistics",
+        summary_rows_for_named_stats(f"{resource_role} resource", baseline_test_resource, candidate_test_resource, ["mean", "max", "last"]),
     )
-    render_paired_metrics(lines, paired_test)
+    render_paired_metrics(lines, paired_test, metric_stage_label)
     render_overall_assessment(lines, summary_rows, baseline, candidate)
 
     return "\n".join(lines).rstrip() + "\n"
@@ -771,7 +801,11 @@ def main():
 
     baseline = load_run(baseline_dir)
     candidate = load_run(candidate_dir)
-    report = render_report(baseline, candidate, args)
+    try:
+        report = render_report(baseline, candidate, args)
+    except ValueError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        sys.exit(1)
 
     output_path = Path(args.output) if args.output else create_timestamped_output_path(
         args.output_dir,

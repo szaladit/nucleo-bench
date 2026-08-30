@@ -12,7 +12,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config import CONFIG
-from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
+from pipeline.evaluation.metrics import SEMANTIC_METRIC_NAMES
 from config.sys_config import (
     PLOTS_DIRNAME,
     PLOT_LOSS_SMOOTHING_POLYORDER,
@@ -23,6 +23,18 @@ from config.sys_config import (
 
 DEFAULT_OUTPUT_DIRNAME = PLOTS_DIRNAME
 DEFAULT_RUNS_ROOT = Path(RUNS_ROOT)
+INSTANCE_COUNT_COLORS = {
+    "tp": "tab:green",
+    "fp": "tab:red",
+    "fn": "tab:blue",
+    "ground_truth": "black",
+}
+INSTANCE_QUALITY_LABELS = {
+    "aji": "AJI - Aggregated Jaccard Index",
+    "pq": "PQ - Panoptic Quality",
+    "sq": "SQ - Segmentation Quality",
+    "dq": "DQ - Detection Quality",
+}
 
 
 def read_csv_if_exists(path):
@@ -260,6 +272,7 @@ def save_series_plot(
     group_by_epoch=False,
     label_overrides=None,
     color_overrides=None,
+    points_only=False,
 ):
     if not series:
         return None
@@ -272,10 +285,7 @@ def save_series_plot(
     color_cycle = plt.rcParams["axes.prop_cycle"].by_key()["color"]
 
     for label, x_values, y_values in series:
-        plot_args = {
-            "label": label_overrides.get(label, label),
-            "linewidth": 2,
-        }
+        plot_args = {"label": label_overrides.get(label, label)}
         if label in color_overrides:
             plot_args["color"] = color_overrides[label]
         elif group_by_epoch:
@@ -283,7 +293,12 @@ def save_series_plot(
                 color_by_label[label] = color_cycle[len(color_by_label) % len(color_cycle)]
             plot_args["color"] = color_by_label[label]
 
-        plt.plot(x_values, y_values, **plot_args)
+        if points_only:
+            plot_args.update({"s": 6, "alpha": 0.8})
+            plt.scatter(x_values, y_values, **plot_args)
+        else:
+            plot_args["linewidth"] = 1
+            plt.plot(x_values, y_values, **plot_args)
 
     plt.xlabel(x_label)
     plt.ylabel(y_label)
@@ -312,6 +327,7 @@ def save_plot(
     group_by_epoch=False,
     label_overrides=None,
     color_overrides=None,
+    points_only=False,
 ):
     series = collect_series(rows, x_column, y_columns, group_by_epoch=group_by_epoch)
     if not series:
@@ -346,6 +362,7 @@ def save_plot(
             group_by_epoch=group_by_epoch,
             label_overrides=label_overrides,
             color_overrides=color_overrides,
+            points_only=points_only,
         )
         if created_path:
             created_paths.append(created_path)
@@ -365,6 +382,7 @@ def plot_metrics(
     group_by_epoch=False,
     label_overrides=None,
     color_overrides=None,
+    points_only=False,
 ):
     rows = read_csv_if_exists(run_dir / csv_name)
     if not rows:
@@ -382,8 +400,45 @@ def plot_metrics(
         group_by_epoch=group_by_epoch,
         label_overrides=label_overrides,
         color_overrides=color_overrides,
+        points_only=points_only,
     )
     return created_paths
+
+
+def add_ground_truth_instance_counts(rows):
+    enriched_rows = []
+    for row in rows:
+        enriched_row = dict(row)
+        true_positive = to_float(row.get("tp"))
+        false_negative = to_float(row.get("fn"))
+        if true_positive is not None and false_negative is not None:
+            enriched_row["ground_truth"] = true_positive + false_negative
+        enriched_rows.append(enriched_row)
+    return enriched_rows
+
+
+def plot_instance_detection_counts(run_dir, output_dir, csv_name, stage_name, filename):
+    rows = add_ground_truth_instance_counts(read_csv_if_exists(run_dir / csv_name))
+    if not rows:
+        return []
+
+    return save_plot(
+        rows=rows,
+        x_column="index",
+        y_columns=["tp", "fp", "fn", "ground_truth"],
+        title=f"{stage_name} instance detection counts",
+        x_label="Sample",
+        y_label="Count",
+        output_path=output_dir / filename,
+        label_overrides={
+            "tp": "True Positive",
+            "fp": "False Positive",
+            "fn": "False Negative",
+            "ground_truth": "GT Count",
+        },
+        color_overrides=INSTANCE_COUNT_COLORS,
+        points_only=True,
+    )
 
 
 def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=False):
@@ -511,6 +566,7 @@ def plot_run(run_dir, output_dir=None):
             x_label="Sample",
             y_label="Score",
             filename="evaluation_semantic_metrics.png",
+            points_only=True,
         )
     )
     created_paths.extend(
@@ -523,24 +579,17 @@ def plot_run(run_dir, output_dir=None):
             x_label="Sample",
             y_label="Score",
             filename="evaluation_instance_quality_metrics.png",
+            label_overrides=INSTANCE_QUALITY_LABELS,
+            points_only=True,
         )
     )
     created_paths.extend(
-        plot_metrics(
-            run_dir=run_dir,
-            output_dir=output_dir,
-            csv_name="eval_metrics.csv",
-            columns=[name for name in INSTANCE_METRIC_NAMES if name in {"tp", "fp", "fn"}],
-            title="Evaluation instance detection counts",
-            x_label="Sample",
-            y_label="Count",
-            filename="evaluation_instance_detection_counts.png",
-            label_overrides={
-                "tp": "True Positive",
-                "fp": "False Positive",
-                "fn": "False Negative",
-            },
-            color_overrides={"tp": "green", "fp": "red", "fn": "blue"},
+        plot_instance_detection_counts(
+            run_dir,
+            output_dir,
+            "eval_metrics.csv",
+            "Evaluation",
+            "evaluation_instance_detection_counts.png",
         )
     )
     created_paths.extend(plot_training_epoch_curves(run_dir, output_dir))
@@ -554,6 +603,7 @@ def plot_run(run_dir, output_dir=None):
             x_label="Sample",
             y_label="Score",
             filename="test_semantic_metrics.png",
+            points_only=True,
         )
     )
     created_paths.extend(
@@ -566,28 +616,17 @@ def plot_run(run_dir, output_dir=None):
             x_label="Sample",
             y_label="Score",
             filename="test_instance_quality_metrics.png",
+            label_overrides=INSTANCE_QUALITY_LABELS,
+            points_only=True,
         )
     )
     created_paths.extend(
-        plot_metrics(
-            run_dir=run_dir,
-            output_dir=output_dir,
-            csv_name="test_metrics.csv",
-            columns=[name for name in INSTANCE_METRIC_NAMES if name in {"tp", "fp", "fn"}],
-            title="Test instance detection counts",
-            x_label="Sample",
-            y_label="Count",
-            filename="test_instance_detection_counts.png",
-            label_overrides={
-                "tp": "True Positive",
-                "fp": "False Positive",
-                "fn": "False Negative",
-            },
-            color_overrides={
-                "tp": "green",
-                "fp": "red",
-                "fn": "blue",
-            },
+        plot_instance_detection_counts(
+            run_dir,
+            output_dir,
+            "test_metrics.csv",
+            "Test",
+            "test_instance_detection_counts.png",
         )
     )
     created_paths.extend(

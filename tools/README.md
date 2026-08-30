@@ -197,8 +197,8 @@ Mikor hasznos:
 Pelda:
 
 ```powershell
-py tools\analyze_image_quality.py --input-dir raw_datasets\MoNuSeg
-py tools\analyze_image_quality.py --input-dir raw_datasets\MoNuSAC --output generated_files\monusac_quality.csv
+py tools\analyze_image_quality.py --input-dir datasets\raw_datasets\MoNuSeg
+py tools\analyze_image_quality.py --input-dir datasets\raw_datasets\MoNuSAC --output generated_files\monusac_quality.csv
 ```
 
 Kimenet: CSV, alapertelmezetten `generated_files/image_quality.csv`.

@@ -1,0 +1,207 @@
+import os
+import tempfile
+import unittest
+
+import numpy as np
+import torch
+
+from models.model_factory import get_model_definition
+from pipeline.contracts import EvaluationResult, PredictionRecord, TrainingResult
+from pipeline.evaluation.service import EvaluationService
+from pipeline.evaluation.threshold_selection import select_best_threshold
+from pipeline.postprocessing.postprocessor import postprocess_prediction
+from pipeline.runner import PipelineRunner
+from utils.project_header import HEADER_WIDTH, format_project_header, get_header_name
+
+
+class FakeResourceMonitor:
+    def __init__(self, path, **kwargs):
+        self.path = path
+
+    def start(self):
+        pass
+
+    def sample(self, step):
+        pass
+
+    def stop(self, step):
+        pass
+
+
+class TinyDataset:
+    has_instance_masks = True
+
+    def __init__(self):
+        self.images = [
+            np.full((4, 4, 3), 255, dtype=np.uint8),
+            np.zeros((4, 4, 3), dtype=np.uint8),
+        ]
+        self.masks = [
+            np.ones((4, 4), dtype=np.uint8),
+            np.zeros((4, 4), dtype=np.uint8),
+        ]
+
+    def __len__(self):
+        return len(self.images)
+
+    def __getitem__(self, index):
+        return self.images[index], self.masks[index]
+
+    def load_instance_mask(self, index):
+        return self.masks[index].astype(np.uint16)
+
+
+class TinyModel(torch.nn.Module):
+    def forward(self, images):
+        return (images[:, :1] - 0.5) * 20.0
+
+
+class TinyTrainModel(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.output = torch.nn.Conv2d(3, 1, kernel_size=1)
+
+    def forward(self, images):
+        return self.output(images)
+
+
+def build_output_paths(root):
+    return {
+        "eval_metrics": os.path.join(root, "eval_metrics.csv"),
+        "eval_resource_usage": os.path.join(root, "eval_resource_usage.csv"),
+        "eval_visuals_dir": os.path.join(root, "eval_visuals"),
+        "test_metrics": os.path.join(root, "test_metrics.csv"),
+        "test_resource_usage": os.path.join(root, "test_resource_usage.csv"),
+        "test_visuals_dir": os.path.join(root, "test_visuals"),
+        "threshold_search": os.path.join(root, "threshold_search.csv"),
+        "train_metrics": os.path.join(root, "train_metrics.csv"),
+        "train_resource_usage": os.path.join(root, "train_resource_usage.csv"),
+        "checkpoint": os.path.join(root, "checkpoint.pth"),
+    }
+
+
+def build_config(model="unet"):
+    return {
+        "model": model,
+        "eval_batch_size": 2,
+        "train_batch_size": 2,
+        "resource_sample_interval": 1,
+        "save_eval_visuals": False,
+        "eval_visuals_limit": 0,
+        "instance_min_size": 0,
+    }
+
+
+class PipelineComponentTests(unittest.TestCase):
+    def test_project_header_uses_configured_version(self):
+        self.assertEqual(get_header_name(), "NucleoBenchVx.y")
+        lines = format_project_header().splitlines()
+        self.assertEqual(len(lines), 3)
+        self.assertTrue(all(len(line) == HEADER_WIDTH for line in lines))
+        self.assertIn("NucleoBenchVx.y", lines[1])
+
+    def test_model_capabilities_are_declared_by_registry(self):
+        unet = get_model_definition("unet").capabilities
+        distance = get_model_definition("distancemap_unet").capabilities
+
+        self.assertFalse(unet.requires_instance_targets)
+        self.assertEqual(unet.instance_postprocessor, "connected_components")
+        self.assertTrue(distance.requires_instance_targets)
+        self.assertTrue(distance.provides_distance_map)
+        self.assertEqual(distance.instance_postprocessor, "watershed")
+
+    def test_postprocessor_produces_semantic_and_instance_masks(self):
+        target = np.array([[1, 1], [0, 0]], dtype=np.uint8)
+        record = PredictionRecord(
+            index=0,
+            probability_map=np.array([[0.9, 0.8], [0.2, 0.1]], dtype=np.float32),
+            target_mask=target,
+            instance_target=target,
+        )
+        processed = postprocess_prediction(
+            record,
+            0.5,
+            get_model_definition("unet").capabilities,
+            build_config(),
+        )
+
+        np.testing.assert_array_equal(processed.semantic_mask, target)
+        self.assertIsNotNone(processed.instance_mask)
+        self.assertEqual(int(processed.instance_mask.max()), 1)
+
+    def test_threshold_selector_uses_prediction_records(self):
+        target = np.array([[1, 0], [1, 0]], dtype=np.uint8)
+        records = [PredictionRecord(
+            index=0,
+            probability_map=np.array([[0.9, 0.1], [0.8, 0.2]], dtype=np.float32),
+            target_mask=target,
+        )]
+        threshold, evaluated = select_best_threshold(
+            records,
+            ["dice", "iou"],
+            "dice",
+            get_model_definition("unet").capabilities,
+            build_config(),
+        )
+
+        self.assertIn(threshold, evaluated)
+        self.assertGreater(evaluated[threshold]["scores"]["dice"][0], 0.99)
+
+    def test_shared_service_returns_evaluation_result_for_fixed_test_threshold(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = EvaluationService(FakeResourceMonitor).run(
+                TinyModel(),
+                TinyDataset(),
+                torch.device("cpu"),
+                build_output_paths(temp_dir),
+                build_config(),
+                prediction_threshold=0.5,
+                output_role="test",
+            )
+
+            self.assertIsInstance(result, EvaluationResult)
+            self.assertEqual(result.output_role, "test")
+            self.assertEqual(result.prediction_threshold, 0.5)
+            self.assertGreater(result.metrics["dice_mean"], 0.99)
+            self.assertTrue(os.path.exists(os.path.join(temp_dir, "test_metrics.csv")))
+            self.assertFalse(os.path.exists(os.path.join(temp_dir, "threshold_search.csv")))
+
+    def test_shared_service_rejects_test_without_eval_selected_threshold(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with self.assertRaisesRegex(ValueError, "selected during evaluation"):
+                EvaluationService(FakeResourceMonitor).run(
+                    TinyModel(),
+                    TinyDataset(),
+                    torch.device("cpu"),
+                    build_output_paths(temp_dir),
+                    build_config(),
+                    output_role="test",
+                )
+
+    def test_pipeline_runner_training_stage_returns_training_result(self):
+        config = build_config()
+        config.update({
+            "train_dataset": "tiny",
+            "epochs": 1,
+            "learning_rate": 1e-3,
+            "distance_loss_weight": 1.0,
+        })
+        with tempfile.TemporaryDirectory() as temp_dir:
+            runner = PipelineRunner(
+                config,
+                output_paths=build_output_paths(temp_dir),
+                resource_monitor_cls=FakeResourceMonitor,
+            )
+            runner.device = torch.device("cpu")
+            runner.load_dataset = lambda dataset_name, role: TinyDataset()
+
+            _, result = runner.train(TinyTrainModel())
+
+            self.assertIsInstance(result, TrainingResult)
+            self.assertEqual(len(result.epoch_losses), 1)
+            self.assertTrue(os.path.exists(result.checkpoint_path))
+            self.assertTrue(os.path.exists(os.path.join(temp_dir, "train_metrics.csv")))
+
+
+if __name__ == "__main__":
+    unittest.main()

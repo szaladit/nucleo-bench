@@ -5,9 +5,6 @@ import shutil
 import sys
 from pathlib import Path
 
-import torch
-
-
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
@@ -26,17 +23,12 @@ from config.sys_config import (
     TRAIN_METRICS_FILENAME,
     TRAIN_RESOURCE_USAGE_FILENAME,
 )
-from main import (
+from pipeline.runner import (
+    PipelineRunner,
     build_run_summary,
     create_run_plots,
-    load_pipeline_dataset,
-    run_preprocessing,
     save_json,
-    save_run_dataset_manifest_snapshot,
 )
-from models.model_factory import create_model
-from pipeline.evaluation.evaluator import evaluate
-from pipeline.evaluation.resource_monitor import ResourceMonitor
 from pipeline.training.trainer import load_checkpoint
 from tools.reevaluate_run import load_source_loss_stats
 from utils.run_paths import create_run_paths
@@ -154,26 +146,16 @@ def main():
         print("Copied source artifacts:", ", ".join(copied))
     print()
 
-    run_preprocessing(config, roles=("test",))
-    save_run_dataset_manifest_snapshot(config, output_paths, roles=("test",))
-
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = create_model(config).to(device)
-    load_checkpoint(model, checkpoint_path, device)
-
-    test_dataset = load_pipeline_dataset(config["eval_dataset"], "test", config)
-    print("Test Started:")
-    print(f"Test dataset size: {len(test_dataset)}")
-    test_scores = evaluate(
+    runner = PipelineRunner(config, output_paths=output_paths)
+    runner.preprocess(roles=("test",))
+    model = runner.create_model().to(runner.device)
+    load_checkpoint(model, checkpoint_path, runner.device)
+    test_result = runner.evaluate(
         model,
-        test_dataset,
-        device,
-        output_paths,
-        config,
-        ResourceMonitor,
+        role="test",
         prediction_threshold=threshold,
-        output_role="test",
     )
+    test_scores = test_result.metrics
 
     save_json(
         build_test_summary(

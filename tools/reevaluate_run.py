@@ -6,27 +6,20 @@ import shutil
 import sys
 from pathlib import Path
 
-import torch
-
-
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config import CONFIG
 from config.sys_config import GENERATED_SPLIT_RATIOS, GENERATED_SPLIT_SEED
-from pipeline.evaluation.evaluator import evaluate
 from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
-from pipeline.evaluation.resource_monitor import ResourceMonitor
-from main import (
+from pipeline.runner import (
+    PipelineRunner,
     build_run_summary,
     create_run_plots,
-    load_pipeline_dataset,
     save_json,
-    save_run_dataset_manifest_snapshot,
     summarize_values,
 )
-from models.model_factory import create_model, get_available_model_names
 from pipeline.training.trainer import load_checkpoint
 from utils.run_paths import (
     CHECKPOINT_FILENAME,
@@ -178,9 +171,10 @@ def main():
         config["eval_dataset"] = args.eval_dataset
 
     output_paths = create_run_paths(config)
+    runner = PipelineRunner(config, output_paths=output_paths)
     copied_artifacts = copy_source_training_artifacts(source_run_dir, output_paths)
     save_json(config, output_paths["config_snapshot"])
-    save_run_dataset_manifest_snapshot(config, output_paths, roles=("eval",))
+    runner.save_manifest(roles=("eval",))
 
     print("Reevaluating run:", os.path.normpath(source_run_dir))
     print("Checkpoint:", os.path.normpath(checkpoint_path))
@@ -192,24 +186,13 @@ def main():
         print("Copied source artifacts:", ", ".join(copied_artifacts))
     print()
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = create_model(config).to(device)
-    load_checkpoint(model, checkpoint_path, device)
+    model = runner.create_model().to(runner.device)
+    load_checkpoint(model, checkpoint_path, runner.device)
     print("Loaded checkpoint:", os.path.normpath(checkpoint_path))
     print()
 
-    eval_dataset = load_pipeline_dataset(config["eval_dataset"], "eval", config)
-    print("Evaluation Started:")
-    print(f"Eval dataset size: {len(eval_dataset)}")
-    eval_scores = evaluate(
-        model,
-        eval_dataset,
-        device,
-        output_paths,
-        config,
-        ResourceMonitor,
-        output_role="eval",
-    )
+    eval_result = runner.evaluate(model, role="eval")
+    eval_scores = eval_result.metrics
 
     save_json(
         build_summary(

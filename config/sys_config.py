@@ -1,6 +1,7 @@
 # Project identity used by exported inference releases.
 PROJECT_NAME = "NucleoBench"
-RELEASE_NAME_PREFIX = "NucleoBenchV1"
+PROJECT_VERSION = "Vx.y"  # Replace with the concrete version, for example "V1.0", on a release branch.
+RELEASE_NAME_PREFIX = f"{PROJECT_NAME}{PROJECT_VERSION}"
 
 # Compact run naming metadata. Run folders use:
 # <timestamp>_<pipeline_code>

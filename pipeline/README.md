@@ -18,3 +18,21 @@ The supporting project modules stay outside this directory:
 - `utils/`: shared low-level helpers.
 
 The goal of this layout is to make the thesis architecture visible in the codebase: a run is built by connecting dataset loading, preprocessing, training, postprocessing, and evaluation into one reproducible pipeline.
+
+## Component contracts
+
+Shared stage results are declared in `contracts.py`:
+
+- `PredictionRecord`: normalized model output and the corresponding evaluation targets.
+- `TrainingResult`: checkpoint path, epoch losses, and aggregate loss values.
+- `EvaluationResult`: metrics, the selected or fixed threshold, and threshold-search rows.
+
+`PipelineRunner` is the orchestration entry point used by `main.py` and the standalone eval/test tools. It enforces stage dependencies while exposing `preprocess`, `train`, and `evaluate` methods that can also be called by a future GUI.
+
+Evaluation is composed from separate services:
+
+```text
+inference -> threshold selection -> postprocessing -> metric scoring
+```
+
+Eval selects the postprocessing threshold, while test calls the same service with that threshold fixed. Model-specific requirements and the default instance postprocessor are declared by the model registry instead of being selected through model-name checks in the runner.

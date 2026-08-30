@@ -1,9 +1,9 @@
 CONFIG = {
-    # preprocess, train, eval, or all
+    # pipeline mode settings
     "mode": ["all"],  # "all" runs preprocess/train/eval. Final test is started explicitly with tools/test_run.py.
 
     # preprocess settings
-    "split_strategy": "official",  # Uses native dataset folds when available; use "generated" for deterministic 70/15/15 splitting across every dataset.
+    "split_strategy": "official",  # Use "official" for native dataset folds when available; use "generated" for deterministic 70/15/15 splitting across every dataset.
     # tiling settings
     "use_tiling": True,  # Enables splitting large images and masks into smaller patches. This reduces memory use and increases the number of training samples.
     "tile_size": 256,  # Height and width of each square tile in pixels. Values divisible by the model downsampling factor avoid shape mismatches.

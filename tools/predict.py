@@ -410,7 +410,7 @@ def main():
     }
 
     results = []
-    print_progress(0, len(image_paths), prefix="Prediction", suffix="elapsed time: 0.0s")
+    print_progress(0, len(image_paths), prefix="Prediction", suffix="Elapsed Time: 0.0s")
     for index, image_path in enumerate(image_paths, start=1):
         image = load_rgb_image(image_path)
         probability, distance = predict_image(model, image, device, config, use_tiling)
@@ -441,7 +441,7 @@ def main():
             index,
             len(image_paths),
             prefix="Prediction",
-            suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+            suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
         )
 
     save_json(

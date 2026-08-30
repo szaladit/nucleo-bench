@@ -1,11 +1,9 @@
 import json
 import os
-import random
 import sys
 
 import torch
 
-from datasets.dataset import DatasetSubset
 from datasets.dataset_loader import load_preprocessed_dataset, load_raw_dataset
 from models.model_factory import create_model, get_available_model_names
 from pipeline.evaluation.evaluator import evaluate
@@ -13,12 +11,7 @@ from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_N
 from pipeline.evaluation.resource_monitor import ResourceMonitor
 from pipeline.preprocessing.preprocess_dataset import preprocess_dataset
 from pipeline.preprocessing.tiling import TiledDataset
-from config.sys_config import (
-    ALL_DATASET_NAME,
-    GENERATED_SPLIT_SEED,
-    GENERATED_TRAIN_SPLIT_RATIO,
-    UNSPLIT_DATASETS,
-)
+from config.sys_config import GENERATED_SPLIT_RATIOS, GENERATED_SPLIT_SEED
 from pipeline.training.preflight import CudaMemoryError, check_cuda_training_memory
 from pipeline.training.trainer import create_data_loader, load_checkpoint, save_checkpoint, train_one_epoch
 from utils.dataset_manifest import (
@@ -26,6 +19,7 @@ from utils.dataset_manifest import (
     build_split_manifest,
     is_preprocessed_split_current,
     update_dataset_manifest,
+    validate_preprocessed_split_policy,
 )
 from utils.run_paths import (
     CHECKPOINT_FILENAME,
@@ -52,9 +46,6 @@ def normalize_modes(mode):
     if "all" in mode:
         return ["preprocess", "train", "eval"]
 
-    if "process" in mode:
-        mode = [item for item in mode if item != "process"] + ["train", "eval"]
-
     valid_modes = {"preprocess", "train", "eval"}
     unknown_modes = [item for item in mode if item not in valid_modes]
     if unknown_modes:
@@ -77,122 +68,33 @@ def print_evaluation_metric_info():
     )
 
 
-def get_native_role_split(dataset_name, role):
-    dataset_name = dataset_name.lower()
-
-    if dataset_name == ALL_DATASET_NAME:
-        return role
-    if dataset_name == "consep":
-        return "Train" if role == "train" else "Test"
-    if dataset_name == "monuseg":
-        return "Full"
-    if dataset_name == "monusac":
-        return "Full"
-    if dataset_name == "cpm17":
-        return "train" if role == "train" else "test"
-    if dataset_name == "pannuke":
-        return "train" if role == "train" else "validate"
-    if dataset_name == "lizard":
-        return "Full"
-    if dataset_name == "nuinsseg":
-        return "Full"
-
-    raise ValueError(f"Unknown dataset: {dataset_name}")
-
-
-def uses_generated_train_eval_split(config, dataset_name):
-    dataset_name = dataset_name.lower()
-    if dataset_name == ALL_DATASET_NAME:
-        return False
-
-    return (
-        dataset_name in UNSPLIT_DATASETS
-        and config["train_dataset"].lower() == dataset_name
-        and config["eval_dataset"].lower() == dataset_name
-    )
-
-
-def get_role_split(dataset_name, role, config=None):
-    dataset_name = dataset_name.lower()
-    if config is not None and uses_generated_train_eval_split(config, dataset_name):
-        return "train" if role == "train" else "eval"
-
-    return get_native_role_split(dataset_name, role)
-
-
-def get_raw_dataset_split(dataset_name, role, config):
-    dataset_name = dataset_name.lower()
-    if uses_generated_train_eval_split(config, dataset_name):
-        return "Full"
-
-    return get_native_role_split(dataset_name, role)
-
-
-def get_generated_split_indices(dataset_length, role, config):
-    indices = list(range(dataset_length))
-    rng = random.Random(GENERATED_SPLIT_SEED)
-    rng.shuffle(indices)
-
-    train_ratio = GENERATED_TRAIN_SPLIT_RATIO
-    if not 0 < train_ratio < 1:
-        raise ValueError("GENERATED_TRAIN_SPLIT_RATIO must be between 0 and 1.")
-
-    train_count = int(dataset_length * train_ratio)
-    if dataset_length > 1:
-        train_count = min(max(train_count, 1), dataset_length - 1)
-
-    if role == "train":
-        return sorted(indices[:train_count])
-    if role == "eval":
-        return sorted(indices[train_count:])
-
-    raise ValueError(f"Unknown split role: {role}")
-
-
-def apply_generated_split_if_needed(dataset, dataset_name, role, config):
-    if not uses_generated_train_eval_split(config, dataset_name):
-        return dataset
-
-    return DatasetSubset(
-        dataset,
-        get_generated_split_indices(len(dataset), role, config),
-    )
-
-
 def load_pipeline_dataset(dataset_name, role, config=None):
-    if config is None:
-        config = CONFIG
-
-    split = get_role_split(dataset_name, role, config)
+    if config is not None:
+        validate_preprocessed_split_policy(
+            PREPROCESSED_ROOT,
+            dataset_name,
+            role,
+            config,
+        )
     return load_preprocessed_dataset(
         dataset_name,
         PREPROCESSED_ROOT,
-        split,
+        role,
     )
 
 
-def get_preprocess_requests(config, roles=("train", "eval")):
+def get_preprocess_requests(config, roles=("train", "eval", "test")):
     requests = []
-    artifacts = {}
-
-    for role, config_key in [("train", "train_dataset"), ("eval", "eval_dataset")]:
+    for role, config_key in [
+        ("train", "train_dataset"),
+        ("eval", "eval_dataset"),
+        ("test", "eval_dataset"),
+    ]:
         if role not in roles:
             continue
 
         dataset_name = config[config_key]
-        split = get_role_split(dataset_name, role, config)
-        artifact = (dataset_name.lower(), split)
-
-        if artifact in artifacts:
-            other_role = artifacts[artifact]
-            raise ValueError(
-                f"Dataset '{dataset_name}' uses the same '{split}' data for both "
-                f"{other_role} and {role}. Define a dataset-specific split policy before "
-                "using the same unsplit dataset for training and evaluation."
-            )
-
-        artifacts[artifact] = role
-        requests.append((dataset_name, split, role))
+        requests.append((dataset_name, role, role))
 
     return requests
 
@@ -214,7 +116,7 @@ def summarize_values(values):
     }
 
 
-def build_run_summary(loss_stats, eval_scores, config):
+def build_run_summary(loss_stats, test_scores, config, eval_scores=None):
     summary = {
         f"loss_{stat_name}": loss_stats.get(stat_name, "")
         for stat_name in ["mean", "min", "max"]
@@ -230,16 +132,24 @@ def build_run_summary(loss_stats, eval_scores, config):
 
     metric_names = sorted({
         key.rsplit("_", 1)[0]
-        for key in eval_scores
+        for key in test_scores
         if key.endswith(("_mean", "_min", "_max"))
     })
     for name in metric_names:
         for stat_name in ["mean", "min", "max"]:
             metric_key = f"{name}_{stat_name}"
-            summary[metric_key] = eval_scores.get(metric_key, "")
+            summary[metric_key] = test_scores.get(metric_key, "")
 
-    summary["prediction_threshold"] = eval_scores.get("prediction_threshold", "")
-    summary["threshold_selection_metric"] = eval_scores.get("threshold_selection_metric", "")
+    summary["prediction_threshold"] = test_scores.get(
+        "prediction_threshold",
+        (eval_scores or {}).get("prediction_threshold", ""),
+    )
+    summary["threshold_selection_metric"] = test_scores.get(
+        "threshold_selection_metric",
+        (eval_scores or {}).get("threshold_selection_metric", ""),
+    )
+    for key, value in (eval_scores or {}).items():
+        summary[f"eval_{key}"] = value
     return summary
 
 
@@ -274,27 +184,23 @@ def resolve_eval_checkpoint_path():
     return checkpoint_path
 
 
-def create_pipeline_model():
-    return create_model(CONFIG)
+def create_pipeline_model(config):
+    return create_model(config)
 
 
 def uses_instance_targets(config):
     return config["model"].lower() == "distancemap_unet"
 
 
-def run_preprocessing(config):
-    for dataset_name, current_split, role in get_preprocess_requests(config):
-        raw_split = get_raw_dataset_split(dataset_name, role, config)
+def run_preprocessing(config, roles=("train", "eval", "test")):
+    for dataset_name, current_split, role in get_preprocess_requests(config, roles=roles):
         raw_dataset = load_raw_dataset(
             dataset_name,
             DATASET_ROOT,
-            raw_split,
-        )
-        raw_dataset = apply_generated_split_if_needed(
-            raw_dataset,
-            dataset_name,
-            role,
-            config,
+            role=role,
+            split_strategy=config.get("split_strategy", "official"),
+            split_ratios=GENERATED_SPLIT_RATIOS,
+            split_seed=GENERATED_SPLIT_SEED,
         )
         dataset = raw_dataset
         if config["use_tiling"]:
@@ -365,15 +271,7 @@ def save_run_dataset_manifest_snapshot(config, output_paths, roles):
 def create_run_plots(run_dir):
     from tools.plot_metrics import plot_run
 
-    created_paths = plot_run(run_dir)
-    if not created_paths:
-        print("No metric plots were created.")
-        return []
-
-    print("Created metric plots:")
-    for path in created_paths:
-        print(f"- {os.path.normpath(path)}")
-    return created_paths
+    return plot_run(run_dir)
 
 
 # -----------------------------
@@ -384,14 +282,14 @@ def main():
         raise ValueError("main.py does not accept CLI arguments. Configure the run in config/usr_config.py.")
 
     config = dict(CONFIG)
+    config["split_ratios"] = dict(GENERATED_SPLIT_RATIOS)
+    config["split_seed"] = GENERATED_SPLIT_SEED
     config["mode"] = normalize_modes(config["mode"])
     modes = config["mode"]
     eval_checkpoint_path = None
+    evaluation_modes = {"eval"}
 
-    if "train" in modes and "eval" in modes:
-        get_preprocess_requests(config)
-
-    if "eval" in modes and "train" not in modes:
+    if evaluation_modes.intersection(modes) and "train" not in modes:
         try:
             eval_checkpoint_path = resolve_eval_checkpoint_path()
         except FileNotFoundError as error:
@@ -403,24 +301,28 @@ def main():
 
     print("Train dataset:", config["train_dataset"])
     print("Eval dataset:", config["eval_dataset"])
+    print("Split strategy:", config.get("split_strategy", "official"))
     print("Mode:", ", ".join(modes))
     print("Model:", config["model"])
     print("Run output:", output_paths["run_dir"])
-    if any(mode in modes for mode in ["train", "eval"]):
+    if "train" in modes or evaluation_modes.intersection(modes):
         print_evaluation_metric_info()
         print()
 
     if "preprocess" in modes:
-        run_preprocessing(config)
+        preprocess_roles = tuple(role for role in ("train", "eval") if role in modes)
+        if not preprocess_roles:
+            preprocess_roles = ("train", "eval", "test")
+        run_preprocessing(config, roles=preprocess_roles)
         save_run_dataset_manifest_snapshot(
             config,
             output_paths,
-            roles=("train", "eval"),
+            roles=preprocess_roles,
         )
-        if not any(mode in modes for mode in ["train", "eval"]):
+        if "train" not in modes and not evaluation_modes.intersection(modes):
             return
 
-    if any(mode in modes for mode in ["train", "eval"]):
+    if "train" in modes or evaluation_modes.intersection(modes):
         active_dataset_roles = tuple(
             role for role in ("train", "eval")
             if role in modes
@@ -428,7 +330,7 @@ def main():
         save_run_dataset_manifest_snapshot(config, output_paths, active_dataset_roles)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = create_pipeline_model()
+    model = create_pipeline_model(config)
 
     train_dataset = None
     train_loader = None
@@ -445,7 +347,7 @@ def main():
             include_instance_masks=uses_instance_targets(config),
         )
         check_cuda_training_memory(
-            create_pipeline_model,
+            lambda: create_pipeline_model(config),
             train_loader,
             config["learning_rate"],
             device,
@@ -481,11 +383,11 @@ def main():
         print()
         save_checkpoint(model, optimizer, config["epochs"], output_paths["checkpoint"])
         print("Saved checkpoint:", output_paths["checkpoint"])
-        if "eval" in modes:
+        if evaluation_modes.intersection(modes):
             print()
         train_loss_stats = summarize_values(epoch_losses)
 
-    if "eval" in modes and "train" not in modes:
+    if evaluation_modes.intersection(modes) and "train" not in modes:
         load_checkpoint(model, eval_checkpoint_path, device)
         print("Loaded checkpoint:", eval_checkpoint_path)
         print()
@@ -498,7 +400,7 @@ def main():
             config,
         )
 
-        print("Eval Started:")
+        print("Evaluation Started:")
         print(f"Eval dataset size: {len(eval_dataset)}")
 
         eval_scores = evaluate(
@@ -508,11 +410,13 @@ def main():
             output_paths,
             config,
             ResourceMonitor,
+            output_role="eval",
         )
+    save_json(
+        build_run_summary(train_loss_stats, {}, config, eval_scores),
+        output_paths["summary"],
+    )
 
-    save_json(build_run_summary(train_loss_stats, eval_scores, config), output_paths["summary"])
-
-    print()
     create_run_plots(output_paths["run_dir"])
     print()
     print("End of run.")

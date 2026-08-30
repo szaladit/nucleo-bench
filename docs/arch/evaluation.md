@@ -1,11 +1,12 @@
 # Evaluation Architecture
 
-The evaluation module applies a trained model to the standardized evaluation dataset and produces quantitative and visual run artifacts.
+The evaluator supports both eval and test, but they are intentionally separate operations. Normal experiment runs stop after eval; final test is launched explicitly for a selected run with `tools/test_run.py`.
 
 ## Evaluation Flow
 
 ```mermaid
 graph TB
+    eval[Preprocessed Eval Dataset] --> threshold[Semantic Threshold Search]
     dataset[Preprocessed Test Dataset] --> batches[Shape-compatible Batches]
     adapter[Model Input Adapter] --> batches
     checkpoint[Trained Model] --> inference[Inference Without Gradients]
@@ -13,9 +14,10 @@ graph TB
 
     inference --> probability[Sigmoid Probabilities]
     inference --> distance[Optional Distance Map]
-    probability --> threshold[Semantic Threshold Search]
-    threshold --> semantic[Dice and IoU]
-    threshold --> instances[Connected Components or Watershed]
+    threshold --> fixed[Selected Fixed Threshold]
+    probability --> fixed
+    fixed --> semantic[Dice and IoU]
+    fixed --> instances[Connected Components or Watershed]
     distance --> instances
     instances --> instance_metrics[AJI, PQ, SQ, DQ, TP, FP, FN]
     probability --> ranking[Rank Best and Worst Samples]
@@ -30,7 +32,7 @@ graph TB
 
 ## Components
 
-- `evaluator.py`: batches samples, runs inference, selects the semantic prediction threshold, collects per-sample scores, selects visual examples, and coordinates output writing.
+- `evaluator.py`: batches samples, searches the threshold in eval mode, or evaluates test data with a supplied fixed threshold.
 - `metrics.py`: defines semantic metric names and dispatches Dice and IoU calculations.
 - `instance_metrics.py`, `aji.py`, and `pq.py`: calculate instance-level AJI, PQ, SQ, DQ, TP, FP, and FN when instance masks are available.
 - `dice.py` and `iou.py`: implement individual segmentation metrics.
@@ -56,7 +58,7 @@ The prediction threshold converts model probabilities into binary masks. Visual 
 
 ## Threshold And Instance Handling
 
-The model output is treated as a probability map after sigmoid activation. Evaluation performs an adaptive threshold search using mean Dice as the selection criterion. To keep this step practical on large tiled datasets, the search phase computes only semantic metrics. After the best threshold is selected, the evaluator computes the full metric set once.
+The model output is treated as a probability map after sigmoid activation. Eval performs an adaptive threshold search using mean Dice as the selection criterion. The selected threshold is then frozen for test evaluation, avoiding test-set threshold tuning. To keep search practical on large tiled datasets, it computes only semantic metrics; the full metric set is computed once at the selected threshold.
 
 Semantic-only models derive instance masks through connected components. Distance-map models derive instance masks through watershed using the semantic foreground and the predicted distance map. This means a comparison such as U-Net vs DistanceMap U-Net is really:
 
@@ -68,11 +70,12 @@ DistanceMap U-Net + optimized semantic threshold + watershed
 
 ## Outputs
 
-- `eval_metrics.csv`: per-sample semantic and available instance metrics.
-- `threshold_search.csv`: semantic threshold candidates and their mean Dice/IoU values.
-- `eval_resource_usage.csv`: evaluation resource measurements.
+- `eval_metrics.csv`: per-sample eval metrics at the selected threshold.
+- `test_metrics.csv`: per-sample test metrics at the fixed eval threshold.
+- `threshold_search.csv`: eval threshold candidates and their mean Dice/IoU values.
+- `eval_resource_usage.csv` and `test_resource_usage.csv`: resource measurements.
 - `summary.json`: aggregate run values written by the main orchestrator.
-- `eval_visuals/`: selected best and worst prediction comparisons.
+- `eval_visuals/` and `test_visuals/`: selected best and worst prediction comparisons.
 
 ## Related Documents
 

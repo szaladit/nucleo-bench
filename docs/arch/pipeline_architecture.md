@@ -15,26 +15,32 @@ graph LR
     main --> preprocess["Preprocess"]
     main --> train["Train"]
     main --> eval["Eval"]
+    selected_run["Selected Eval Run"] --> test_tool["tools/test_run.py"]
+    test_tool --> test["Test"]
 
     preprocess --> preprocessed["Preprocessed Dataset"]
     preprocess --> dataset_manifest["dataset_manifest.json"]
     preprocessed --> train
     preprocessed --> eval
+    preprocessed --> test
     dataset_manifest --> eval
 
     train --> checkpoint["checkpoint.pth"]
     checkpoint --> eval
+    checkpoint --> test
     checkpoint --> predict["tools/predict.py"]
 
     train --> train_metrics["train_metrics.csv"]
     eval --> eval_metrics["eval_metrics.csv"]
     eval --> threshold_search["threshold_search.csv"]
-    eval --> summary["summary.json"]
+    test --> test_metrics["test_metrics.csv"]
+    test --> summary["summary.json"]
     eval --> visuals["eval_visuals"]
     predict --> predictions["generated_files/predictions"]
 
     train_metrics --> plots["tools/plot_metrics.py"]
     eval_metrics --> plots
+    test_metrics --> plots
 ```
 
 ## Stage Responsibilities
@@ -64,12 +70,20 @@ graph TB
         e2["Load or reuse checkpoint"]
         e3["Predict masks"]
         e4["Search semantic threshold"]
-        e5["Compute semantic and instance metrics"]
+        e5["Compute eval metrics"]
         e6["Save visual comparisons"]
         e7["Save summary"]
     end
 
+    subgraph X["Test"]
+        x1["Load test dataset"]
+        x2["Predict with fixed eval threshold"]
+        x3["Compute final metrics"]
+        x4["Save test artifacts and summary"]
+    end
+
     P --> T --> E
+    E -. explicit run selection .-> X
 ```
 
 ## Artifact Interface
@@ -81,7 +95,8 @@ graph LR
     raw["datasets/"] --> preprocess["Preprocess"]
 
     preprocess --> pp_train["training dataset artifact"]
-    preprocess --> pp_test["evaluation dataset artifact"]
+    preprocess --> pp_eval["eval dataset artifact"]
+    preprocess --> pp_test["test dataset artifact"]
 
     pp_train --> train["Train"]
     train --> run_dir["timestamped run directory"]
@@ -93,13 +108,20 @@ graph LR
     run_dir --> train_res["train_resource_usage.csv"]
 
     ckpt --> eval["Eval"]
-    pp_test --> eval
+    pp_eval --> eval
 
     eval --> eval_csv["eval_metrics.csv"]
     eval --> threshold_csv["threshold_search.csv"]
     eval --> eval_res["eval_resource_usage.csv"]
-    eval --> summary["summary.json"]
     eval --> eval_visuals["eval_visuals"]
+    eval --> selected_run["Selected Eval Run"]
+    selected_run --> test_tool["tools/test_run.py"]
+    test_tool --> test["Test"]
+    pp_test --> test
+    test --> test_csv["test_metrics.csv"]
+    test --> test_res["test_resource_usage.csv"]
+    test --> test_visuals["test_visuals"]
+    test --> summary["summary.json"]
 ```
 
 ## Current Module Map
@@ -116,14 +138,14 @@ graph TB
     main --> evaluator["pipeline/evaluation/evaluator.py"]
     main --> paths["utils/run_paths.py"]
 
-    loader --> consep["datasets/consep_parser.py"]
-    loader --> cpm17["datasets/cpm17_parser.py"]
-    loader --> monuseg["datasets/monuseg_parser.py"]
-    loader --> monusac["datasets/monusac_parser.py"]
-    loader --> pannuke["datasets/pannuke_parser.py"]
-    loader --> lizard["datasets/lizard_parser.py"]
-    loader --> nuinsseg["datasets/nuinsseg_parser.py"]
-    loader --> pre_ds["datasets/preprocessed_parser.py"]
+    loader --> consep["datasets/dataset_parsers/consep_parser.py"]
+    loader --> cpm17["datasets/dataset_parsers/cpm17_parser.py"]
+    loader --> monuseg["datasets/dataset_parsers/monuseg_parser.py"]
+    loader --> monusac["datasets/dataset_parsers/monusac_parser.py"]
+    loader --> pannuke["datasets/dataset_parsers/pannuke_parser.py"]
+    loader --> lizard["datasets/dataset_parsers/lizard_parser.py"]
+    loader --> nuinsseg["datasets/dataset_parsers/nuinsseg_parser.py"]
+    loader --> pre_ds["datasets/dataset_parsers/preprocessed_parser.py"]
 
     trainer --> unet["models/unet.py"]
     trainer --> dist_unet["models/distancemap_unet.py"]
@@ -187,7 +209,7 @@ graph LR
 
 ## Design Principles
 
-- `preprocess`, `train`, and `eval` should be independently runnable black boxes.
+- `preprocess`, `train`, `eval`, and `test` should be independently runnable black boxes.
 - The interface between blocks should be explicit artifacts: datasets, checkpoints, metrics, summaries, and visual outputs.
 - Dataset cache reuse should be controlled by manifests rather than by implicit folder state.
 - A model architecture should be selected through configuration, not hard-coded into the training or evaluation stages.

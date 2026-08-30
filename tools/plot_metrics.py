@@ -396,35 +396,35 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=Fa
         (
             ["cpu_percent"],
             f"{prefix} CPU usage",
-            "Elapsed time (seconds)",
+            "Elapsed Time (seconds)",
             "CPU (%)",
             f"{prefix.lower()}_cpu_usage.png",
         ),
         (
             ["ram_mb"],
             f"{prefix} RAM usage",
-            "Elapsed time (seconds)",
+            "Elapsed Time (seconds)",
             "Memory (MB)",
             f"{prefix.lower()}_ram_usage.png",
         ),
         (
             ["gpu_memory_mb"],
             f"{prefix} GPU memory usage",
-            "Elapsed time (seconds)",
+            "Elapsed Time (seconds)",
             "Memory (MB)",
             f"{prefix.lower()}_gpu_memory_usage.png",
         ),
         (
             ["gpu_peak_memory_mb"],
             f"{prefix} GPU peak memory usage",
-            "Elapsed time (seconds)",
+            "Elapsed Time (seconds)",
             "Memory (MB)",
             f"{prefix.lower()}_gpu_peak_memory_usage.png",
         ),
         (
             ["gpu_percent"],
             f"{prefix} GPU usage",
-            "Elapsed time (seconds)",
+            "Elapsed Time (seconds)",
             "GPU (%)",
             f"{prefix.lower()}_gpu_usage.png",
         ),
@@ -501,7 +501,6 @@ def plot_run(run_dir, output_dir=None):
             group_by_epoch=True,
         )
     )
-    created_paths.extend(plot_training_epoch_curves(run_dir, output_dir))
     created_paths.extend(
         plot_metrics(
             run_dir=run_dir,
@@ -541,6 +540,49 @@ def plot_run(run_dir, output_dir=None):
                 "fp": "False Positive",
                 "fn": "False Negative",
             },
+            color_overrides={"tp": "green", "fp": "red", "fn": "blue"},
+        )
+    )
+    created_paths.extend(plot_training_epoch_curves(run_dir, output_dir))
+    created_paths.extend(
+        plot_metrics(
+            run_dir=run_dir,
+            output_dir=output_dir,
+            csv_name="test_metrics.csv",
+            columns=list(SEMANTIC_METRIC_NAMES),
+            title="Test semantic metrics",
+            x_label="Sample",
+            y_label="Score",
+            filename="test_semantic_metrics.png",
+        )
+    )
+    created_paths.extend(
+        plot_metrics(
+            run_dir=run_dir,
+            output_dir=output_dir,
+            csv_name="test_metrics.csv",
+            columns=["aji", "pq", "sq", "dq"],
+            title="Test instance quality metrics",
+            x_label="Sample",
+            y_label="Score",
+            filename="test_instance_quality_metrics.png",
+        )
+    )
+    created_paths.extend(
+        plot_metrics(
+            run_dir=run_dir,
+            output_dir=output_dir,
+            csv_name="test_metrics.csv",
+            columns=[name for name in INSTANCE_METRIC_NAMES if name in {"tp", "fp", "fn"}],
+            title="Test instance detection counts",
+            x_label="Sample",
+            y_label="Count",
+            filename="test_instance_detection_counts.png",
+            label_overrides={
+                "tp": "True Positive",
+                "fp": "False Positive",
+                "fn": "False Negative",
+            },
             color_overrides={
                 "tp": "green",
                 "fp": "red",
@@ -558,6 +600,14 @@ def plot_run(run_dir, output_dir=None):
         )
     )
     created_paths.extend(plot_resource_usage(run_dir, output_dir, "eval_resource_usage.csv", "Eval"))
+    created_paths.extend(
+        plot_resource_usage(
+            run_dir,
+            output_dir,
+            "test_resource_usage.csv",
+            "Test",
+        )
+    )
 
     if (run_dir / "resource_usage.csv").exists():
         created_paths.extend(plot_resource_usage(run_dir, output_dir, "resource_usage.csv", "Resource"))
@@ -567,12 +617,12 @@ def plot_run(run_dir, output_dir=None):
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Create PNG diagrams from training/evaluation run CSV files."
+        description="Create PNG diagrams from training/eval/test run CSV files."
     )
     parser.add_argument(
         "--run",
         default=None,
-        help="Run directory that contains train_metrics.csv, eval_metrics.csv, and resource CSV files.",
+        help="Run directory containing training, eval, test, and resource CSV files.",
     )
     parser.add_argument(
         "--output-dir",

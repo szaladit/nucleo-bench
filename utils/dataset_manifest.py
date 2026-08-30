@@ -4,7 +4,12 @@ import os
 from datetime import datetime
 
 from pipeline.preprocessing.preprocess_dataset import count_preprocessed_samples
-from config.sys_config import DATASET_MANIFEST_FILENAME, DATASET_MANIFEST_VERSION
+from config.sys_config import (
+    DATASET_MANIFEST_FILENAME,
+    DATASET_MANIFEST_VERSION,
+    GENERATED_SPLIT_RATIOS,
+    GENERATED_SPLIT_SEED,
+)
 
 
 MANIFEST_FILENAME = DATASET_MANIFEST_FILENAME
@@ -96,6 +101,9 @@ def get_indexed_source_files(dataset, indices):
 
 
 def get_source_files(dataset):
+    if hasattr(dataset, "get_source_files"):
+        return dataset.get_source_files()
+
     if hasattr(dataset, "dataset") and hasattr(dataset, "indices"):
         return get_indexed_source_files(dataset.dataset, dataset.indices)
 
@@ -163,9 +171,15 @@ def build_source_metadata(dataset):
 
 def build_source_metadata_summary(dataset):
     source_metadata = build_source_metadata(dataset)
+    sample_ids = [
+        str(dataset.get_sample_id(index)) if hasattr(dataset, "get_sample_id") else str(index)
+        for index in range(len(dataset))
+    ]
     return {
         "source_file_count": len(source_metadata),
         "source_metadata_hash": sha256_json(source_metadata),
+        "selected_sample_count": len(sample_ids),
+        "selected_sample_ids_hash": sha256_json(sample_ids),
     }
 
 
@@ -178,8 +192,13 @@ def build_preprocess_fingerprint(config, dataset_name, split, role, variants, so
         "tile_size": int(config["tile_size"]) if config["use_tiling"] else None,
         "tile_stride": int(config["tile_stride"]) if config["use_tiling"] else None,
         "variants": list(variants),
+        "split_strategy": config.get("split_strategy", "official"),
+        "split_ratios": config.get("split_ratios", GENERATED_SPLIT_RATIOS),
+        "split_seed": config.get("split_seed", GENERATED_SPLIT_SEED),
         "source_file_count": source_metadata_summary["source_file_count"],
         "source_metadata_hash": source_metadata_summary["source_metadata_hash"],
+        "selected_sample_count": source_metadata_summary["selected_sample_count"],
+        "selected_sample_ids_hash": source_metadata_summary["selected_sample_ids_hash"],
     }
 
 
@@ -242,6 +261,33 @@ def update_dataset_manifest(preprocessed_root, dataset_name, split, split_manife
 def get_split_manifest(preprocessed_root, dataset_name, split):
     manifest = load_dataset_manifest(preprocessed_root, dataset_name)
     return manifest.get("splits", {}).get(split)
+
+
+def validate_preprocessed_split_policy(preprocessed_root, dataset_name, split, config):
+    split_manifest = get_split_manifest(preprocessed_root, dataset_name, split)
+    if not split_manifest:
+        raise FileNotFoundError(
+            f"No preprocessing manifest exists for dataset '{dataset_name}' role '{split}'. "
+            "Run preprocessing before training or evaluation."
+        )
+
+    fingerprint = split_manifest.get("fingerprint", {})
+    expected = {
+        "role": split,
+        "split_strategy": config.get("split_strategy", "official"),
+        "split_ratios": config.get("split_ratios", GENERATED_SPLIT_RATIOS),
+        "split_seed": config.get("split_seed", GENERATED_SPLIT_SEED),
+    }
+    mismatches = [
+        key
+        for key, value in expected.items()
+        if fingerprint.get(key) != value
+    ]
+    if mismatches:
+        raise FileNotFoundError(
+            f"Preprocessed dataset '{dataset_name}' role '{split}' does not match the "
+            f"configured split policy ({', '.join(mismatches)} differ). Run preprocessing again."
+        )
 
 
 def build_run_dataset_manifest_snapshot(preprocessed_root, requests):

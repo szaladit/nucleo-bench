@@ -92,7 +92,7 @@ def compute_instance_metric_values(record, threshold, config):
     return compute_instance_metrics(pred_instance_mask, true_instance_mask)
 
 
-def update_threshold_search_progress(progress_state, threshold):
+def update_metric_progress(progress_state):
     if progress_state is None:
         return
 
@@ -112,10 +112,7 @@ def update_threshold_search_progress(progress_state, threshold):
         min(current, total),
         total,
         prefix=progress_state["prefix"],
-        suffix=(
-            f"threshold: {threshold:.4g}, "
-            f"elapsed time: {format_elapsed(time.perf_counter() - progress_state['start_time'])}"
-        ),
+        suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - progress_state['start_time'])}",
     )
 
 
@@ -162,7 +159,7 @@ def score_threshold(
             for name in sorted(metric_values)
         })
         rows.append(row)
-        update_threshold_search_progress(progress_state, threshold)
+        update_metric_progress(progress_state)
 
     return {
         "threshold": threshold,
@@ -210,7 +207,7 @@ def search_best_threshold(prediction_records, metric_names, visual_metric, confi
         "prefix": "Threshold search",
     }
 
-    print_progress(0, progress_state["total"], prefix="Threshold search", suffix="elapsed time: 0.0s")
+    print_progress(0, progress_state["total"], prefix="Threshold search", suffix="Elapsed Time: 0.0s")
     evaluate_threshold_if_needed(
         evaluated_thresholds,
         prediction_records,
@@ -391,26 +388,36 @@ def save_eval_visual_samples(model, dataset, device, selections, visuals_dir, th
                 )
 
 
-def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls):
+def evaluate(
+    model,
+    dataset,
+    device,
+    output_paths,
+    config,
+    resource_monitor_cls,
+    prediction_threshold=None,
+    output_role="eval",
+):
     model.eval()
 
     metric_names = list(METRIC_FUNCTIONS.keys())
     visual_metric = VISUAL_SELECTION_METRIC
     prediction_records = []
     save_visuals = config["save_eval_visuals"]
-    visuals_dir = output_paths["eval_visuals_dir"]
+    visuals_dir = output_paths[f"{output_role}_visuals_dir"]
     visuals_limit = config["eval_visuals_limit"]
     batch_size = config.get("eval_batch_size", config.get("train_batch_size", 1))
     total_steps = len(dataset)
     start_time = time.perf_counter()
     monitor = resource_monitor_cls(
-        output_paths["eval_resource_usage"],
+        output_paths[f"{output_role}_resource_usage"],
         sample_interval=config["resource_sample_interval"],
         include_epoch=False,
     )
     monitor.start()
 
-    print_progress(0, total_steps, prefix="Validation", suffix="Elapsed Time: 0.0s")
+    phase_label = "Evaluation" if output_role == "eval" else "Test"
+    print_progress(0, total_steps, prefix=phase_label, suffix="Elapsed Time: 0.0s")
     with torch.no_grad():
         for indices, images, masks in iter_eval_batches(dataset, batch_size):
             x = images.to(device)
@@ -440,17 +447,30 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
             print_progress(
                 index + 1,
                 total_steps,
-                prefix="Validation",
+                prefix=phase_label,
                 suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
             )
 
-    best_threshold_result, evaluated_thresholds = search_best_threshold(
-        prediction_records,
-        metric_names,
-        visual_metric,
-        config,
-    )
-    best_threshold = best_threshold_result["threshold"]
+    evaluated_thresholds = {}
+    if prediction_threshold is None:
+        best_threshold_result, evaluated_thresholds = search_best_threshold(
+            prediction_records,
+            metric_names,
+            visual_metric,
+            config,
+        )
+        best_threshold = best_threshold_result["threshold"]
+    else:
+        best_threshold = float(prediction_threshold)
+
+    if prediction_threshold is None:
+        print(
+            f"Selected prediction threshold: {best_threshold} "
+            f"by adaptive interval search on mean {THRESHOLD_SELECTION_METRIC}"
+        )
+    else:
+        print(f"Using fixed prediction threshold: {best_threshold}")
+
     final_metric_progress = {
         "current": 0,
         "total": max(1, len(prediction_records)),
@@ -463,7 +483,7 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
         0,
         final_metric_progress["total"],
         prefix=final_metric_progress["prefix"],
-        suffix="elapsed time: 0.0s",
+        suffix="Elapsed Time: 0.0s",
     )
     final_threshold_result = score_threshold(
         prediction_records,
@@ -481,11 +501,6 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
     avg_scores["prediction_threshold"] = best_threshold
     avg_scores["threshold_selection_metric"] = THRESHOLD_SELECTION_METRIC
 
-    print(
-        f"Selected prediction threshold: {best_threshold:.2f} "
-        f"by adaptive interval search on mean {THRESHOLD_SELECTION_METRIC}"
-    )
-
     if save_visuals:
         selections = select_best_worst_samples(sample_scores, visuals_limit)
         save_eval_visual_samples(
@@ -496,14 +511,14 @@ def evaluate(model, dataset, device, output_paths, config, resource_monitor_cls)
             visuals_dir,
             best_threshold,
         )
-        print(f"Saved evaluation visualizations: {len(selections)}")
 
-    append_eval_metric_rows(rows, output_paths["eval_metrics"])
-    append_threshold_search_rows(
-        summarize_threshold_search(evaluated_thresholds, metric_names),
-        output_paths["threshold_search"],
-        metric_names,
-    )
+    append_eval_metric_rows(rows, output_paths[f"{output_role}_metrics"])
+    if evaluated_thresholds:
+        append_threshold_search_rows(
+            summarize_threshold_search(evaluated_thresholds, metric_names),
+            output_paths["threshold_search"],
+            metric_names,
+        )
     monitor.stop(total_steps)
 
     return avg_scores

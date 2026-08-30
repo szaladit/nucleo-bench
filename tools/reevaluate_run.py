@@ -14,6 +14,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config import CONFIG
+from config.sys_config import GENERATED_SPLIT_RATIOS, GENERATED_SPLIT_SEED
 from pipeline.evaluation.evaluator import evaluate
 from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 from pipeline.evaluation.resource_monitor import ResourceMonitor
@@ -63,6 +64,9 @@ def load_run_config(run_dir):
     config = dict(CONFIG)
     config.update(read_json(config_path))
     config["mode"] = ["eval"]
+    config.setdefault("split_strategy", "official")
+    config.setdefault("split_ratios", dict(GENERATED_SPLIT_RATIOS))
+    config.setdefault("split_seed", GENERATED_SPLIT_SEED)
     config["reevaluated_from_run"] = run_dir.name
     return config
 
@@ -132,7 +136,7 @@ def load_source_loss_stats(source_run_dir):
 
 
 def build_summary(eval_scores, source_loss_stats, config):
-    return build_run_summary(source_loss_stats, eval_scores, config)
+    return build_run_summary(source_loss_stats, {}, config, eval_scores)
 
 
 def print_evaluation_metric_info():
@@ -195,9 +199,8 @@ def main():
     print()
 
     eval_dataset = load_pipeline_dataset(config["eval_dataset"], "eval", config)
-    print("Eval Started:")
+    print("Evaluation Started:")
     print(f"Eval dataset size: {len(eval_dataset)}")
-
     eval_scores = evaluate(
         model,
         eval_dataset,
@@ -205,14 +208,18 @@ def main():
         output_paths,
         config,
         ResourceMonitor,
+        output_role="eval",
     )
 
     save_json(
-        build_summary(eval_scores, load_source_loss_stats(source_run_dir), config),
+        build_summary(
+            eval_scores,
+            load_source_loss_stats(source_run_dir),
+            config,
+        ),
         output_paths["summary"],
     )
 
-    print()
     create_run_plots(output_paths["run_dir"])
     print()
     print("End of reevaluation.")

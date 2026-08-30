@@ -68,6 +68,7 @@ tensorboard/
 # =========================
 # Dataset generated files
 # =========================
+datasets/PanNuke/
 datasets/processed/
 datasets/**/cache/
 datasets/**/temp/

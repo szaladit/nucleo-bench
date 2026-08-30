@@ -64,7 +64,7 @@ For each selected dataset, record:
 - image count
 - tissue types
 - annotation type
-- official train/validation/test split
+- official train/eval/test split as mapped by the project
 - pixel size / MPP
 - image dimensions
 - license and access method
@@ -75,24 +75,13 @@ For each selected dataset, record:
 
 Use official splits whenever possible.
 
-Current project behavior:
+Current project behavior uses the role names `train`, `eval`, and `test` consistently. The eval role is used for threshold selection and other tuning; test is reserved for the final fixed-threshold measurement.
 
-- CoNSeP: `Train` for training, `Test` for evaluation.
-- PanNuke: `train` for training, `validate` for evaluation.
-- CPM17: `train` for training, `test` for evaluation.
-- MoNuSeg: `Full`, with generated train/eval split when needed.
-- MoNuSAC: `Full`, with generated train/eval split when needed.
-- Lizard: `Full`, with generated train/eval split when needed.
-- NuInsSeg: `Full`, with generated train/eval split when needed.
-
-For datasets that only expose a `Full` role, the current policy is:
-
-- if the same unsplit dataset is selected for both training and evaluation, create a deterministic generated split;
-- use 80% of the source samples for training and 20% for evaluation;
-- use a fixed split seed (`42`) to make the split reproducible;
-- keep this as a train/eval split for now, not a train/validation/test split.
-
-The leakage guard should still prevent accidental reuse of the exact same source samples across train and evaluation roles. A real validation/test separation can be introduced later, before final thesis-level hyperparameter tuning.
+- `official`: PanNuke fold1/fold2/fold3 map to train/eval/test. CoNSeP and CPM17 retain their native test folder and split their native training folder into train/eval.
+- `generated`: all native roles of each source dataset are recombined and split deterministically into group-aware 70/15/15 train/eval/test roles.
+- datasets with no native roles use the deterministic 70/15/15 mechanism under either strategy;
+- the fixed split seed is `42`;
+- group IDs must not overlap between roles.
 
 ## Fixed Benchmark Conditions
 

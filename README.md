@@ -33,7 +33,13 @@ python tools/compare_runs.py 20260620_100011 20260623_093713 --output generated_
 
 Az elso argumentum a baseline, a masodik a candidate. A riport osszeveti a `summary.json`, `config.json`, `train_metrics.csv`, `eval_metrics.csv`, valamint az eroforras CSV-k tartalmat. A riport vegen automatikus szoveges osszegzes is keszul a harom fo metrika (`dice_mean`, `iou_mean`, `loss_mean`) alapjan.
 
-Az evaluation automatikusan valaszt predikcios thresholdot a teljes `0.00-1.00` tartomanyban, adaptiv intervallum-szukito keresessel. A kivalasztott threshold bekerul a `summary.json` fajlba, a keresesi pontok pedig a `threshold_search.csv` fajlba.
+Az eval automatikusan valaszt predikcios thresholdot a teljes `0.00-1.00` tartomanyban, adaptiv intervallum-szukito keresessel. A test mar ezt a rogzitett thresholdot hasznalja, igy a teszthalmaz nem vesz reszt a parameterhangolasban. A keresesi pontok a `threshold_search.csv`, az eval mintankenti eredmenyei az `eval_metrics.csv`, a test eredmenyei pedig a `test_metrics.csv` fajlba kerulnek.
+
+A vegso test nem resze az `all` modnak. Egy kivalasztott, evalt mar tartalmazo runon kulon indithato:
+
+```bash
+python tools/test_run.py 20260623_093713
+```
 
 ## Run ujraertekelese
 
@@ -49,4 +55,4 @@ Mas eval dataset hasznalata ugyanazzal a checkpointtal:
 python tools/reevaluate_run.py 20260623_093713 --eval-dataset cpm17
 ```
 
-Az eredeti run nem modosul. Az uj evaluation eredmeny uj timestampelt run mappaba kerul a `generated_files/runs` alatt. Az uj run megkapja a source run training artefaktumait is (`train_metrics.csv`, `train_resource_usage.csv`, `checkpoint.pth`), hogy az osszehasonlitasnal teljes runkent viselkedjen.
+Az eredeti run nem modosul. Az ujraertekeles csak az eval halmazon valaszt uj thresholdot es szamol eval metrikakat; vegso testet nem futtat. Az eredmeny uj timestampelt run mappaba kerul a `generated_files/runs` alatt.

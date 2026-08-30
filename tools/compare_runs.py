@@ -26,6 +26,8 @@ from config.sys_config import (
     RELATIVE_DELTA_EPS,
     RUNS_ROOT,
     SUMMARY_FILENAME,
+    TEST_METRICS_FILENAME,
+    TEST_RESOURCE_USAGE_FILENAME,
     TRAIN_METRICS_FILENAME,
     TRAIN_RESOURCE_USAGE_FILENAME,
 )
@@ -37,6 +39,7 @@ DEFAULT_COMPARISONS_ROOT = Path(COMPARISONS_ROOT)
 CONFIG_FILENAME = CONFIG_SNAPSHOT_FILENAME
 TRAIN_RESOURCE_FILENAME = TRAIN_RESOURCE_USAGE_FILENAME
 EVAL_RESOURCE_FILENAME = EVAL_RESOURCE_USAGE_FILENAME
+TEST_RESOURCE_FILENAME = TEST_RESOURCE_USAGE_FILENAME
 LOWER_IS_BETTER = LOWER_IS_BETTER_METRICS
 HIGHER_IS_BETTER = HIGHER_IS_BETTER_METRICS
 KEY_METRICS = COMPARE_KEY_METRICS
@@ -158,7 +161,7 @@ def summarize_csv_column(rows, column):
     return summarize_numeric_values([to_float(row.get(column)) for row in rows])
 
 
-def summarize_eval_metrics(rows):
+def summarize_metric_rows(rows):
     summaries = {}
     if not rows:
         return summaries
@@ -240,7 +243,7 @@ def compare_config(baseline_config, candidate_config):
     return differences
 
 
-def summarize_paired_eval(baseline_rows, candidate_rows, top_samples):
+def summarize_paired_metrics(baseline_rows, candidate_rows, top_samples):
     baseline_by_index = {row.get("index"): row for row in baseline_rows if row.get("index") is not None}
     candidate_by_index = {row.get("index"): row for row in candidate_rows if row.get("index") is not None}
     shared_indices = sorted(set(baseline_by_index) & set(candidate_by_index), key=sort_index)
@@ -333,15 +336,22 @@ def create_timestamped_output_path(output_dir, baseline=None, candidate=None):
 
 
 def load_run(run_dir):
+    test_metrics = read_csv_if_exists(run_dir / TEST_METRICS_FILENAME)
+    test_resource = read_csv_if_exists(run_dir / TEST_RESOURCE_FILENAME)
+    if not test_metrics:
+        test_metrics = read_csv_if_exists(run_dir / EVAL_METRICS_FILENAME)
+    if not test_resource:
+        test_resource = read_csv_if_exists(run_dir / EVAL_RESOURCE_FILENAME)
+
     return {
         "dir": run_dir,
         "id": run_dir.name,
         "summary": read_json_if_exists(run_dir / SUMMARY_FILENAME),
         "config": read_json_if_exists(run_dir / CONFIG_FILENAME),
         "train_metrics": read_csv_if_exists(run_dir / TRAIN_METRICS_FILENAME),
-        "eval_metrics": read_csv_if_exists(run_dir / EVAL_METRICS_FILENAME),
+        "test_metrics": test_metrics,
         "train_resource": read_csv_if_exists(run_dir / TRAIN_RESOURCE_FILENAME),
-        "eval_resource": read_csv_if_exists(run_dir / EVAL_RESOURCE_FILENAME),
+        "test_resource": test_resource,
     }
 
 
@@ -387,10 +397,10 @@ def describe_pipeline_code(code):
     }
 
 
-def summary_with_eval_fallback(summary, eval_stats):
+def summary_with_metric_fallback(summary, metric_stats):
     enriched = dict(summary)
 
-    for metric, stats in eval_stats.items():
+    for metric, stats in metric_stats.items():
         for stat_name in ["mean", "min", "max"]:
             key = f"{metric}_{stat_name}"
             if enriched.get(key) in (None, "") and stats.get(stat_name) is not None:
@@ -399,14 +409,14 @@ def summary_with_eval_fallback(summary, eval_stats):
     return enriched
 
 
-def metric_rows_from_summary(baseline, candidate, baseline_eval_stats=None, candidate_eval_stats=None):
-    baseline_summary = summary_with_eval_fallback(
+def metric_rows_from_summary(baseline, candidate, baseline_test_stats=None, candidate_test_stats=None):
+    baseline_summary = summary_with_metric_fallback(
         baseline["summary"],
-        baseline_eval_stats or {},
+        baseline_test_stats or {},
     )
-    candidate_summary = summary_with_eval_fallback(
+    candidate_summary = summary_with_metric_fallback(
         candidate["summary"],
-        candidate_eval_stats or {},
+        candidate_test_stats or {},
     )
     keys = sorted(set(baseline_summary) | set(candidate_summary))
     rows = []
@@ -547,9 +557,9 @@ def render_run_code_legend(lines, baseline, candidate):
     )
 
 
-def render_paired_eval(lines, paired_eval):
+def render_paired_metrics(lines, paired_metrics):
     lines.append("## Paired evaluation samples")
-    if not paired_eval:
+    if not paired_metrics:
         lines.append("No paired evaluation samples could be compared.")
         lines.append("")
         return
@@ -567,11 +577,11 @@ def render_paired_eval(lines, paired_eval):
                 str(stats["worsened"]),
                 str(stats["same"]),
             ]
-            for metric, stats in paired_eval.items()
+            for metric, stats in paired_metrics.items()
         ],
     )
 
-    for metric, stats in paired_eval.items():
+    for metric, stats in paired_metrics.items():
         for label, key in [("Largest improvements", "best"), ("Largest regressions", "worst")]:
             samples = stats[key]
             if not samples:
@@ -653,16 +663,16 @@ def render_overall_assessment(lines, summary_rows, baseline, candidate):
 
 
 def render_report(baseline, candidate, args):
-    baseline_eval = summarize_eval_metrics(baseline["eval_metrics"])
-    candidate_eval = summarize_eval_metrics(candidate["eval_metrics"])
+    baseline_test = summarize_metric_rows(baseline["test_metrics"])
+    candidate_test = summarize_metric_rows(candidate["test_metrics"])
     baseline_train = summarize_training_metrics(baseline["train_metrics"])
     candidate_train = summarize_training_metrics(candidate["train_metrics"])
     baseline_train_resource = summarize_resource_usage(baseline["train_resource"])
     candidate_train_resource = summarize_resource_usage(candidate["train_resource"])
-    baseline_eval_resource = summarize_resource_usage(baseline["eval_resource"])
-    candidate_eval_resource = summarize_resource_usage(candidate["eval_resource"])
+    baseline_test_resource = summarize_resource_usage(baseline["test_resource"])
+    candidate_test_resource = summarize_resource_usage(candidate["test_resource"])
     config_diffs = compare_config(baseline["config"], candidate["config"])
-    paired_eval = summarize_paired_eval(baseline["eval_metrics"], candidate["eval_metrics"], args.top_samples)
+    paired_test = summarize_paired_metrics(baseline["test_metrics"], candidate["test_metrics"], args.top_samples)
 
     lines = [
         "# Run comparison",
@@ -675,8 +685,8 @@ def render_report(baseline, candidate, args):
     summary_rows = metric_rows_from_summary(
         baseline,
         candidate,
-        baseline_eval_stats=baseline_eval,
-        candidate_eval_stats=candidate_eval,
+        baseline_test_stats=baseline_test,
+        candidate_test_stats=candidate_test,
     )
 
     render_run_code_legend(lines, baseline, candidate)
@@ -684,8 +694,8 @@ def render_report(baseline, candidate, args):
     render_metric_delta_table(lines, "Summary metrics", summary_rows)
     render_metric_delta_table(
         lines,
-        "Evaluation CSV statistics",
-        summary_rows_for_named_stats("eval", baseline_eval, candidate_eval, ["count", "mean", "median", "min", "max"]),
+        "Test CSV statistics",
+        summary_rows_for_named_stats("test", baseline_test, candidate_test, ["count", "mean", "median", "min", "max"]),
     )
     render_metric_delta_table(
         lines,
@@ -699,10 +709,10 @@ def render_report(baseline, candidate, args):
     )
     render_metric_delta_table(
         lines,
-        "Eval resource statistics",
-        summary_rows_for_named_stats("eval resource", baseline_eval_resource, candidate_eval_resource, ["mean", "max", "last"]),
+        "Test resource statistics",
+        summary_rows_for_named_stats("test resource", baseline_test_resource, candidate_test_resource, ["mean", "max", "last"]),
     )
-    render_paired_eval(lines, paired_eval)
+    render_paired_metrics(lines, paired_test)
     render_overall_assessment(lines, summary_rows, baseline, candidate)
 
     return "\n".join(lines).rstrip() + "\n"

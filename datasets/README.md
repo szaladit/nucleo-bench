@@ -1,39 +1,62 @@
 # Datasets
 
-This folder contains the raw datasets supported by NucleoBench. The parsers convert each dataset into the same internal interface: RGB image, binary nucleus mask, and, when available, integer-labeled instance mask.
+The raw dataset parsers expose one common interface: RGB image, binary semantic mask, integer instance mask, stable sample/group identifiers, optional stratum, and source-file metadata. Every currently supported raw dataset has instance annotations.
 
-## AllDatasets
+Parser implementations are grouped under `datasets/dataset_parsers/`; `dataset_loader.py` imports their public classes from that package. Shared dataset views live in `dataset_wrappers.py`, while `dataset_splitter.py` owns train/eval/test assignment.
 
-AllDatasets is a generated mixed dataset stored under `AllDatasets/train` and `AllDatasets/eval`. It combines the currently available supported datasets into one larger training/evaluation source, while keeping a deterministic 80/20 split inside each original source group. This means, for example, that ConSep Train, ConSep Test, CPM17 train, CPM17 test, PanNuke train, PanNuke validate, and each unsplit dataset source are split independently before being merged. It is useful for training a more general release-oriented model, but it should be interpreted differently from a clean single-benchmark experiment because samples from official benchmark test folders may be redistributed into the mixed train/eval pool.
+## Split strategies
 
-## ConSep
+`CONFIG["split_strategy"]` selects one of two policies:
 
-ConSep contains colorectal histology image patches with `.mat` label files. In this project it is read from `ConSep/Train` and `ConSep/Test`, so it has an explicit train/eval-style split. Its labels contain an `inst_map`, which makes it useful for both semantic segmentation and instance-level metrics such as AJI and PQ. It is a good benchmark for crowded nuclei, touching objects, and glandular tissue regions where simple binary segmentation can look acceptable but instance separation still fails.
+- `official`: preserves native roles wherever they exist. PanNuke uses fold1/fold2/fold3 as train/eval/test. ConSep and CPM17 keep their native test set intact and deterministically divide only the native training set into train and eval. Datasets without native splits receive a deterministic group-aware 70/15/15 fallback.
+- `generated`: combines all native roles within each source dataset, then creates a deterministic, group-aware and, where metadata is available, stratified 70/15/15 train/eval/test split.
 
-## CPM17
+The generated split seed and ratios are system defaults in `config/sys_config.py`. Group IDs are assigned before splitting, so related samples cannot cross role boundaries. `all_dataset` is assembled dynamically from the selected role of each source dataset; the old materialized `AllDatasets` directory is no longer read.
 
-CPM17 is organized similarly to ConSep in this repository, with `train` and `test` folders containing images and `.mat` labels. The parser uses the `inst_map` field to derive both binary masks and instance masks. It is useful as a smaller controlled benchmark for checking whether a pipeline works beyond one dataset layout. Because it has instance annotations, it fits the U-Net versus DistanceMapUNet comparison especially well.
+Preprocessed artifacts always use these role names:
 
-## MoNuSeg
+```text
+generated_files/preprocessed_dataset/<dataset>/train/
+generated_files/preprocessed_dataset/<dataset>/eval/
+generated_files/preprocessed_dataset/<dataset>/test/
+```
 
-MoNuSeg contains H&E tissue images and XML polygon annotations for nuclei. In this project it is treated as an unsplit dataset, so when it is used as both train and eval source the pipeline creates a deterministic 80/20 split. The parser rasterizes XML regions into an integer instance mask, then derives the binary mask from it. It is a classic nuclei segmentation dataset, useful for comparing against older literature and for sanity-checking whether newer pipelines still handle standard benchmark data.
+The manifest fingerprints both the split policy and the selected sample IDs, preventing an `official` cache from being mistaken for a `generated` cache.
 
-## MoNuSAC
+## Supported datasets
 
-MoNuSAC contains tissue images grouped in case-like folders, with XML annotations next to the images. The parser scans the full directory tree and pairs each image with its matching XML file. It provides instance-level annotations and has more varied tissue/case structure than MoNuSeg, which makes it useful for robustness checks. It is a good candidate when the question is not only "does the model fit one dataset?", but "does the preprocessing and postprocessing stay stable across heterogeneous samples?"
+### ConSep
 
-## PanNuke
+Reads `ConSep/Train` and `ConSep/Test`. MAT `inst_map` labels provide semantic and instance targets. Under `official`, the native Test folder remains test-only.
 
-PanNuke is stored here with split folders such as `train` and `validate`, each containing `images` and `masks`. The current parser loads the masks as binary foreground masks, so it is currently used mainly for semantic segmentation experiments inside NucleoBench. The dataset is interesting because PanNuke is widely used in modern nuclei segmentation/classification papers and connects well to CellViT-style literature. Later, it may be worth extending the parser to preserve instance and type information if the local mask format supports it.
+### CPM17
 
-## Lizard
+Reads `cpm17/train` and `cpm17/test`. MAT `inst_map` labels provide semantic and instance targets. Under `official`, the native test folder remains test-only.
 
-Lizard contains colon histology images split across `lizard_images1` and `lizard_images2`, with `.mat` labels under `lizard_labels/Labels`. The labels include instance maps and additional nucleus metadata such as class, bounding box, and centroid, although the current parser uses the instance map for segmentation. It is large compared with the earlier datasets, so it is useful for stress-testing preprocessing speed, manifest reuse, and training runtime. For the thesis it is especially useful when discussing scalability and why progress bars, dataset caching, and reproducible splits matter.
+### PanNuke
 
-## NuInsSeg
+Reads the official NPY release layout:
 
-NuInsSeg is organized by tissue type, for example separate folders for different human and mouse tissues. The parser scans each tissue folder and pairs files from `tissue images` with matching files from `label masks`. Its label masks are loaded as integer instance masks, so it supports both semantic and instance-level evaluation. It is valuable for cross-tissue robustness experiments because it covers a broader set of tissue appearances than the narrower colon-focused datasets.
+```text
+PanNuke/Training/.../fold1/
+PanNuke/Validation/.../fold2/
+PanNuke/Testing/.../fold3/
+```
 
-## Current Split Policy
+The first five mask channels contain class-specific instance IDs; the sixth is background. The parser creates one globally unique instance-ID map per image and also exposes a nucleus-type map. PanNuke therefore supports semantic and instance-segmentation training and evaluation.
 
-Some datasets have an explicit folder-level split, such as ConSep, CPM17, PanNuke, and the generated AllDatasets folder. Others are treated as unsplit by the current pipeline, including MoNuSeg, MoNuSAC, Lizard, and NuInsSeg. For unsplit datasets, when the same dataset is selected for training and evaluation, NucleoBench creates a deterministic 80/20 train/eval split using the system seed in `config/sys_config.py`. AllDatasets already contains a materialized 80/20 split and is therefore loaded directly from its `train` and `eval` folders.
+### MoNuSeg
+
+Reads H&E images and XML nucleus polygons. Polygons are rasterized as integer instances. As no native role folders are used by this project, both strategies create deterministic 70/15/15 roles.
+
+### MoNuSAC
+
+Recursively pairs images and XML annotations. Case-directory IDs are used as split groups, keeping images from the same case together.
+
+### Lizard
+
+Pairs PNG images from `lizard_images1`/`lizard_images2` with MAT labels under `lizard_labels/Labels`. `inst_map` provides instance targets.
+
+### NuInsSeg
+
+Pairs tissue images with integer label masks. Tissue names are used as strata during generated splitting to improve tissue-distribution balance.

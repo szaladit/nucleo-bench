@@ -67,7 +67,7 @@ def remove_empty_annotation_samples(output_dir):
         0,
         total_count,
         prefix="Removing empty-annotation samples",
-        suffix="elapsed time: 0.0s",
+        suffix="Elapsed Time: 0.0s",
     )
 
     for index, filename in enumerate(mask_filenames, start=1):
@@ -79,7 +79,7 @@ def remove_empty_annotation_samples(output_dir):
                 index,
                 total_count,
                 prefix="Removing empty-annotation samples",
-                suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+                suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
             )
             continue
 
@@ -94,7 +94,7 @@ def remove_empty_annotation_samples(output_dir):
             index,
             total_count,
             prefix="Removing empty-annotation samples",
-            suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+            suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
         )
 
     return removed_count
@@ -122,6 +122,9 @@ def count_preprocessed_samples(output_dir):
 
 
 def dataset_has_instance_masks(dataset):
+    if hasattr(dataset, "has_instance_masks"):
+        return bool(dataset.has_instance_masks)
+
     if len(dataset) == 0 or not hasattr(dataset, "load_instance_mask"):
         return False
 
@@ -224,7 +227,7 @@ def validate_preprocessed_sample_sizes(output_dir):
         0,
         total_count,
         prefix="Validating preprocessed samples",
-        suffix="elapsed time: 0.0s",
+        suffix="Elapsed Time: 0.0s",
     )
 
     reference_filename = image_names[0]
@@ -263,7 +266,7 @@ def validate_preprocessed_sample_sizes(output_dir):
             index,
             total_count,
             prefix="Validating preprocessed samples",
-            suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+            suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
         )
 
 
@@ -294,7 +297,7 @@ def preprocess_dataset(
     start_time = time.perf_counter()
 
     if show_progress:
-        print_progress(0, total_count, prefix=progress_prefix, suffix="elapsed time: 0.0s")
+        print_progress(0, total_count, prefix=progress_prefix, suffix="Elapsed Time: 0.0s")
 
     for index in range(len(dataset)):
         image, mask = dataset[index]
@@ -302,7 +305,9 @@ def preprocess_dataset(
         if has_instance_masks:
             instance_mask = dataset.load_instance_mask(index)
             if instance_mask is None:
-                instance_mask = mask
+                raise ValueError(
+                    f"Dataset declares instance masks, but sample {index} has no instance annotation."
+                )
 
         for variant in variants:
             aug_image, aug_mask = apply_augmentation_variant(image, mask, variant)
@@ -329,7 +334,7 @@ def preprocess_dataset(
                     processed_count,
                     total_count,
                     prefix=progress_prefix,
-                    suffix=f"elapsed time: {format_elapsed(time.perf_counter() - start_time)}",
+                    suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
                 )
 
     removed_count = remove_empty_annotation_samples(output_dir)

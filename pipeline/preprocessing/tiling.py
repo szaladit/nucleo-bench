@@ -92,3 +92,43 @@ class TiledDataset:
             return None
 
         return extract_tile(instance_mask, self.tiles[idx][1])
+
+    def load_type_mask(self, idx):
+        if not hasattr(self.dataset, "load_type_mask"):
+            return None
+
+        type_mask = self.dataset.load_type_mask(self.tiles[idx][0])
+        if type_mask is None:
+            return None
+
+        return extract_tile(type_mask, self.tiles[idx][1])
+
+    def get_sample_id(self, idx):
+        image_index, (y, x, height, width) = self.tiles[idx]
+        source_id = (
+            self.dataset.get_sample_id(image_index)
+            if hasattr(self.dataset, "get_sample_id")
+            else str(image_index)
+        )
+        return f"{source_id}:tile:{y}:{x}:{height}:{width}"
+
+    def get_group_id(self, idx):
+        image_index = self.tiles[idx][0]
+        if hasattr(self.dataset, "get_group_id"):
+            return self.dataset.get_group_id(image_index)
+        return self.get_sample_id(idx)
+
+    def get_stratum(self, idx):
+        image_index = self.tiles[idx][0]
+        if hasattr(self.dataset, "get_stratum"):
+            return self.dataset.get_stratum(image_index)
+        return ""
+
+    def get_source_files(self):
+        if hasattr(self.dataset, "get_source_files"):
+            return self.dataset.get_source_files()
+        return []
+
+    @property
+    def has_instance_masks(self):
+        return bool(getattr(self.dataset, "has_instance_masks", False))

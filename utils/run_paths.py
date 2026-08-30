@@ -24,6 +24,9 @@ from config.sys_config import (
     THRESHOLD_SEARCH_FILENAME,
     TRAIN_METRICS_FILENAME,
     TRAIN_RESOURCE_USAGE_FILENAME,
+    TEST_METRICS_FILENAME,
+    TEST_RESOURCE_USAGE_FILENAME,
+    TEST_VISUALS_DIRNAME,
 )
 
 
@@ -96,5 +99,8 @@ def create_run_paths(config=None):
         "summary": os.path.join(run_dir, SUMMARY_FILENAME),
         "dataset_manifests": os.path.join(run_dir, DATASET_MANIFESTS_FILENAME),
         "eval_visuals_dir": os.path.join(run_dir, EVAL_VISUALS_DIRNAME),
+        "test_metrics": os.path.join(run_dir, TEST_METRICS_FILENAME),
+        "test_resource_usage": os.path.join(run_dir, TEST_RESOURCE_USAGE_FILENAME),
+        "test_visuals_dir": os.path.join(run_dir, TEST_VISUALS_DIRNAME),
         "checkpoint": os.path.join(run_dir, CHECKPOINT_FILENAME),
     }

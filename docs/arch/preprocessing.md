@@ -10,7 +10,8 @@ graph LR
     raw[Raw Dataset Interface] --> preprocess
 
     preprocess --> train[Training Dataset Artifact]
-    preprocess --> test[Evaluation Dataset Artifact]
+    preprocess --> eval[Eval Dataset Artifact]
+    preprocess --> test[Test Dataset Artifact]
 ```
 
 ```text
@@ -58,11 +59,12 @@ During sequential preprocessing, tiling caches the current raw image and mask so
 ## Split Rules
 
 - The dataset selected for training may receive tiling and configured offline augmentation variants.
-- The dataset selected for evaluation may receive tiling but uses only the original orientation.
+- Eval and test data may receive tiling but use only the original orientation.
 - Without tiling, the full raw image and binary mask pass through the same standardization boundary.
-- ConSep and CPM17 use native train/test-style splits.
-- PanNuke uses native train/validate folders.
-- MoNuSeg, MoNuSAC, Lizard, and NuInsSeg expose a native `Full` role. If the same unsplit dataset is configured for train and eval, `main.py` creates a deterministic 80/20 train/eval split with seed 42.
+- `official` preserves PanNuke fold1/fold2/fold3 as train/eval/test. For ConSep and CPM17 it preserves the native test folder and splits only the native training folder into train and eval.
+- `generated` recombines a source dataset's native roles and creates deterministic, group-aware 70/15/15 train/eval/test roles.
+- Datasets without native role folders use deterministic, group-aware 70/15/15 splitting in either strategy.
+- `all_dataset` is assembled dynamically from the corresponding role of every supported source dataset.
 
 ## Cache And Manifest Policy
 
@@ -75,7 +77,9 @@ generated_files/preprocessed_dataset/<dataset>/dataset_manifest.json
 Each manifest split stores a fingerprint hash based on:
 
 - dataset name and split;
-- role (`train` or `eval`);
+- role (`train`, `eval`, or `test`);
+- split strategy, ratios, and seed;
+- selected sample count and stable sample-ID hash;
 - tiling settings;
 - offline variants;
 - source file count;

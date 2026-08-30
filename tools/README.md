@@ -109,9 +109,19 @@ py tools\reevaluate_run.py <run_id_vagy_run_mappa>
 py tools\reevaluate_run.py <run_id_vagy_run_mappa> --eval-dataset consep
 ```
 
-Kimenet: uj mappa a `generated_files/runs` alatt, benne friss `eval_metrics.csv`, `threshold_search.csv`, `summary.json`, eval visualok, valamint atmasolt checkpoint es training artifactok, ha elerhetok.
+Kimenet: uj mappa a `generated_files/runs` alatt, benne friss `eval_metrics.csv`, `threshold_search.csv`, `summary.json`, eval visualok, valamint atmasolt checkpoint es training artifactok, ha elerhetok. Ez a tool nem futtat vegso testet.
 
 Megjegyzes: az ujraertekeles mindig az aktualis evaluation es postprocessing kodot hasznalja. Ezert regi checkpointokat is ezzel lehet friss, osszehasonlithato metrika-formatumra hozni.
+
+## `test_run.py`
+
+Cel: egy explicit modon kivalasztott, evalt mar tartalmazo run egyszeri vegso merese az erintetlen test halmazon.
+
+```powershell
+py tools\test_run.py <run_id_vagy_run_mappa>
+```
+
+A tool a forras run checkpointjat, konfiguraciojat es eval soran kivalasztott thresholdjat hasznalja. Szükség esetén előállítja a test preprocessing cache-t, majd új run mappába írja a `test_metrics.csv`, `test_resource_usage.csv`, `test_visuals/` és friss `summary.json` artefaktumokat. A forras run nem modosul.
 
 ## `compare_runs.py`
 
@@ -131,7 +141,7 @@ py tools\compare_runs.py <baseline_run_id> <candidate_run_id> --print
 
 Kimenet: Markdown riport a `generated_files/compared_runs` alatt, hacsak nem adsz meg explicit `--output` utvonalat.
 
-A riport osszeveti a `summary.json`, `eval_metrics.csv`, `train_metrics.csv`, resource CSV-k es `config.json` tartalmat. Ha egy regi run `summary.json` fajljabol hianyzik egy eval metrika, de az `eval_metrics.csv` tartalmazza, a tool a summary tablaban is potolja a mean/min/max ertekeket.
+A riport az uj runoknal a vegso `test_metrics.csv` eredmenyeket hasonlitja ossze. Regi runoknal visszamenoleges kompatibilitaskent az `eval_metrics.csv` fajlt hasznalja, ha `test_metrics.csv` meg nem letezik.
 
 ## `plot_metrics.py`
 

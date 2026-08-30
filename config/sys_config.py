@@ -50,23 +50,30 @@ PREDICTION_NAME_PREFIX = "Prediction"
 CONFIG_SNAPSHOT_FILENAME = "config.json"
 TRAIN_METRICS_FILENAME = "train_metrics.csv"
 EVAL_METRICS_FILENAME = "eval_metrics.csv"
+TEST_METRICS_FILENAME = "test_metrics.csv"
 THRESHOLD_SEARCH_FILENAME = "threshold_search.csv"
 TRAIN_RESOURCE_USAGE_FILENAME = "train_resource_usage.csv"
 EVAL_RESOURCE_USAGE_FILENAME = "eval_resource_usage.csv"
+TEST_RESOURCE_USAGE_FILENAME = "test_resource_usage.csv"
 SUMMARY_FILENAME = "summary.json"
 DATASET_MANIFESTS_FILENAME = "dataset_manifests.json"
 EVAL_VISUALS_DIRNAME = "eval_visuals"
+TEST_VISUALS_DIRNAME = "test_visuals"
 CHECKPOINT_FILENAME = "checkpoint.pth"
 
 # Dataset-level preprocessing manifest settings.
 DATASET_MANIFEST_FILENAME = "dataset_manifest.json"
-DATASET_MANIFEST_VERSION = 1
+DATASET_MANIFEST_VERSION = 3
 ALL_DATASET_NAME = "all_dataset"
 
-# Datasets without a native train/eval split. When the same dataset is selected
-# for both roles, the pipeline generates a deterministic source-sample split.
-UNSPLIT_DATASETS = {"monuseg", "monusac", "lizard", "nuinsseg"}
-GENERATED_TRAIN_SPLIT_RATIO = 0.8
+# Dataset split policy. Official mode preserves complete native splits and uses
+# deterministic generated splits where a native eval/test role is absent.
+SPLIT_STRATEGIES = {"official", "generated"}
+GENERATED_SPLIT_RATIOS = {
+    "train": 0.70,
+    "eval": 0.15,
+    "test": 0.15,
+}
 GENERATED_SPLIT_SEED = 42
 
 # Expensive pixel-size validation can be enabled for debugging, but the normal

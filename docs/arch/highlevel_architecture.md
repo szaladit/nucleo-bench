@@ -61,15 +61,16 @@ graph TB
     run --> checkpoint[checkpoint.pth]
     run --> train_metrics[train_metrics.csv]
     run --> eval_metrics[eval_metrics.csv]
+    run --> test_metrics[test_metrics.csv]
     run --> threshold_search[threshold_search.csv]
     run --> resources[resource usage CSVs]
     run --> summary[summary.json]
-    run --> visuals[eval_visuals]
+    run --> visuals[eval_visuals and test_visuals]
     run --> plots[plots]
 
     config_json --> comparison[Comparison Tools]
     dataset_manifests --> comparison
-    eval_metrics --> comparison
+    test_metrics --> comparison
     summary --> comparison
     visuals --> qualitative[Qualitative Inspection]
     plots --> qualitative

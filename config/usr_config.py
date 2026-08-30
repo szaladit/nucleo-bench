@@ -1,8 +1,9 @@
 CONFIG = {
-    # preprocess, train, eval, process, or all
-    "mode": ["all"],  # Selects pipeline stages to run. Use ["process"] for train and eval, ["all"] for preprocess, train, and eval, or combine individual stages.
+    # preprocess, train, eval, or all
+    "mode": ["all"],  # "all" runs preprocess/train/eval. Final test is started explicitly with tools/test_run.py.
 
     # preprocess settings
+    "split_strategy": "official",  # Uses native dataset folds when available; use "generated" for deterministic 70/15/15 splitting across every dataset.
     # tiling settings
     "use_tiling": True,  # Enables splitting large images and masks into smaller patches. This reduces memory use and increases the number of training samples.
     "tile_size": 256,  # Height and width of each square tile in pixels. Values divisible by the model downsampling factor avoid shape mismatches.
@@ -18,16 +19,16 @@ CONFIG = {
     "distance_loss_weight": 1.0,  # Weight of the auxiliary distance-map MSE loss used by distancemap_unet.
 
     # training settings
-    "train_dataset": "all_dataset",  # Dataset used for model training. Available: all_dataset, consep, monuseg, monusac, cpm17, pannuke, lizard, nuinsseg.
-    "epochs": 50,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
+    "train_dataset": "lizard",  # Dataset used for model training. Available: all_dataset, consep, monuseg, monusac, cpm17, pannuke, lizard, nuinsseg.
+    "epochs": 1,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
     "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # evaluation settings
-    "eval_dataset": "all_dataset",  # Dataset used for model evaluation. Available: all_dataset, consep, monuseg, monusac, cpm17, pannuke, lizard, nuinsseg.
-    "eval_batch_size": 16,  # Number of evaluation samples processed together. Evaluation uses less GPU memory because gradients are disabled.
-    "save_eval_visuals": True,  # Enables saving visual comparison images during evaluation. This helps inspect model predictions beyond numeric metrics.
-    "eval_visuals_limit": 4,  # Number of best and worst evaluation samples saved as visualizations.
+    "eval_dataset": "lizard",  # Dataset used for threshold selection on eval and final measurement on test.
+    "eval_batch_size": 16,  # Number of eval/test samples processed together. Gradients are disabled in both stages.
+    "save_eval_visuals": True,  # Saves visual comparisons for both eval and test samples.
+    "eval_visuals_limit": 4,  # Number of best and worst samples saved per eval/test stage.
 
     # resource monitoring settings
     "resource_sample_interval": 10,  # Number of processing steps between resource usage samples. Higher values reduce logging overhead.

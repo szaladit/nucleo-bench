@@ -15,7 +15,8 @@ graph TB
     main --> preprocess[Run Preprocessing]
     main --> model[Create Model]
     main --> train[Run Training]
-    main --> eval[Run Evaluation]
+    main --> eval[Run Eval]
+    selected_run[Selected Eval Run] --> test_tool[tools/test_run.py]
     main --> summary[Save Run Summary]
     summary --> plots[Create Metric Plots]
     main --> manifests[Save Dataset Manifest Snapshot]
@@ -31,20 +32,18 @@ graph LR
     all --> train[train]
     all --> eval[eval]
 
-    process[process] --> train
-    process --> eval
-
     preprocess --> prepared[Preprocessed Dataset]
     prepared --> train
     train --> checkpoint[Checkpoint]
     checkpoint --> eval
 ```
 
-- `preprocess`: derives and generates the artifacts required by `train_dataset` and `eval_dataset`.
+- `preprocess`: when selected alone, derives train, eval, and test artifacts.
 - `train`: consumes the selected dataset's training artifact.
-- `eval`: consumes the selected dataset's evaluation artifact and a checkpoint.
-- `process`: runs train and eval without regenerating data.
+- `eval`: selects a prediction threshold and records evaluation metrics.
 - `all`: runs preprocess, train, and eval in order.
+
+Final test is intentionally outside the normal mode list. `tools/test_run.py <run_id>` evaluates an explicitly selected, eval-completed run on the held-out test role.
 
 ## Orchestration Boundary
 
@@ -63,9 +62,7 @@ graph TB
 
 `config/usr_config.py` is the user-facing control surface for experiment choices. `config/sys_config.py` stores rarely changed system defaults such as artifact filenames, generated split policy, threshold-search defaults, and postprocessing defaults. Pipeline modules receive concrete values and objects from `main.py` rather than reading user configuration independently.
 
-Dataset roles resolve to native artifacts when possible. CoNSeP maps training to `Train` and evaluation to `Test`; CPM17 maps to `train` and `test`; PanNuke maps to `train` and `validate`.
-
-Datasets with only a `Full` role can use a generated split. If the same unsplit dataset is selected for train and eval, `main.py` creates a deterministic 80/20 source-sample split with seed 42 and writes separate `train` and `eval` preprocessed artifacts. The leakage guard still rejects configurations that would reuse the same artifact for both roles.
+The `official` strategy preserves native roles: PanNuke fold1/fold2/fold3 become train/eval/test, while ConSep and CPM17 retain their native test folder and split only native training data for eval. The `generated` strategy recombines all native roles per source dataset and deterministically creates group-aware 70/15/15 roles with seed 42. Unsplit datasets use the same 70/15/15 mechanism as the official fallback.
 
 Each run stores:
 

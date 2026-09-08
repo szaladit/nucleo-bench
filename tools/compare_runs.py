@@ -164,6 +164,10 @@ def direction_for_metric(name, delta):
         return ""
 
     metric_key = name.lower()
+    for prefix in ("eval_", "test_", "train_"):
+        if metric_key.startswith(prefix):
+            metric_key = metric_key[len(prefix):]
+            break
 
     if delta == 0:
         return "same"
@@ -171,10 +175,21 @@ def direction_for_metric(name, delta):
     if metric_key.endswith("_count"):
         return "different"
 
-    if metric_key in LOWER_IS_BETTER or metric_key.endswith("_loss"):
+    base_metric = metric_key
+    for stat_name in STAT_DISPLAY_ORDER:
+        suffix = f"_{stat_name}"
+        if base_metric.endswith(suffix):
+            base_metric = base_metric[:-len(suffix)]
+            break
+
+    if (
+        metric_key in LOWER_IS_BETTER
+        or base_metric in LOWER_IS_BETTER
+        or metric_key.endswith("_loss")
+    ):
         return "better" if delta < 0 else "worse"
 
-    if metric_key in HIGHER_IS_BETTER:
+    if metric_key in HIGHER_IS_BETTER or base_metric in HIGHER_IS_BETTER:
         return "better" if delta > 0 else "worse"
 
     return "higher" if delta > 0 else "lower"
@@ -451,26 +466,47 @@ def describe_pipeline_code(code):
     }
 
 
-def summary_with_metric_fallback(summary, metric_stats):
+def summary_with_metric_fallback(summary, metric_stats, metric_role):
     enriched = dict(summary)
 
     for metric, stats in metric_stats.items():
         for stat_name in ["mean", "min", "max"]:
             key = f"{metric}_{stat_name}"
-            if enriched.get(key) in (None, "") and stats.get(stat_name) is not None:
-                enriched[key] = stats[stat_name]
+            role_key = f"{metric_role}_{key}"
+            role_value = enriched.get(role_key)
+            unscoped_value = enriched.pop(key, None)
+            if role_value not in (None, ""):
+                continue
+            if unscoped_value not in (None, ""):
+                enriched[role_key] = unscoped_value
+            elif stats.get(stat_name) is not None:
+                enriched[role_key] = stats[stat_name]
+
+    for key in ("prediction_threshold", "threshold_selection_metric"):
+        role_key = f"{metric_role}_{key}"
+        unscoped_value = enriched.pop(key, None)
+        if enriched.get(role_key) in (None, "") and unscoped_value not in (None, ""):
+            enriched[role_key] = unscoped_value
 
     return enriched
 
 
-def metric_rows_from_summary(baseline, candidate, baseline_test_stats=None, candidate_test_stats=None):
+def metric_rows_from_summary(
+    baseline,
+    candidate,
+    baseline_test_stats=None,
+    candidate_test_stats=None,
+    metric_role="eval",
+):
     baseline_summary = summary_with_metric_fallback(
         baseline["summary"],
         baseline_test_stats or {},
+        metric_role,
     )
     candidate_summary = summary_with_metric_fallback(
         candidate["summary"],
         candidate_test_stats or {},
+        metric_role,
     )
     keys = sorted(set(baseline_summary) | set(candidate_summary), key=metric_sort_key)
     rows = []
@@ -664,7 +700,15 @@ def render_paired_metrics(lines, paired_metrics, stage_label="Evaluation"):
 
 def render_overall_assessment(lines, summary_rows, baseline, candidate):
     rows_by_metric = {row["metric"]: row for row in summary_rows}
-    considered = [row for metric in KEY_METRICS if (row := rows_by_metric.get(metric))]
+    considered = []
+    for metric in KEY_METRICS:
+        row = rows_by_metric.get(metric)
+        if row is None:
+            row = rows_by_metric.get(f"test_{metric}")
+        if row is None:
+            row = rows_by_metric.get(f"eval_{metric}")
+        if row is not None:
+            considered.append(row)
 
     lines.append("## Overall assessment")
     if not considered:
@@ -762,6 +806,7 @@ def render_report(baseline, candidate, args):
         candidate,
         baseline_test_stats=baseline_test,
         candidate_test_stats=candidate_test,
+        metric_role=metric_role,
     )
 
     render_run_code_legend(lines, baseline, candidate)

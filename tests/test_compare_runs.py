@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from tools.compare_runs import (
+    direction_for_metric,
     display_metric_name,
     load_run,
     metric_sort_key,
@@ -42,6 +43,24 @@ class CompareRunsTests(unittest.TestCase):
         self.assertIn("- Baseline eval samples: 1", report)
         self.assertNotIn("| eval dice count |", report)
         self.assertNotIn("## Test CSV statistics", report)
+
+    def test_summary_removes_unscoped_duplicates_and_uses_metric_direction(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            baseline = self.create_eval_run(temp_dir, "baseline", 0.5)
+            candidate = self.create_eval_run(temp_dir, "candidate", 0.6)
+            baseline["summary"] = {"dice_mean": 0.5, "eval_dice_mean": 0.5}
+            candidate["summary"] = {"dice_mean": 0.6, "eval_dice_mean": 0.6}
+            report = render_report(
+                baseline,
+                candidate,
+                SimpleNamespace(top_samples=1, max_config_diffs=10),
+            )
+
+        summary_section = report.split("## Evaluation CSV statistics", 1)[0]
+        self.assertNotIn("| dice mean |", summary_section)
+        self.assertEqual(summary_section.count("| eval dice mean |"), 1)
+        self.assertIn("| eval dice mean | 0.5 | 0.6 | +0.1 | +20.00% | better |", summary_section)
+        self.assertEqual(direction_for_metric("eval_fp_max", -1), "better")
 
     def test_metric_names_and_instance_detection_order_are_consistent(self):
         self.assertEqual(display_metric_name("eval_aji_max"), "eval aji max")

@@ -3,7 +3,13 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from tools.compare_runs import load_run, render_report, resolve_comparison_role
+from tools.compare_runs import (
+    display_metric_name,
+    load_run,
+    metric_sort_key,
+    render_report,
+    resolve_comparison_role,
+)
 
 
 class CompareRunsTests(unittest.TestCase):
@@ -33,7 +39,17 @@ class CompareRunsTests(unittest.TestCase):
         self.assertIn("## Evaluation CSV statistics", report)
         self.assertIn("## Eval resource statistics", report)
         self.assertIn("| eval dice mean |", report)
+        self.assertIn("- Baseline eval samples: 1", report)
+        self.assertNotIn("| eval dice count |", report)
         self.assertNotIn("## Test CSV statistics", report)
+
+    def test_metric_names_and_instance_detection_order_are_consistent(self):
+        self.assertEqual(display_metric_name("eval_aji_max"), "eval aji max")
+        metrics = ["fn", "aji", "fp", "dq", "tp"]
+        self.assertEqual(
+            sorted(metrics, key=metric_sort_key),
+            ["aji", "dq", "tp", "fp", "fn"],
+        )
 
     def test_mixed_eval_and_test_roles_are_rejected(self):
         baseline = {"metric_role": "eval"}

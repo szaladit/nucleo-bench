@@ -8,6 +8,19 @@ METRIC_FUNCTIONS = {
 
 SEMANTIC_METRIC_NAMES = tuple(METRIC_FUNCTIONS.keys())
 INSTANCE_METRIC_NAMES = ("aji", "pq", "sq", "dq", "tp", "fp", "fn")
+EVALUATION_METRIC_NAMES = SEMANTIC_METRIC_NAMES + INSTANCE_METRIC_NAMES
+
+
+def order_evaluation_metric_names(metric_names):
+    metric_names = list(metric_names)
+    priority = {
+        name: index
+        for index, name in enumerate(EVALUATION_METRIC_NAMES)
+    }
+    return sorted(
+        metric_names,
+        key=lambda name: (priority.get(name, len(priority)), name),
+    )
 
 
 def normalize_metric_names(metric_names):

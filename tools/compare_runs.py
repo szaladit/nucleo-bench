@@ -56,6 +56,14 @@ PREPROCESSING_NAME_BY_CODE = {
     "A": "augmentation",
     "B": "tiling + augmentation",
 }
+METRIC_DISPLAY_ORDER = {
+    name: index
+    for index, name in enumerate(("dice", "iou", "aji", "pq", "sq", "dq", "tp", "fp", "fn"))
+}
+STAT_DISPLAY_ORDER = {
+    name: index
+    for index, name in enumerate(("mean", "median", "min", "max", "count", "last"))
+}
 
 
 def read_json_if_exists(path):
@@ -109,6 +117,36 @@ def format_percent(value):
 
     sign = "+" if value > 0 else ""
     return f"{sign}{value:.2f}%"
+
+
+def display_metric_name(name):
+    return str(name).replace("_", " ")
+
+
+def metric_sort_key(name):
+    normalized = str(name).lower()
+    stage_order = 0
+    for index, prefix in enumerate(("eval_", "test_", "train_"), start=1):
+        if normalized.startswith(prefix):
+            stage_order = index
+            normalized = normalized[len(prefix):]
+            break
+
+    stat_name = ""
+    for candidate in STAT_DISPLAY_ORDER:
+        suffix = f"_{candidate}"
+        if normalized.endswith(suffix):
+            stat_name = candidate
+            normalized = normalized[:-len(suffix)]
+            break
+
+    return (
+        stage_order,
+        METRIC_DISPLAY_ORDER.get(normalized, len(METRIC_DISPLAY_ORDER)),
+        normalized,
+        STAT_DISPLAY_ORDER.get(stat_name, len(STAT_DISPLAY_ORDER)),
+        str(name),
+    )
 
 
 def relative_delta(baseline, candidate):
@@ -253,7 +291,8 @@ def summarize_paired_metrics(baseline_rows, candidate_rows, top_samples):
     metric_names = sorted(
         (set(baseline_rows[0].keys()) if baseline_rows else set())
         & (set(candidate_rows[0].keys()) if candidate_rows else set())
-        - {"index"}
+        - {"index"},
+        key=metric_sort_key,
     )
     paired = {}
 
@@ -433,7 +472,7 @@ def metric_rows_from_summary(baseline, candidate, baseline_test_stats=None, cand
         candidate["summary"],
         candidate_test_stats or {},
     )
-    keys = sorted(set(baseline_summary) | set(candidate_summary))
+    keys = sorted(set(baseline_summary) | set(candidate_summary), key=metric_sort_key)
     rows = []
 
     for key in keys:
@@ -477,17 +516,20 @@ def append_table(lines, headers, rows):
     lines.append("")
 
 
-def render_metric_delta_table(lines, title, rows):
+def render_metric_delta_table(lines, title, rows, intro_lines=None):
     if not rows:
         return
 
     lines.append(f"## {title}")
+    if intro_lines:
+        lines.extend(intro_lines)
+        lines.append("")
     append_table(
         lines,
         ["Metric", "Baseline", "Candidate", "Delta", "Relative", "Result"],
         [
             [
-                row["metric"],
+                display_metric_name(row["metric"]),
                 format_number(row["baseline"]),
                 format_number(row["candidate"]),
                 format_delta(row["delta"]),
@@ -501,7 +543,10 @@ def render_metric_delta_table(lines, title, rows):
 
 def summary_rows_for_named_stats(name, baseline_stats, candidate_stats, stat_names):
     rows = []
-    for metric in sorted(set(baseline_stats) | set(candidate_stats)):
+    for metric in sorted(
+        set(baseline_stats) | set(candidate_stats),
+        key=metric_sort_key,
+    ):
         for stat_name in stat_names:
             baseline_value = baseline_stats.get(metric, {}).get(stat_name)
             candidate_value = candidate_stats.get(metric, {}).get(stat_name)
@@ -644,7 +689,7 @@ def render_overall_assessment(lines, summary_rows, baseline, candidate):
             result = "not assessed"
 
         metric_parts.append(
-            f"- `{row['metric']}`: baseline {format_number(row['baseline'])}, "
+            f"- `{display_metric_name(row['metric'])}`: baseline {format_number(row['baseline'])}, "
             f"candidate {format_number(row['candidate'])}, delta {format_delta(row['delta'])} "
             f"({format_percent(row['relative_delta'])}) -> {result}"
         )
@@ -668,7 +713,7 @@ def render_overall_assessment(lines, summary_rows, baseline, candidate):
     lines.append("")
     lines.append(
         f"This automatic assessment uses {len(considered)} key metrics: "
-        + ", ".join(f"`{row['metric']}`" for row in considered)
+        + ", ".join(f"`{display_metric_name(row['metric'])}`" for row in considered)
         + "."
     )
     lines.append(f"Candidate wins: {candidate_wins}, baseline wins: {baseline_wins}, ties: {ties}.")
@@ -725,7 +770,11 @@ def render_report(baseline, candidate, args):
     render_metric_delta_table(
         lines,
         f"{metric_stage_label} CSV statistics",
-        summary_rows_for_named_stats(metric_role, baseline_test, candidate_test, ["count", "mean", "median", "min", "max"]),
+        summary_rows_for_named_stats(metric_role, baseline_test, candidate_test, ["mean", "median", "min", "max"]),
+        intro_lines=[
+            f"- Baseline {metric_role} samples: {len(baseline['test_metrics'])}",
+            f"- Candidate {metric_role} samples: {len(candidate['test_metrics'])}",
+        ],
     )
     render_metric_delta_table(
         lines,

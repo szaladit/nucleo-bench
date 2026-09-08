@@ -163,7 +163,13 @@ class PipelineComponentTests(unittest.TestCase):
             self.assertEqual(result.output_role, "test")
             self.assertEqual(result.prediction_threshold, 0.5)
             self.assertGreater(result.metrics["dice_mean"], 0.99)
-            self.assertTrue(os.path.exists(os.path.join(temp_dir, "test_metrics.csv")))
+            metrics_path = os.path.join(temp_dir, "test_metrics.csv")
+            self.assertTrue(os.path.exists(metrics_path))
+            with open(metrics_path, encoding="utf-8") as metrics_file:
+                self.assertEqual(
+                    metrics_file.readline().strip(),
+                    "index,dice,iou,aji,pq,sq,dq,tp,fp,fn",
+                )
             self.assertFalse(os.path.exists(os.path.join(temp_dir, "threshold_search.csv")))
 
     def test_shared_service_rejects_test_without_eval_selected_threshold(self):

@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 
 from pipeline.evaluation.instance_metrics import compute_instance_metrics
-from pipeline.evaluation.metrics import compute_all_metrics
+from pipeline.evaluation.metrics import compute_all_metrics, order_evaluation_metric_names
 from pipeline.postprocessing.postprocessor import postprocess_prediction
 from utils.progress import format_elapsed, print_progress
 
@@ -109,7 +109,10 @@ def score_predictions(
             scores[name].append(metric_values.get(name, ""))
 
         row = {"index": record.index + 1}
-        row.update({name: metric_values[name] for name in sorted(metric_values)})
+        row.update({
+            name: metric_values[name]
+            for name in order_evaluation_metric_names(metric_values)
+        })
         rows.append(row)
         update_metric_progress(progress_state)
 

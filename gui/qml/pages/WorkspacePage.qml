@@ -1,0 +1,399 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import ".."
+import "../components"
+
+Item {
+    id: page
+    property var cfg: configController.currentConfig
+    property var datasetOptions: ["all_dataset", "consep", "monuseg", "monusac", "cpm17", "pannuke", "lizard", "nuinsseg"]
+    property var modelOptions: ["distancemap_unet", "unet"]
+
+    Dialog {
+        id: clearConfigsDialog
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 460
+        modal: true
+        title: "Delete all configurations?"
+        standardButtons: Dialog.Yes | Dialog.No
+        closePolicy: Popup.CloseOnEscape
+        contentItem: Text {
+            width: parent.width
+            text: "Are you sure you want to remove all " + configController.count
+                + " configurations from the Workspace? Unsaved configuration changes will be lost."
+            color: Theme.textPrimary
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+        }
+        background: Rectangle {
+            radius: Theme.radiusLarge
+            color: Theme.surfaceRaised
+            border.color: Theme.red
+        }
+        onAccepted: configController.clearTabs()
+    }
+
+    RowLayout {
+        anchors.fill: parent
+        anchors.leftMargin: 24
+        anchors.rightMargin: 24
+        anchors.bottomMargin: 22
+        spacing: 14
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredWidth: 700
+            radius: Theme.radiusLarge
+            color: Theme.surface
+            border.color: Theme.border
+
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 0
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 50
+                    color: Theme.sidebar
+                    radius: Theme.radiusLarge
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        spacing: 4
+                        ListView {
+                            id: tabBar
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            orientation: ListView.Horizontal
+                            spacing: 4
+                            clip: true
+                            model: configController.tabs
+                            delegate: Rectangle {
+                                required property var modelData
+                                required property int index
+                                width: Math.max(112, Math.min(170, tabName.implicitWidth + 54))
+                                height: 40
+                                radius: 9
+                                color: configController.currentIndex === index ? Theme.surfaceRaised : "transparent"
+                                border.color: configController.currentIndex === index ? Theme.accent : "transparent"
+                                opacity: modelData.enabled ? 1.0 : 0.48
+                                MouseArea { anchors.fill: parent; onClicked: configController.selectTab(index) }
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 6
+                                    spacing: 6
+                                    Rectangle { width: 7; height: 7; radius: 4; color: modelData.enabled ? Theme.green : Theme.textSecondary }
+                                    Text {
+                                        id: tabName
+                                        Layout.fillWidth: true
+                                        text: modelData.name
+                                        color: Theme.textPrimary
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                    }
+                                    ToolButton {
+                                        text: "×"
+                                        enabled: !queueController.running
+                                        onClicked: configController.closeTab(index)
+                                        contentItem: Text { text: parent.text; color: Theme.textSecondary; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                        background: Rectangle { color: parent.hovered ? Theme.border : "transparent"; radius: 6 }
+                                    }
+                                }
+                            }
+                        }
+                        ToolButton {
+                            text: "<"
+                            enabled: configController.currentIndex > 0 && !queueController.running
+                            onClicked: configController.moveTab(
+                                configController.currentIndex,
+                                configController.currentIndex - 1
+                            )
+                            contentItem: Text {
+                                text: parent.text
+                                color: parent.enabled ? Theme.textPrimary : Theme.textSecondary
+                                font.pixelSize: 17
+                                font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle {
+                                color: parent.hovered ? Theme.surfaceRaised : "transparent"
+                                radius: 8
+                                border.color: Theme.border
+                            }
+                            ToolTip.visible: hovered
+                            ToolTip.text: "Move selected config left"
+                        }
+                        ToolButton {
+                            text: ">"
+                            enabled: configController.currentIndex >= 0
+                                && configController.currentIndex < configController.count - 1
+                                && !queueController.running
+                            onClicked: configController.moveTab(
+                                configController.currentIndex,
+                                configController.currentIndex + 1
+                            )
+                            contentItem: Text {
+                                text: parent.text
+                                color: parent.enabled ? Theme.textPrimary : Theme.textSecondary
+                                font.pixelSize: 17
+                                font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            background: Rectangle {
+                                color: parent.hovered ? Theme.surfaceRaised : "transparent"
+                                radius: 8
+                                border.color: Theme.border
+                            }
+                            ToolTip.visible: hovered
+                            ToolTip.text: "Move selected config right"
+                        }
+                        ToolButton {
+                            text: "+"
+                            enabled: configController.count < 5 && !queueController.running
+                            onClicked: configController.addTab()
+                            contentItem: Text { text: parent.text; color: Theme.textPrimary; font.pixelSize: 20; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                            background: Rectangle { color: parent.hovered ? Theme.surfaceRaised : "transparent"; radius: 8; border.color: Theme.border }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 62
+                    Layout.leftMargin: 16
+                    Layout.rightMargin: 16
+                    spacing: 12
+                    FormTextField {
+                        Layout.preferredWidth: 230
+                        text: configController.currentName
+                        enabled: configController.currentIndex >= 0 && !queueController.running
+                        onEditingFinished: configController.setCurrentName(text)
+                    }
+                    Switch {
+                        text: checked ? "Enabled" : "Disabled"
+                        checked: configController.currentEnabled
+                        enabled: configController.currentIndex >= 0 && !queueController.running
+                        onClicked: configController.setCurrentEnabled(checked)
+                    }
+                    Item { Layout.fillWidth: true }
+                    Button {
+                        text: "Delete all configs"
+                        enabled: configController.count > 0 && !queueController.running
+                        onClicked: clearConfigsDialog.open()
+                    }
+                    Button {
+                        text: "Reset user config"
+                        enabled: configController.currentEnabled && !queueController.running
+                        onClicked: configController.resetCurrentFromUserConfig()
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    enabled: configController.currentEnabled && !queueController.running
+                    opacity: enabled ? 1.0 : 0.42
+                    contentWidth: availableWidth
+
+                    ColumnLayout {
+                        width: parent.width
+                        spacing: 12
+                        anchors.margins: 14
+
+                        ConfigSection {
+                            Layout.fillWidth: true
+                            title: "Preprocessing"
+                            ConfigRow {
+                                label: "Split strategy"
+                                description: "Official folds or generated 70/15/15 split"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    Layout.fillWidth: true
+                                    model: ["official", "generated"]
+                                    currentIndex: Math.max(0, model.indexOf(page.cfg.split_strategy))
+                                    onActivated: configController.setStringValue("split_strategy", currentText)
+                                }
+                            }
+                            ConfigRow {
+                                label: "Use tiling"
+                                Switch { checked: Boolean(page.cfg.use_tiling); onClicked: configController.setBoolValue("use_tiling", checked) }
+                            }
+                            ConfigRow {
+                                label: "Tile size"
+                                FormSpinBox { Layout.fillWidth: true; from: 32; to: 2048; stepSize: 32; value: Number(page.cfg.tile_size || 256); onValueModified: configController.setIntValue("tile_size", value) }
+                            }
+                            ConfigRow {
+                                label: "Tile stride"
+                                FormSpinBox { Layout.fillWidth: true; from: 16; to: 2048; stepSize: 16; value: Number(page.cfg.tile_stride || 192); onValueModified: configController.setIntValue("tile_stride", value) }
+                            }
+                        }
+
+                        ConfigSection {
+                            Layout.fillWidth: true
+                            title: "Augmentation"
+                            ConfigRow {
+                                label: "Offline augmentation"
+                                Switch { checked: Boolean(page.cfg.use_augmentation); onClicked: configController.setBoolValue("use_augmentation", checked) }
+                            }
+                            ConfigRow {
+                                label: "Variants"
+                                description: "Comma-separated variant names"
+                                alignEditorLeft: true
+                                FormTextField {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignLeft
+                                    text: (page.cfg.offline_augmentation_variants || []).join(", ")
+                                    onEditingFinished: configController.setStringListValue("offline_augmentation_variants", text)
+                                }
+                            }
+                        }
+
+                        ConfigSection {
+                            Layout.fillWidth: true
+                            title: "Model"
+                            ConfigRow {
+                                label: "Architecture"
+                                FormComboBox {
+                                    Layout.fillWidth: true
+                                    model: page.modelOptions
+                                    currentIndex: Math.max(0, model.indexOf(page.cfg.model))
+                                    onActivated: configController.setStringValue("model", currentText)
+                                }
+                            }
+                            ConfigRow { label: "Input channels"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 16; value: Number(page.cfg.in_channels || 3); onValueModified: configController.setIntValue("in_channels", value) } }
+                            ConfigRow { label: "Output channels"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 16; value: Number(page.cfg.out_channels || 1); onValueModified: configController.setIntValue("out_channels", value) } }
+                            ConfigRow {
+                                label: "Distance loss weight"
+                                FormTextField {
+                                    Layout.fillWidth: true
+                                    text: String(page.cfg.distance_loss_weight ?? 1.0)
+                                    validator: DoubleValidator { bottom: 0.0 }
+                                    onEditingFinished: configController.setFloatValue("distance_loss_weight", Number(text))
+                                }
+                            }
+                        }
+
+                        ConfigSection {
+                            Layout.fillWidth: true
+                            title: "Training"
+                            ConfigRow {
+                                label: "Training dataset"
+                                FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.train_dataset)); onActivated: configController.setStringValue("train_dataset", currentText) }
+                            }
+                            ConfigRow { label: "Epochs"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 10000; value: Number(page.cfg.epochs || 1); onValueModified: configController.setIntValue("epochs", value) } }
+                            ConfigRow { label: "Batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.train_batch_size || 1); onValueModified: configController.setIntValue("train_batch_size", value) } }
+                            ConfigRow {
+                                label: "Learning rate"
+                                FormTextField {
+                                    Layout.fillWidth: true
+                                    text: String(page.cfg.learning_rate ?? 0.0001)
+                                    validator: DoubleValidator { bottom: 0.0; notation: DoubleValidator.ScientificNotation }
+                                    onEditingFinished: configController.setFloatValue("learning_rate", Number(text))
+                                }
+                            }
+                        }
+
+                        ConfigSection {
+                            Layout.fillWidth: true
+                            title: "Evaluation"
+                            ConfigRow {
+                                label: "Evaluation dataset"
+                                FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.eval_dataset)); onActivated: configController.setStringValue("eval_dataset", currentText) }
+                            }
+                            ConfigRow { label: "Evaluation batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.eval_batch_size || 1); onValueModified: configController.setIntValue("eval_batch_size", value) } }
+                            ConfigRow { label: "Save visualizations"; Switch { checked: Boolean(page.cfg.save_eval_visuals); onClicked: configController.setBoolValue("save_eval_visuals", checked) } }
+                            ConfigRow { label: "Visualization limit"; FormSpinBox { Layout.fillWidth: true; from: 0; to: 1000; value: Number(page.cfg.eval_visuals_limit || 0); onValueModified: configController.setIntValue("eval_visuals_limit", value) } }
+                        }
+
+                        ConfigSection {
+                            Layout.fillWidth: true
+                            title: "Monitoring and plots"
+                            ConfigRow { label: "Resource sample interval"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 10000; value: Number(page.cfg.resource_sample_interval || 1); onValueModified: configController.setIntValue("resource_sample_interval", value) } }
+                            ConfigRow {
+                                label: "Selected epochs"
+                                FormTextField { Layout.fillWidth: true; text: (page.cfg.plot_selected_epochs || []).join(", "); onEditingFinished: configController.setIntListValue("plot_selected_epochs", text) }
+                            }
+                            ConfigRow { label: "Max epochs per image"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 100; value: Number(page.cfg.plot_max_epochs_per_image || 1); onValueModified: configController.setIntValue("plot_max_epochs_per_image", value) } }
+                        }
+                        Item { Layout.preferredHeight: 8 }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.preferredWidth: 430
+            Layout.fillHeight: true
+            radius: Theme.radiusLarge
+            color: Theme.surface
+            border.color: Theme.border
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 12
+                RowLayout {
+                    Layout.fillWidth: true
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Text { text: "Pipeline control"; color: Theme.textPrimary; font.pixelSize: 17; font.bold: true }
+                        Text { text: "Stages for the selected configuration"; color: Theme.textSecondary; font.pixelSize: 10 }
+                    }
+                    StatusBadge { text: queueController.status; tone: queueController.running ? "active" : "neutral" }
+                }
+
+                PipelineBlock { Layout.fillWidth: true; title: "Preprocess"; subtitle: "Dataset splitting, tiling and augmentation"; modeKey: "preprocess"; accentColor: Theme.cyan }
+                Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
+                PipelineBlock { Layout.fillWidth: true; title: "Train"; subtitle: "Model optimization and checkpoint creation"; modeKey: "train"; accentColor: Theme.accentBright }
+                Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
+                PipelineBlock { Layout.fillWidth: true; title: "Evaluation"; subtitle: "Threshold selection, postprocessing and metrics"; modeKey: "eval"; accentColor: Theme.green }
+
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text { text: "Enabled configurations"; color: Theme.textSecondary; font.pixelSize: 11 }
+                    Item { Layout.fillWidth: true }
+                    Text { text: configController.enabledCount + " / " + configController.count; color: Theme.textPrimary; font.bold: true }
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: configController.tabs
+                        delegate: StatusBadge {
+                            required property var modelData
+                            text: modelData.name
+                            tone: modelData.enabled ? "success" : "neutral"
+                        }
+                    }
+                }
+
+                Text { Layout.fillWidth: true; text: configController.message; color: Theme.amber; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Button { text: "Stop"; visible: queueController.running; onClicked: queueController.stopQueue() }
+                    Item { Layout.fillWidth: true }
+                    Button {
+                        text: queueController.running ? "Running..." : "Execute"
+                        enabled: !queueController.running && !testController.running
+                            && !predictionController.running && !compareController.running
+                            && configController.enabledCount > 0
+                        onClicked: queueController.startQueue()
+                    }
+                }
+                ExecutionProgress { Layout.fillWidth: true }
+                LogPanel { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 150; title: "Execution output" }
+            }
+        }
+    }
+}

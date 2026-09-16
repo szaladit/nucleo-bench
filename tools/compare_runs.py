@@ -1,5 +1,6 @@
 import argparse
 import csv
+import html
 import json
 import math
 import os
@@ -544,6 +545,25 @@ def metric_winner(metric, delta):
     return "unknown"
 
 
+def heading_html(title, level=2, top_margin=36, font_size=18):
+    return (
+        f'<h{level} style="margin-top:{top_margin}px; margin-bottom:10px; '
+        f'font-size:{font_size}px; font-weight:600;">'
+        f'{html.escape(title)}</h{level}>'
+    )
+
+
+def append_heading(lines, title, level=2, top_margin=36, font_size=18):
+    lines.append(heading_html(title, level, top_margin, font_size))
+    lines.append("")
+
+
+def append_vertical_gap(lines, line_count=2):
+    for _ in range(line_count):
+        lines.append("&#160;")
+        lines.append("")
+
+
 def append_table(lines, headers, rows):
     lines.append("| " + " | ".join(headers) + " |")
     lines.append("| " + " | ".join(["---"] * len(headers)) + " |")
@@ -556,7 +576,7 @@ def render_metric_delta_table(lines, title, rows, intro_lines=None):
     if not rows:
         return
 
-    lines.append(f"## {title}")
+    append_heading(lines, title)
     if intro_lines:
         lines.extend(intro_lines)
         lines.append("")
@@ -575,6 +595,45 @@ def render_metric_delta_table(lines, title, rows, intro_lines=None):
             for row in rows
         ],
     )
+
+
+def metric_delta_table_html(title, rows, intro_lines=None):
+    parts = [heading_html(title)]
+    for intro_line in intro_lines or []:
+        parts.append(f"<div>{html.escape(intro_line.removeprefix('- '))}</div>")
+    parts.extend([
+        '<table width="100%" border="1" cellspacing="0" cellpadding="4">',
+        "<tr><th>Metric</th><th>Baseline</th><th>Candidate</th><th>Delta</th><th>Relative</th><th>Result</th></tr>",
+    ])
+    for row in rows:
+        values = [
+            display_metric_name(row["metric"]),
+            format_number(row["baseline"]),
+            format_number(row["candidate"]),
+            format_delta(row["delta"]),
+            format_percent(row["relative_delta"]),
+            row["direction"],
+        ]
+        parts.append("<tr>" + "".join(
+            f"<td>{html.escape(str(value))}</td>" for value in values
+        ) + "</tr>")
+    parts.append("</table>")
+    return "\n".join(parts)
+
+
+def render_metric_delta_pair(lines, left_section, right_section):
+    append_vertical_gap(lines, 2)
+    lines.append('<table width="100%" data-layout="two-column" cellspacing="0" cellpadding="0">')
+    lines.append("<tr>")
+    for index, (title, rows, intro_lines) in enumerate((left_section, right_section)):
+        if index:
+            lines.append('<td width="2%"></td>')
+        lines.append('<td width="49%" valign="top">')
+        lines.append(metric_delta_table_html(title, rows, intro_lines))
+        lines.append("</td>")
+    lines.append("</tr>")
+    lines.append("</table>")
+    lines.append("")
 
 
 def summary_rows_for_named_stats(name, baseline_stats, candidate_stats, stat_names):
@@ -607,7 +666,7 @@ def summary_rows_for_named_stats(name, baseline_stats, candidate_stats, stat_nam
 
 
 def render_config_diff(lines, differences, max_config_diffs):
-    lines.append("## Config differences")
+    append_heading(lines, "Config differences")
     if not differences:
         lines.append("No config differences found.")
         lines.append("")
@@ -645,7 +704,7 @@ def render_run_code_legend(lines, baseline, candidate):
             decoded["postprocessing"],
         ])
 
-    lines.append("## Run code legend")
+    append_heading(lines, "Run code legend")
     append_table(
         lines,
         ["Run", "ID", "Code", "Train", "Eval", "Preprocess", "Model", "Postprocess"],
@@ -654,7 +713,7 @@ def render_run_code_legend(lines, baseline, candidate):
 
 
 def render_paired_metrics(lines, paired_metrics, stage_label="Evaluation"):
-    lines.append(f"## Paired {stage_label.lower()} samples")
+    append_heading(lines, f"Paired {stage_label.lower()} samples")
     if not paired_metrics:
         lines.append(f"No paired {stage_label.lower()} samples could be compared.")
         lines.append("")
@@ -677,25 +736,68 @@ def render_paired_metrics(lines, paired_metrics, stage_label="Evaluation"):
         ],
     )
 
-    for metric, stats in paired_metrics.items():
-        for label, key in [("Largest improvements", "best"), ("Largest regressions", "worst")]:
-            samples = stats[key]
-            if not samples:
-                continue
-            lines.append(f"### {metric} - {label}")
-            append_table(
-                lines,
-                ["Index", "Baseline", "Candidate", "Delta"],
-                [
-                    [
-                        str(index),
-                        format_number(baseline_value),
-                        format_number(candidate_value),
-                        format_delta(delta),
-                    ]
-                    for index, baseline_value, candidate_value, delta in samples
-                ],
-            )
+    ordered_metrics = sorted(paired_metrics, key=metric_sort_key)
+    detection_metrics = [metric for metric in ("tp", "fp", "fn") if metric in paired_metrics]
+    quality_metrics = [metric for metric in ordered_metrics if metric not in detection_metrics]
+
+    if quality_metrics:
+        append_heading(
+            lines,
+            "Segmentation metric sample details",
+        )
+        render_paired_sample_grid(lines, paired_metrics, quality_metrics, "quality")
+    if detection_metrics:
+        append_heading(
+            lines,
+            "Detection count sample details",
+        )
+        render_paired_sample_grid(lines, paired_metrics, detection_metrics, "detection")
+
+
+def paired_sample_card_html(metric, label, samples):
+    parts = [
+        heading_html(f"{metric} - {label}", level=4, top_margin=16, font_size=13),
+        '<table width="100%" border="1" cellspacing="0" cellpadding="4">',
+        "<tr><th>Index</th><th>Baseline</th><th>Candidate</th><th>Delta</th></tr>",
+    ]
+    for index, baseline_value, candidate_value, delta in samples:
+        values = [
+            str(index),
+            format_number(baseline_value),
+            format_number(candidate_value),
+            format_delta(delta),
+        ]
+        parts.append("<tr>" + "".join(
+            f"<td>{html.escape(value)}</td>" for value in values
+        ) + "</tr>")
+    parts.append("</table>")
+    return "\n".join(parts)
+
+
+def render_paired_sample_grid(lines, paired_metrics, metrics, group_name):
+    lines.append(
+        f'<table width="100%" data-layout="metric-grid" data-group="{group_name}" '
+        'cellspacing="16" cellpadding="0">'
+    )
+    for start in range(0, len(metrics), 3):
+        metric_group = metrics[start:start + 3]
+        for label, key in (("Largest improvements", "best"), ("Largest regressions", "worst")):
+            lines.append("<tr>")
+            for index, metric in enumerate(metric_group):
+                if index:
+                    lines.append('<td width="2%"></td>')
+                lines.append('<td width="32%" valign="top">')
+                samples = paired_metrics[metric][key]
+                if samples:
+                    lines.append(paired_sample_card_html(metric, label, samples))
+                lines.append("</td>")
+            for index in range(len(metric_group), 3):
+                if index:
+                    lines.append('<td width="2%"></td>')
+                lines.append('<td width="32%"></td>')
+            lines.append("</tr>")
+    lines.append("</table>")
+    lines.append("")
 
 
 def render_overall_assessment(lines, summary_rows, baseline, candidate):
@@ -710,7 +812,7 @@ def render_overall_assessment(lines, summary_rows, baseline, candidate):
         if row is not None:
             considered.append(row)
 
-    lines.append("## Overall assessment")
+    append_heading(lines, "Overall assessment")
     if not considered:
         lines.append("No overall assessment could be created because the key summary metrics are missing.")
         lines.append("")
@@ -815,8 +917,13 @@ def render_report(baseline, candidate, args):
     render_metric_delta_table(
         lines,
         f"{metric_stage_label} CSV statistics",
-        summary_rows_for_named_stats(metric_role, baseline_test, candidate_test, ["mean", "median", "min", "max"]),
-        intro_lines=[
+        summary_rows_for_named_stats(
+            metric_role,
+            baseline_test,
+            candidate_test,
+            ["mean", "median", "min", "max"],
+        ),
+        [
             f"- Baseline {metric_role} samples: {len(baseline['test_metrics'])}",
             f"- Candidate {metric_role} samples: {len(candidate['test_metrics'])}",
         ],
@@ -826,18 +933,22 @@ def render_report(baseline, candidate, args):
         "Training CSV statistics",
         summary_rows_for_named_stats("train", baseline_train, candidate_train, ["count", "mean", "median", "min", "max", "last"]),
     )
-    render_metric_delta_table(
+    render_metric_delta_pair(
         lines,
-        "Train resource statistics",
-        summary_rows_for_named_stats("train resource", baseline_train_resource, candidate_train_resource, ["mean", "max", "last"]),
-    )
-    render_metric_delta_table(
-        lines,
-        f"{resource_stage_label} resource statistics",
-        summary_rows_for_named_stats(f"{resource_role} resource", baseline_test_resource, candidate_test_resource, ["mean", "max", "last"]),
+        (
+            "Train resource statistics",
+            summary_rows_for_named_stats("train resource", baseline_train_resource, candidate_train_resource, ["mean", "max", "last"]),
+            None,
+        ),
+        (
+            f"{resource_stage_label} resource statistics",
+            summary_rows_for_named_stats(f"{resource_role} resource", baseline_test_resource, candidate_test_resource, ["mean", "max", "last"]),
+            None,
+        ),
     )
     render_paired_metrics(lines, paired_test, metric_stage_label)
     render_overall_assessment(lines, summary_rows, baseline, candidate)
+    append_vertical_gap(lines, 2)
 
     return "\n".join(lines).rstrip() + "\n"
 

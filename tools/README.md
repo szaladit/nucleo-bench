@@ -27,6 +27,18 @@ py tools\run_queue.py config1 config2 config3
 
 A runok szekvencialisan futnak, es mindegyik pontosan ugyanolyan onallo mappat kap a `generated_files/runs` alatt, mintha manualisan inditottuk volna el. A `generated_files/queues/<queue_id>` mappa csak a konnyu queue-metaadatokat tartalmazza: a kivalasztott teljes konfiguraciokat tartalmazo, befagyasztott `queue.json` futasi tervet es a GUI altal visszatoltheto `status.json` allapotot. Modell, checkpoint vagy metrika nem duplikalodik benne. Alapertelmezetten az elso hiba megallitja a sort, a meg hatralevo runok `skipped` allapotot kapnak.
 
+## `system_check.py`
+
+Cel: egyetlen diagnosztikai futasban elinditja a kornyezet-ellenorzest, majd kilistazza a gep fontos specifikacioit: eszkoznev, gyarto es modell, operacios rendszer, rendszerarchitektura, processzor, logikai processzorok, telepitett RAM, tarhely, valamint a GPU tipusa es VRAM-merete.
+
+Pelda:
+
+```powershell
+py tools\system_check.py
+```
+
+A Settings oldal System diagnostics funkcioja ugyanezt a toolt hasznalja.
+
 ## `setup/setup_environment.py`
 
 Cel: elso futas elott ellenorzi a Python kornyezetet, a fontos fuggosegeket, a PyTorch/CUDA allapotot, a hardverkapacitast es a projekt alapmappait.

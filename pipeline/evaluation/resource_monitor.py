@@ -71,6 +71,11 @@ def _get_gpu_memory_mb():
 
 def _get_gpu_percent():
     try:
+        creation_flags = (
+            getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            if os.name == "nt"
+            else 0
+        )
         result = subprocess.run(
             [
                 "nvidia-smi",
@@ -81,6 +86,7 @@ def _get_gpu_percent():
             check=True,
             text=True,
             timeout=2,
+            creationflags=creation_flags,
         )
         first_value = result.stdout.strip().splitlines()[0]
         return float(first_value)

@@ -1,0 +1,348 @@
+from copy import deepcopy
+import importlib
+import json
+from pathlib import Path
+import re
+from uuid import uuid4
+
+from PySide6.QtCore import Property, QObject, Signal, Slot
+
+from config.sys_config import (
+    CONFIG_SNAPSHOT_FILENAME,
+    MAX_EXPERIMENT_QUEUE_SIZE,
+    QUEUE_CONFIGS_ROOT,
+    RUNS_ROOT,
+)
+from tools.run_queue import save_run_config
+
+
+PIPELINE_MODE_ORDER = ("preprocess", "train", "eval")
+
+
+def _load_user_config():
+    usr_config = importlib.import_module("config.usr_config")
+    usr_config = importlib.reload(usr_config)
+    return deepcopy(usr_config.CONFIG)
+
+
+def _safe_filename(value):
+    normalized = re.sub(r"[^A-Za-z0-9_-]+", "_", value.strip()).strip("_")
+    return normalized or "config"
+
+
+class ConfigController(QObject):
+    tabsChanged = Signal()
+    currentIndexChanged = Signal()
+    currentConfigChanged = Signal()
+    messageChanged = Signal()
+
+    def __init__(self, parent=None, runs_root=RUNS_ROOT):
+        super().__init__(parent)
+        self._runs_root = Path(runs_root).resolve()
+        self._tabs = []
+        self._current_index = -1
+        self._message = ""
+        self.addTab()
+
+    def _current_tab(self):
+        if 0 <= self._current_index < len(self._tabs):
+            return self._tabs[self._current_index]
+        return None
+
+    @Property("QVariantList", notify=tabsChanged)
+    def tabs(self):
+        return [
+            {"id": tab["id"], "name": tab["name"], "enabled": tab["enabled"]}
+            for tab in self._tabs
+        ]
+
+    @Property(int, notify=tabsChanged)
+    def count(self):
+        return len(self._tabs)
+
+    @Property(int, notify=currentIndexChanged)
+    def currentIndex(self):
+        return self._current_index
+
+    @Property("QVariantMap", notify=currentConfigChanged)
+    def currentConfig(self):
+        tab = self._current_tab()
+        return deepcopy(tab["config"]) if tab else {}
+
+    @Property(str, notify=currentConfigChanged)
+    def currentName(self):
+        tab = self._current_tab()
+        return tab["name"] if tab else ""
+
+    @Property(bool, notify=currentConfigChanged)
+    def currentEnabled(self):
+        tab = self._current_tab()
+        return bool(tab and tab["enabled"])
+
+    @Property(int, notify=tabsChanged)
+    def enabledCount(self):
+        return sum(tab["enabled"] for tab in self._tabs)
+
+    @Property(str, notify=messageChanged)
+    def message(self):
+        return self._message
+
+    def _set_message(self, message):
+        if message != self._message:
+            self._message = message
+            self.messageChanged.emit()
+
+    def _emit_tab_update(self):
+        self.tabsChanged.emit()
+        self.currentConfigChanged.emit()
+
+    @Slot(result=bool)
+    def addTab(self):
+        if len(self._tabs) >= MAX_EXPERIMENT_QUEUE_SIZE:
+            self._set_message(f"A maximum of {MAX_EXPERIMENT_QUEUE_SIZE} configurations is allowed.")
+            return False
+        source_config = deepcopy(self._current_tab()["config"]) if self._current_tab() else _load_user_config()
+        self._tabs.append({
+            "id": uuid4().hex[:10],
+            "name": f"Config {len(self._tabs) + 1}",
+            "enabled": True,
+            "config": source_config,
+        })
+        self._current_index = len(self._tabs) - 1
+        self.tabsChanged.emit()
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+        self._set_message("")
+        return True
+
+    @Slot(int)
+    def selectTab(self, index):
+        if not 0 <= index < len(self._tabs) or index == self._current_index:
+            return
+        self._current_index = index
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+
+    @Slot(int)
+    def closeTab(self, index):
+        if not 0 <= index < len(self._tabs):
+            return
+        self._tabs.pop(index)
+        if not self._tabs:
+            self._current_index = -1
+        elif self._current_index >= len(self._tabs):
+            self._current_index = len(self._tabs) - 1
+        elif index < self._current_index:
+            self._current_index -= 1
+        self.tabsChanged.emit()
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+
+    @Slot()
+    def clearTabs(self):
+        if not self._tabs:
+            return
+        self._tabs = []
+        self._current_index = -1
+        self.tabsChanged.emit()
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+        self._set_message("All workspace configurations were removed.")
+
+    @Slot(int, int, result=bool)
+    def moveTab(self, from_index, to_index):
+        if (
+            not 0 <= from_index < len(self._tabs)
+            or not 0 <= to_index < len(self._tabs)
+            or from_index == to_index
+        ):
+            return False
+
+        tab = self._tabs.pop(from_index)
+        self._tabs.insert(to_index, tab)
+        if self._current_index == from_index:
+            self._current_index = to_index
+        elif from_index < self._current_index <= to_index:
+            self._current_index -= 1
+        elif to_index <= self._current_index < from_index:
+            self._current_index += 1
+
+        self.tabsChanged.emit()
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+        self._set_message("")
+        return True
+
+    @Slot(str)
+    def setCurrentName(self, name):
+        tab = self._current_tab()
+        normalized = name.strip()
+        if not tab or not normalized or normalized == tab["name"]:
+            return
+        tab["name"] = normalized
+        self._emit_tab_update()
+
+    @Slot(bool)
+    def setCurrentEnabled(self, enabled):
+        tab = self._current_tab()
+        if not tab or tab["enabled"] == bool(enabled):
+            return
+        tab["enabled"] = bool(enabled)
+        self._emit_tab_update()
+
+    def _set_value(self, key, value):
+        tab = self._current_tab()
+        if not tab or not tab["enabled"] or key not in tab["config"]:
+            return
+        if tab["config"][key] != value:
+            tab["config"][key] = value
+            self.currentConfigChanged.emit()
+
+    @Slot(str, str)
+    def setStringValue(self, key, value):
+        self._set_value(key, str(value))
+
+    @Slot(str, int)
+    def setIntValue(self, key, value):
+        self._set_value(key, int(value))
+
+    @Slot(str, float)
+    def setFloatValue(self, key, value):
+        self._set_value(key, float(value))
+
+    @Slot(str, bool)
+    def setBoolValue(self, key, value):
+        self._set_value(key, bool(value))
+
+    @Slot(str, str)
+    def setStringListValue(self, key, csv_value):
+        values = [value.strip() for value in csv_value.split(",") if value.strip()]
+        self._set_value(key, values)
+
+    @Slot(str, str)
+    def setIntListValue(self, key, csv_value):
+        try:
+            values = [int(value.strip()) for value in csv_value.split(",") if value.strip()]
+        except ValueError:
+            self._set_message(f"Invalid integer list for {key}.")
+            return
+        self._set_value(key, values)
+        self._set_message("")
+
+    @Slot(str, bool)
+    def setModeEnabled(self, mode, enabled):
+        tab = self._current_tab()
+        if not tab or not tab["enabled"] or mode not in PIPELINE_MODE_ORDER:
+            return
+        current_modes = tab["config"].get("mode", ["all"])
+        modes = set(PIPELINE_MODE_ORDER if "all" in current_modes else current_modes)
+        if enabled:
+            modes.add(mode)
+        else:
+            modes.discard(mode)
+        if not modes:
+            self._set_message("At least one pipeline stage must remain enabled.")
+            self.currentConfigChanged.emit()
+            return
+        tab["config"]["mode"] = [item for item in PIPELINE_MODE_ORDER if item in modes]
+        self.currentConfigChanged.emit()
+        self._set_message("")
+
+    @Slot()
+    def resetCurrentFromUserConfig(self):
+        tab = self._current_tab()
+        if not tab or not tab["enabled"]:
+            return
+        tab["config"] = _load_user_config()
+        self.currentConfigChanged.emit()
+        self._set_message("Selected tab was reset from usr_config.py.")
+
+    @Slot("QVariantList", bool, result=bool)
+    def importRunConfigs(self, run_paths, allow_overwrite=False):
+        run_paths = list(run_paths or [])
+        if not run_paths:
+            self._set_message("Select at least one run to load.")
+            return False
+        if len(run_paths) > MAX_EXPERIMENT_QUEUE_SIZE:
+            self._set_message(
+                f"At most {MAX_EXPERIMENT_QUEUE_SIZE} run configurations can be loaded at once."
+            )
+            return False
+
+        imported_tabs = []
+        base_config = _load_user_config()
+        try:
+            for value in run_paths:
+                run_path = Path(value)
+                resolved_run = run_path.resolve(strict=True)
+                if (
+                    resolved_run.parent != self._runs_root
+                    or not resolved_run.is_dir()
+                    or run_path.is_symlink()
+                ):
+                    raise ValueError(f"Invalid run directory: {run_path}")
+                config_path = resolved_run / CONFIG_SNAPSHOT_FILENAME
+                with config_path.open(encoding="utf-8") as input_file:
+                    saved_config = json.load(input_file)
+                if not isinstance(saved_config, dict):
+                    raise TypeError(f"Run config must be a JSON object: {config_path}")
+                complete_config = deepcopy(base_config)
+                complete_config.update(saved_config)
+                imported_tabs.append({
+                    "id": uuid4().hex[:10],
+                    "name": resolved_run.name,
+                    "enabled": True,
+                    "config": complete_config,
+                })
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+            self._set_message(f"Could not load run configuration: {error}")
+            return False
+
+        overflow = len(self._tabs) + len(imported_tabs) - MAX_EXPERIMENT_QUEUE_SIZE
+        if overflow > 0 and not allow_overwrite:
+            self._set_message(
+                f"Loading these runs requires replacing the last {overflow} workspace configuration(s)."
+            )
+            return False
+        if overflow > len(self._tabs):
+            self._set_message("The selected run configurations cannot fit in the workspace.")
+            return False
+
+        if overflow > 0:
+            del self._tabs[-overflow:]
+        self._tabs.extend(imported_tabs)
+        self._current_index = len(self._tabs) - 1
+        self.tabsChanged.emit()
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+        self._set_message(f"Loaded {len(imported_tabs)} run configuration(s).")
+        return True
+
+    def enabled_config_paths(self):
+        root = Path(QUEUE_CONFIGS_ROOT)
+        paths = []
+        for tab in self._tabs:
+            if not tab["enabled"]:
+                continue
+            path = root / f"{_safe_filename(tab['name'])}_{tab['id']}.json"
+            save_run_config(path, deepcopy(tab["config"]))
+            paths.append(str(path))
+        return paths
+
+    def enabled_run_plans(self):
+        plans = []
+        for tab in self._tabs:
+            if not tab["enabled"]:
+                continue
+            configured_modes = tab["config"].get("mode", ["all"])
+            modes = (
+                list(PIPELINE_MODE_ORDER)
+                if "all" in configured_modes
+                else [mode for mode in PIPELINE_MODE_ORDER if mode in configured_modes]
+            )
+            plans.append({
+                "name": tab["name"],
+                "modes": modes,
+                "epochs": max(1, int(tab["config"].get("epochs", 1))),
+            })
+        return plans

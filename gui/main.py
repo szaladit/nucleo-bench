@@ -1,0 +1,87 @@
+import os
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
+from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQuickControls2 import QQuickStyle
+
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from gui.backend.config_controller import ConfigController
+from gui.backend.compare_controller import CompareController
+from gui.backend.comparison_list_model import ComparisonListModel
+from gui.backend.diagnostics_controller import DiagnosticsController
+from gui.backend.gui_controller import GuiController
+from gui.backend.log_model import LogModel
+from gui.backend.prediction_controller import PredictionController
+from gui.backend.queue_controller import QueueController
+from gui.backend.run_list_model import RunListModel
+from gui.backend.run_evaluation_controller import RunEvaluationController
+from gui.backend.test_controller import TestController
+
+
+def configure_application_font(app):
+    windows_font = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "segoeui.ttf"
+    if windows_font.is_file():
+        font_id = QFontDatabase.addApplicationFont(str(windows_font))
+        families = QFontDatabase.applicationFontFamilies(font_id)
+        if families:
+            app.setFont(QFont(families[0], 10))
+
+
+def main():
+    QQuickStyle.setStyle("Basic")
+    app = QGuiApplication(sys.argv)
+    app.setOrganizationName("NucleoBench")
+    app.setApplicationName("NucleoBench")
+    configure_application_font(app)
+    app.setWindowIcon(QIcon(str(ROOT_DIR / "gui" / "assets" / "logo.png")))
+
+    gui_controller = GuiController()
+    config_controller = ConfigController()
+    run_model = RunListModel()
+    log_model = LogModel()
+    queue_controller = QueueController(config_controller, log_model)
+    compare_controller = CompareController()
+    test_controller = TestController()
+    prediction_controller = PredictionController()
+    run_evaluation_controller = RunEvaluationController()
+    diagnostics_controller = DiagnosticsController()
+    comparison_model = ComparisonListModel()
+    app.aboutToQuit.connect(queue_controller.shutdown)
+    app.aboutToQuit.connect(compare_controller.shutdown)
+    app.aboutToQuit.connect(test_controller.shutdown)
+    app.aboutToQuit.connect(prediction_controller.shutdown)
+    app.aboutToQuit.connect(diagnostics_controller.shutdown)
+    compare_controller.comparisonCompleted.connect(comparison_model.refresh)
+    compare_controller.comparisonCompleted.connect(lambda: gui_controller.navigate(3))
+    test_controller.executionCompleted.connect(lambda succeeded: run_model.refresh() if succeeded else None)
+
+    engine = QQmlApplicationEngine()
+    context = engine.rootContext()
+    context.setContextProperty("guiController", gui_controller)
+    context.setContextProperty("configController", config_controller)
+    context.setContextProperty("runModel", run_model)
+    context.setContextProperty("logModel", log_model)
+    context.setContextProperty("queueController", queue_controller)
+    context.setContextProperty("compareController", compare_controller)
+    context.setContextProperty("testController", test_controller)
+    context.setContextProperty("predictionController", prediction_controller)
+    context.setContextProperty("runEvaluationController", run_evaluation_controller)
+    context.setContextProperty("diagnosticsController", diagnostics_controller)
+    context.setContextProperty("comparisonModel", comparison_model)
+
+    qml_path = ROOT_DIR / "gui" / "qml" / "Main.qml"
+    engine.load(QUrl.fromLocalFile(str(qml_path)))
+    if not engine.rootObjects():
+        return 1
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,6 +1,8 @@
 # Project identity used by exported inference releases.
 PROJECT_NAME = "NucleoBench"
 PROJECT_VERSION = "Vx.y"  # Replace with the concrete version, for example "V1.0", on a release branch.
+PROJECT_AUTHOR = "Szaládi Tamás"
+PROJECT_BUILD_DATE = "2026-09-16"  # Update when preparing a new application build or release.
 RELEASE_NAME_PREFIX = f"{PROJECT_NAME}{PROJECT_VERSION}"
 
 # Compact run naming metadata. Run folders use:

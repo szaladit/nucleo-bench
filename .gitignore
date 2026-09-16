@@ -39,13 +39,12 @@ logs/
 *.log
 generated_files/*
 !generated_files/.gitkeep
-!generated_files/runs/
-generated_files/runs/*
-!generated_files/runs/.gitkeep
+# Keep every direct generated-files root folder, but ignore its contents.
+!generated_files/*/
+generated_files/*/*
+!generated_files/*/.gitkeep
 results/
 runs/
-!generated_files/runs/
-!generated_files/runs/.gitkeep
 checkpoints/
 experiments/
 

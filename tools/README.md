@@ -2,6 +2,31 @@
 
 Ezek a segedscriptek a kiserletek utolagos elemzesere, ujraertekelesere es riportolasara vannak. A parancsokat a repo gyokerebol erdemes futtatni.
 
+## `run_queue.py`
+
+Cel: az `usr_config.py` aktualis allapotabol teljes konfiguraciopillanatkepeket ment, majd ezek kozul legfeljebb ot pipeline-futast hajt vegre egymas utan. A queue nem modosit epoch-, batch size-, learning rate- vagy mas training budget beallitast.
+
+Allitsd be az elso futast az `usr_config.py` fajlban, majd mentsd el:
+
+```powershell
+py tools\run_queue.py --create-template config1
+```
+
+Ez az aktualis teljes `CONFIG` szotarat a `generated_files/queues/config/config1.json` fajlba menti. Ezutan allitsd at az `usr_config.py` fajlt, es ments tovabbi pillanatkepeket:
+
+```powershell
+py tools\run_queue.py --create-template config2
+py tools\run_queue.py --create-template config3
+```
+
+A kivalasztott konfiguraciok egyetlen paranccsal, a megadott sorrendben futtathatok:
+
+```powershell
+py tools\run_queue.py config1 config2 config3
+```
+
+A runok szekvencialisan futnak, es mindegyik pontosan ugyanolyan onallo mappat kap a `generated_files/runs` alatt, mintha manualisan inditottuk volna el. A `generated_files/queues/<queue_id>` mappa csak a konnyu queue-metaadatokat tartalmazza: a kivalasztott teljes konfiguraciokat tartalmazo, befagyasztott `queue.json` futasi tervet es a GUI altal visszatoltheto `status.json` allapotot. Modell, checkpoint vagy metrika nem duplikalodik benne. Alapertelmezetten az elso hiba megallitja a sort, a meg hatralevo runok `skipped` allapotot kapnak.
+
 ## `setup/setup_environment.py`
 
 Cel: elso futas elott ellenorzi a Python kornyezetet, a fontos fuggosegeket, a PyTorch/CUDA allapotot, a hardverkapacitast es a projekt alapmappait.

@@ -42,10 +42,18 @@ POSTPROCESSING_CODE_BY_MODEL = {
 DATASET_ROOT = "datasets/raw_datasets"
 PREPROCESSED_ROOT = "generated_files/preprocessed_dataset"
 RUNS_ROOT = "generated_files/runs"
+QUEUES_ROOT = "generated_files/queues"
+QUEUE_CONFIGS_ROOT = f"{QUEUES_ROOT}/config"
 COMPARISONS_ROOT = "generated_files/compared_runs"
 PREDICTIONS_ROOT = "generated_files/predictions"
 RELEASES_ROOT = "generated_files/releases"
 PREDICTION_NAME_PREFIX = "Prediction"
+
+# A queue only schedules complete user-provided configs; it never adjusts
+# training budgets between runs.
+MAX_EXPERIMENT_QUEUE_SIZE = 5
+EXPERIMENT_QUEUE_DEFINITION_FILENAME = "queue.json"
+EXPERIMENT_QUEUE_STATUS_FILENAME = "status.json"
 
 # Standard artifact filenames inside a run directory.
 CONFIG_SNAPSHOT_FILENAME = "config.json"

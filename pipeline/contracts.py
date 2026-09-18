@@ -10,7 +10,7 @@ class PredictionRecord:
 
     index: int
     probability_map: np.ndarray
-    target_mask: np.ndarray
+    target_mask: Optional[np.ndarray] = None
     instance_target: Optional[np.ndarray] = None
     distance_map: Optional[np.ndarray] = None
 
@@ -33,4 +33,3 @@ class EvaluationResult:
     threshold_selection_metric: str
     output_role: str
     threshold_search_rows: List[Dict[str, Any]] = field(default_factory=list)
-

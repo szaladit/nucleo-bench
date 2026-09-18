@@ -17,12 +17,14 @@ if str(ROOT_DIR) not in sys.path:
 from config import CONFIG
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from models.model_factory import create_model
-from pipeline.postprocessing.instance_extraction import probability_to_instances
+from pipeline.contracts import PredictionRecord
+from pipeline.postprocessing.postprocessor import (
+    get_postprocessor,
+    resolve_postprocessing_name,
+)
 from config.sys_config import (
     CHECKPOINT_FILENAME,
     CONFIG_SNAPSHOT_FILENAME,
-    INSTANCE_MARKER_THRESHOLD,
-    INSTANCE_MIN_SIZE,
     PREDICTION_NAME_PREFIX,
     PREDICTIONS_ROOT,
     RUNS_ROOT,
@@ -87,8 +89,10 @@ def default_output_dir(run_dir):
 
 
 def load_run_config(run_dir):
+    saved_config = read_json_if_exists(run_dir / CONFIG_SNAPSHOT_FILENAME)
     config = dict(CONFIG)
-    config.update(read_json_if_exists(run_dir / CONFIG_SNAPSHOT_FILENAME))
+    config.update(saved_config)
+    config["postprocessing"] = resolve_postprocessing_name(saved_config)
     return config
 
 
@@ -225,26 +229,13 @@ def predict_tiled_image(model, image, device, tile_size, stride, batch_size):
     return probability, distance
 
 
-def build_instance_mask(probability, distance, threshold, config):
-    min_area = int(config.get("instance_min_size", INSTANCE_MIN_SIZE))
-
-    if distance is None:
-        return probability_to_instances(
-            probability,
-            threshold,
-            method="connected_components",
-            min_area=min_area,
-        )
-
-    marker_threshold = float(config.get("instance_marker_threshold", INSTANCE_MARKER_THRESHOLD))
-    return probability_to_instances(
-        probability,
-        threshold,
-        method="watershed",
+def postprocess_inference(probability, distance, threshold, config):
+    record = PredictionRecord(
+        index=0,
+        probability_map=probability,
         distance_map=distance,
-        marker_threshold=marker_threshold,
-        min_area=min_area,
     )
+    return get_postprocessor(config).process(record, threshold, config)
 
 
 def colorize_instance_mask(instance_mask):
@@ -297,8 +288,17 @@ def safe_stem(path, root=None):
     return path.stem
 
 
-def save_prediction_outputs(output_dir, stem, image, probability, distance, instance_mask, threshold, metadata):
-    semantic_mask = (probability > threshold).astype(np.uint8) * 255
+def save_prediction_outputs(
+    output_dir,
+    stem,
+    image,
+    probability,
+    distance,
+    semantic_mask,
+    instance_mask,
+    metadata,
+):
+    semantic_mask = np.asarray(semantic_mask, dtype=np.uint8) * 255
     probability_image = np.clip(probability * 255, 0, 255).astype(np.uint8)
 
     output_paths = {
@@ -398,7 +398,7 @@ def main():
     print("Output directory:", os.path.normpath(output_dir))
     print()
 
-    postprocessing = "watershed" if config["model"] == "distancemap_unet" else "connected_components"
+    postprocessing = resolve_postprocessing_name(config)
     summary_settings = {
         "model": config["model"],
         "threshold": threshold,
@@ -414,7 +414,8 @@ def main():
     for index, image_path in enumerate(image_paths, start=1):
         image = load_rgb_image(image_path)
         probability, distance = predict_image(model, image, device, config, use_tiling)
-        instance_mask = build_instance_mask(probability, distance, threshold, config)
+        processed = postprocess_inference(probability, distance, threshold, config)
+        instance_mask = processed.instance_mask
         stem = safe_stem(image_path, root=input_path if input_path.is_dir() else None)
         image_result = {
             "source_image": os.path.normpath(str(image_path)),
@@ -432,8 +433,8 @@ def main():
             image,
             probability,
             distance,
+            processed.semantic_mask,
             instance_mask,
-            threshold,
             metadata,
         )
         results.append(image_result)

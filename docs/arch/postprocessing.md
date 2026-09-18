@@ -25,9 +25,11 @@ The semantic threshold is selected during evaluation by adaptive threshold searc
 
 ## Current Methods
 
+The component is selected explicitly by the run's `postprocessing` configuration. The same saved selection is reused by eval, test, prediction, and exported inference releases. For backward compatibility, older configs without this field use the historical default for their model.
+
 ### Connected Components
 
-Used for semantic-only models such as `unet`.
+Usually paired with semantic-only models such as `unet`, but it is not hard-coded to a model name.
 
 ```text
 probability map
@@ -42,7 +44,7 @@ This gives a simple instance interpretation of a binary U-Net prediction. It can
 
 ### Watershed
 
-Used for `distancemap_unet`.
+Usually paired with `distancemap_unet`. If a learned distance map is available it is used for marker extraction; otherwise watershed derives markers from the binary foreground distance transform.
 
 ```text
 probability map + distance map
@@ -60,14 +62,17 @@ This can split touching nuclei more effectively, but it introduces postprocessin
 - `pipeline/postprocessing/thresholding.py`: converts probability maps into binary masks.
 - `pipeline/postprocessing/connected_components.py`: connected-component instance extraction and relabeling.
 - `pipeline/postprocessing/watershed.py`: watershed-based instance extraction.
-- `pipeline/postprocessing/instance_extraction.py`: method selection wrapper for connected components and watershed.
-- `pipeline/evaluation/evaluator.py`: uses the shared postprocessing API to derive instance masks for metrics.
+- `pipeline/postprocessing/instance_extraction.py`: low-level method dispatch for connected components and watershed.
+- `pipeline/postprocessing/postprocessor.py`: component contract, registry, configuration resolution, and normalized semantic/instance output.
+- `pipeline/evaluation/service.py`: resolves the configured component once for eval or test.
+- `pipeline/evaluation/scoring.py`: applies that component before metric calculation.
+- `tools/predict.py`: applies the same component to unannotated inference images.
 
-The shared `pipeline/postprocessing/` package is the intended reuse point for both benchmark evaluation and the future inference tool, so they cannot drift apart.
+The shared `pipeline/postprocessing/` package is the reuse point for benchmark evaluation, test, and inference, so their mask-generation behavior cannot drift apart.
 
 ## Benchmark Interpretation
 
-A model comparison includes postprocessing:
+A model comparison includes the explicitly configured postprocessing component. Typical defaults are:
 
 ```text
 U-Net + optimized semantic threshold + connected components
@@ -75,7 +80,16 @@ vs
 DistanceMap U-Net + optimized semantic threshold + watershed
 ```
 
-Therefore the benchmark compares full segmentation pipelines. This is important for the thesis wording: a better AJI or PQ score may come from the model representation, the postprocessing strategy, or the interaction between both.
+Other combinations can be selected for controlled experiments, for example U-Net plus watershed. Therefore the benchmark compares full segmentation pipelines. This is important for the thesis wording: a better AJI or PQ score may come from the model representation, the postprocessing strategy, or the interaction between both.
+
+## Configuration
+
+- `postprocessing`: registry name (`connected_components` or `watershed`);
+- `instance_min_size`: removes smaller predicted instances;
+- `instance_marker_threshold`: marker threshold when watershed receives a learned distance map;
+- `watershed_distance_threshold_ratio`: fallback marker ratio when no learned distance map is present.
+
+Changing the component changes the final character of the run's pipeline code (`C` or `W`) independently of the model code.
 
 ## Release Considerations
 

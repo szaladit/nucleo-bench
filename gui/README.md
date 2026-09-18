@@ -25,6 +25,7 @@ python -m gui.main
 - bongeszoszeru fuleken legfeljebb ot, teljes konfiguracio szerkesztese;
 - konfiguracionkenti enable/disable allapot;
 - Preprocess, Train es Evaluation pipeline-szakaszok konfiguracionkenti kapcsolasa;
+- onallo Post-process pipeline-komponens valasztasa es parameterezese (`connected_components` vagy `watershed`);
 - az engedelyezett konfiguraciok automatikus mentese es szekvencialis queue-ba rendezese;
 - a queue inditasa kulon `QProcess` folyamatban;
 - elo terminalkimenet;

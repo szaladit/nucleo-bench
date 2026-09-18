@@ -15,6 +15,7 @@ from pipeline.preprocessing.service import (
     load_pipeline_dataset,
     run_preprocessing,
 )
+from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 from pipeline.training.service import TrainingService
 from pipeline.training.trainer import load_checkpoint
 from utils.run_paths import (
@@ -84,6 +85,7 @@ def build_run_summary(loss_stats, test_scores, config, eval_scores=None):
     summary["preprocessing_code"] = get_preprocessing_code(config)
     summary["model_code"] = get_model_code(config)
     summary["postprocessing_code"] = get_postprocessing_code(config)
+    summary["postprocessing"] = resolve_postprocessing_name(config)
     summary["model"] = config.get("model", "")
 
     metric_names = sorted({
@@ -228,6 +230,7 @@ class PipelineRunner:
         print("Split strategy:", self.config.get("split_strategy", "official"))
         print("Mode:", ", ".join(modes))
         print("Model:", self.config["model"])
+        print("Postprocessing:", resolve_postprocessing_name(self.config))
         print("Run output:", self.output_paths["run_dir"])
         if "train" in modes or "eval" in modes:
             print_evaluation_metric_info()

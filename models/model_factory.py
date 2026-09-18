@@ -7,7 +7,6 @@ from models.unet import UNet
 @dataclass(frozen=True)
 class ModelCapabilities:
     requires_instance_targets: bool
-    instance_postprocessor: str
     provides_distance_map: bool = False
 
 
@@ -22,7 +21,6 @@ MODEL_REGISTRY = {
         model_class=DistanceMapUNet,
         capabilities=ModelCapabilities(
             requires_instance_targets=True,
-            instance_postprocessor="watershed",
             provides_distance_map=True,
         ),
     ),
@@ -30,7 +28,6 @@ MODEL_REGISTRY = {
         model_class=UNet,
         capabilities=ModelCapabilities(
             requires_instance_targets=False,
-            instance_postprocessor="connected_components",
         ),
     ),
 }

@@ -18,6 +18,12 @@ CONFIG = {
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
     "distance_loss_weight": 1.0,  # Weight of the auxiliary distance-map MSE loss used by distancemap_unet.
 
+    # postprocessing settings
+    "postprocessing": "watershed",  # Instance extraction component. Available: connected_components, watershed.
+    "instance_min_size": 8,  # Removes predicted instances smaller than this many pixels. Use 0 to disable filtering.
+    "instance_marker_threshold": 0.35,  # Marker threshold used by watershed when the model provides a distance map.
+    "watershed_distance_threshold_ratio": 0.4,  # Marker ratio used by watershed when no learned distance map is available.
+
     # training settings
     "train_dataset": "consep",  # Dataset used for model training. Available: all_dataset, consep, monuseg, monusac, cpm17, pannuke, lizard, nuinsseg.
     "epochs": 1,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.

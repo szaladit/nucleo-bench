@@ -25,7 +25,7 @@ def evaluate_threshold_if_needed(
     threshold,
     metric_names,
     visual_metric,
-    capabilities,
+    postprocessor,
     config,
     progress_state=None,
 ):
@@ -36,7 +36,7 @@ def evaluate_threshold_if_needed(
             threshold,
             metric_names,
             visual_metric,
-            capabilities,
+            postprocessor,
             config,
             include_instance_metrics=False,
             progress_state=progress_state,
@@ -48,7 +48,7 @@ def select_best_threshold(
     prediction_records,
     metric_names,
     visual_metric,
-    capabilities,
+    postprocessor,
     config,
 ):
     low = THRESHOLD_SEARCH_MIN
@@ -67,7 +67,7 @@ def select_best_threshold(
         low,
         metric_names,
         visual_metric,
-        capabilities,
+        postprocessor,
         config,
         progress_state,
     )
@@ -77,7 +77,7 @@ def select_best_threshold(
         high,
         metric_names,
         visual_metric,
-        capabilities,
+        postprocessor,
         config,
         progress_state,
     )
@@ -94,7 +94,7 @@ def select_best_threshold(
                 threshold,
                 metric_names,
                 visual_metric,
-                capabilities,
+                postprocessor,
                 config,
                 progress_state,
             )
@@ -124,4 +124,3 @@ def summarize_threshold_search(evaluated_thresholds, metric_names):
             row[f"{name}_mean"] = np.mean(metric_scores) if metric_scores else ""
         rows.append(row)
     return rows
-

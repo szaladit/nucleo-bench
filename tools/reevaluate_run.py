@@ -13,6 +13,7 @@ if str(ROOT_DIR) not in sys.path:
 from config import CONFIG
 from config.sys_config import GENERATED_SPLIT_RATIOS, GENERATED_SPLIT_SEED
 from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
+from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 from pipeline.runner import (
     PipelineRunner,
     build_run_summary,
@@ -54,8 +55,10 @@ def load_run_config(run_dir):
     if not config_path.exists():
         raise FileNotFoundError(f"Run config snapshot not found: {config_path}")
 
+    saved_config = read_json(config_path)
     config = dict(CONFIG)
-    config.update(read_json(config_path))
+    config.update(saved_config)
+    config["postprocessing"] = resolve_postprocessing_name(saved_config)
     config["mode"] = ["eval"]
     config.setdefault("split_strategy", "official")
     config.setdefault("split_ratios", dict(GENERATED_SPLIT_RATIOS))

@@ -60,7 +60,7 @@ graph TB
     main --> run_paths[Run Paths]
 ```
 
-`config/usr_config.py` is the user-facing control surface for experiment choices. `config/sys_config.py` stores rarely changed system defaults such as artifact filenames, generated split policy, threshold-search defaults, and postprocessing defaults. Pipeline modules receive concrete values and objects from `main.py` rather than reading user configuration independently.
+`config/usr_config.py` is the user-facing control surface for experiment choices, including the independent `postprocessing` component and its parameters. `config/sys_config.py` stores rarely changed system defaults such as artifact filenames, generated split policy, threshold-search defaults, and backward-compatible postprocessing defaults. Pipeline modules receive concrete values and objects from `main.py` rather than reading user configuration independently.
 
 The `official` strategy preserves native roles: PanNuke fold1/fold2/fold3 become train/eval/test, while ConSep and CPM17 retain their native test folder and split only native training data for eval. The `generated` strategy recombines all native roles per source dataset and deterministically creates group-aware 70/15/15 roles with seed 42. Unsplit datasets use the same 70/15/15 mechanism as the official fallback.
 

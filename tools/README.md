@@ -128,7 +128,7 @@ Kimenet: alapertelmezetten `generated_files/predictions/Prediction_<timestamp>` 
 - `metadata/`
 - `prediction_summary.json`
 
-Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A `prediction_summary.json` a kozos inference beallitasokat egyszer, `settings` alatt tarolja, a `results` lista pedig csak a kepenkent valtozo adatokat tartalmazza. A postprocessing ugyanazt a kozos `pipeline/postprocessing/` API-t hasznalja, mint az evaluator.
+Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A `prediction_summary.json` a kozos inference beallitasokat egyszer, `settings` alatt tarolja, a `results` lista pedig csak a kepenkent valtozo adatokat tartalmazza. A postprocessing a run konfiguraciojaban mentett onallo komponenst hasznalja ugyanazon a `pipeline/postprocessing/` registryn keresztul, mint az eval es a test.
 
 ## `reevaluate_run.py`
 

@@ -33,10 +33,14 @@ MODEL_CODE_BY_MODEL = {
     "distancemap_unet": "D",
     "cellvit": "C",
 }
-POSTPROCESSING_CODE_BY_MODEL = {
-    "unet": "C",
-    "distancemap_unet": "W",
-    "cellvit": "C",
+POSTPROCESSING_CODE_BY_NAME = {
+    "connected_components": "C",
+    "watershed": "W",
+}
+DEFAULT_POSTPROCESSING_BY_MODEL = {
+    "unet": "connected_components",
+    "distancemap_unet": "watershed",
+    "cellvit": "connected_components",
 }
 
 # Root directories used by the pipeline. These are system-level locations, not
@@ -99,10 +103,11 @@ THRESHOLD_SEARCH_MAX = 1.0
 THRESHOLD_SEARCH_DEPTH = 4
 THRESHOLD_SELECTION_METRIC = "dice"
 
-# Default instance postprocessing parameters. These can still be overridden from
-# a saved run config if needed, but they are intentionally hidden from usr_config.py.
+# Backward-compatible instance postprocessing defaults. New runs persist these
+# values in their user configuration so eval, test, and prediction stay aligned.
 INSTANCE_MARKER_THRESHOLD = 0.35
 INSTANCE_MIN_SIZE = 8
+WATERSHED_DISTANCE_THRESHOLD_RATIO = 0.4
 
 # Default plot output directory inside a run.
 PLOTS_DIRNAME = "plots"

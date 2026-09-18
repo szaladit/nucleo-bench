@@ -29,6 +29,7 @@ from pipeline.runner import (
     create_run_plots,
     save_json,
 )
+from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 from pipeline.training.trainer import load_checkpoint
 from tools.reevaluate_run import load_source_loss_stats
 from utils.run_paths import create_run_paths
@@ -61,8 +62,10 @@ def load_source_run(run_arg):
         if not path.exists():
             raise FileNotFoundError(f"Required source run artifact not found: {path}")
 
+    saved_config = read_json(config_path)
     config = dict(CONFIG)
-    config.update(read_json(config_path))
+    config.update(saved_config)
+    config["postprocessing"] = resolve_postprocessing_name(saved_config)
     config["mode"] = ["test"]
     config["tested_from_run"] = run_dir.name
     config.setdefault("split_strategy", "official")

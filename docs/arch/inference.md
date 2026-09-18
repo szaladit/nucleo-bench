@@ -47,11 +47,13 @@ If the saved run config has tiling enabled, inference uses tiled prediction with
 
 ## Postprocessing
 
-The inference tool uses the shared `pipeline/postprocessing/` package:
+The inference tool resolves the saved run's explicit `postprocessing` selection through the shared `pipeline/postprocessing/` registry:
 
-- `unet` style outputs use connected components;
-- `distancemap_unet` style outputs use watershed with the predicted distance map;
-- marker threshold and minimum instance size come from system defaults unless a saved config overrides them.
+- `connected_components` extracts instances from the thresholded semantic mask;
+- `watershed` uses a predicted distance map when available and a foreground distance transform otherwise;
+- marker threshold, fallback distance ratio, and minimum instance size come from the saved run config.
+
+Older run configs without an explicit selection retain their historical model-based default. New runs always save the component selection.
 
 This keeps benchmark evaluation and release inference aligned.
 

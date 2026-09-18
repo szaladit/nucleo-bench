@@ -30,6 +30,10 @@ graph LR
     checkpoint --> test
     checkpoint --> predict["tools/predict.py"]
 
+    postprocess_config["Postprocessor Registry + Config"] --> eval
+    postprocess_config --> test
+    postprocess_config --> predict
+
     train --> train_metrics["train_metrics.csv"]
     eval --> eval_metrics["eval_metrics.csv"]
     eval --> threshold_search["threshold_search.csv"]
@@ -70,9 +74,10 @@ graph TB
         e2["Load or reuse checkpoint"]
         e3["Predict masks"]
         e4["Search semantic threshold"]
-        e5["Compute eval metrics"]
-        e6["Save visual comparisons"]
-        e7["Save summary"]
+        e5["Apply configured postprocessor"]
+        e6["Compute eval metrics"]
+        e7["Save visual comparisons"]
+        e8["Save summary"]
     end
 
     subgraph X["Test"]
@@ -212,6 +217,6 @@ graph LR
 - `preprocess`, `train`, `eval`, and `test` should be independently runnable black boxes.
 - The interface between blocks should be explicit artifacts: datasets, checkpoints, metrics, summaries, and visual outputs.
 - Dataset cache reuse should be controlled by manifests rather than by implicit folder state.
-- A model architecture should be selected through configuration, not hard-coded into the training or evaluation stages.
+- Model architecture and postprocessing strategy should be selected independently through configuration, not hard-coded into training, evaluation, or prediction.
 - A run directory should contain enough information to understand and compare the experiment later.
 - Utility scripts belong in `tools/`; reusable pipeline logic belongs in package modules.

@@ -89,7 +89,9 @@ graph TB
 
 The current framework supports two local model baselines:
 
-- `unet`: semantic U-Net with connected-component instance extraction during evaluation;
-- `distancemap_unet`: U-Net-style model with a semantic branch and a distance-map branch, evaluated with watershed instance extraction.
+- `unet`: semantic U-Net, typically paired with connected-component instance extraction;
+- `distancemap_unet`: U-Net-style model with semantic and distance-map branches, typically paired with watershed.
+
+These are defaults rather than hard-coded pairs: postprocessing is an independent saved pipeline component.
 
 Both baselines can be compared through the same run contract. The first pilot benchmark therefore compares complete pipelines, not only neural network architectures.

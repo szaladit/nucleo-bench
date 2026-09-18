@@ -9,6 +9,9 @@ Item {
     property var cfg: configController.currentConfig
     property var datasetOptions: ["all_dataset", "consep", "monuseg", "monusac", "cpm17", "pannuke", "lizard", "nuinsseg"]
     property var modelOptions: ["distancemap_unet", "unet"]
+    property var postprocessingOptions: ["connected_components", "watershed"]
+    property var configuredModes: page.cfg.mode || []
+    property bool evaluationEnabled: configuredModes.indexOf("all") >= 0 || configuredModes.indexOf("eval") >= 0
 
     Dialog {
         id: clearConfigsDialog
@@ -285,6 +288,54 @@ Item {
 
                         ConfigSection {
                             Layout.fillWidth: true
+                            title: "Post-processing"
+                            ConfigRow {
+                                label: "Instance extraction"
+                                description: "Independent component used by eval, test and prediction"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    Layout.fillWidth: true
+                                    model: page.postprocessingOptions
+                                    currentIndex: Math.max(0, model.indexOf(page.cfg.postprocessing))
+                                    onActivated: configController.setStringValue("postprocessing", currentText)
+                                }
+                            }
+                            ConfigRow {
+                                label: "Minimum instance size"
+                                FormSpinBox {
+                                    Layout.fillWidth: true
+                                    from: 0
+                                    to: 100000
+                                    value: Number(page.cfg.instance_min_size ?? 8)
+                                    onValueModified: configController.setIntValue("instance_min_size", value)
+                                }
+                            }
+                            ConfigRow {
+                                label: "Marker threshold"
+                                description: "Watershed with a learned distance map"
+                                FormTextField {
+                                    Layout.fillWidth: true
+                                    text: String(page.cfg.instance_marker_threshold ?? 0.35)
+                                    enabled: page.cfg.postprocessing === "watershed"
+                                    validator: DoubleValidator { bottom: 0.0; top: 1.0 }
+                                    onEditingFinished: configController.setFloatValue("instance_marker_threshold", Number(text))
+                                }
+                            }
+                            ConfigRow {
+                                label: "Distance ratio"
+                                description: "Watershed fallback without a learned distance map"
+                                FormTextField {
+                                    Layout.fillWidth: true
+                                    text: String(page.cfg.watershed_distance_threshold_ratio ?? 0.4)
+                                    enabled: page.cfg.postprocessing === "watershed"
+                                    validator: DoubleValidator { bottom: 0.000001; top: 1.0 }
+                                    onEditingFinished: configController.setFloatValue("watershed_distance_threshold_ratio", Number(text))
+                                }
+                            }
+                        }
+
+                        ConfigSection {
+                            Layout.fillWidth: true
                             title: "Training"
                             ConfigRow {
                                 label: "Training dataset"
@@ -356,7 +407,17 @@ Item {
                 Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
                 PipelineBlock { Layout.fillWidth: true; title: "Train"; subtitle: "Model optimization and checkpoint creation"; modeKey: "train"; accentColor: Theme.accentBright }
                 Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
-                PipelineBlock { Layout.fillWidth: true; title: "Evaluation"; subtitle: "Threshold selection, postprocessing and metrics"; modeKey: "eval"; accentColor: Theme.green }
+                PipelineBlock {
+                    Layout.fillWidth: true
+                    title: "Post-process"
+                    subtitle: "Semantic thresholding and instance extraction"
+                    toggleable: false
+                    componentEnabled: page.evaluationEnabled
+                    componentValue: String(page.cfg.postprocessing || "model default")
+                    accentColor: Theme.amber
+                }
+                Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
+                PipelineBlock { Layout.fillWidth: true; title: "Evaluation"; subtitle: "Threshold selection and metric scoring"; modeKey: "eval"; accentColor: Theme.green }
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
                 RowLayout {

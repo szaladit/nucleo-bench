@@ -9,8 +9,13 @@ Rectangle {
     property string subtitle: ""
     property string modeKey: ""
     property color accentColor: Theme.accent
+    property bool toggleable: true
+    property bool componentEnabled: true
+    property string componentValue: ""
     property var configuredModes: configController.currentConfig.mode || []
-    property bool stageEnabled: configuredModes.indexOf("all") >= 0 || configuredModes.indexOf(modeKey) >= 0
+    property bool stageEnabled: toggleable
+        ? configuredModes.indexOf("all") >= 0 || configuredModes.indexOf(modeKey) >= 0
+        : componentEnabled
     implicitHeight: 82
     radius: Theme.radius
     color: stageEnabled ? Qt.rgba(accentColor.r, accentColor.g, accentColor.b, 0.12) : Theme.surfaceRaised
@@ -28,9 +33,15 @@ Rectangle {
             Text { text: root.subtitle; color: Theme.textSecondary; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         }
         Switch {
+            visible: root.toggleable
             checked: root.stageEnabled
             enabled: configController.currentEnabled && !queueController.running
             onClicked: configController.setModeEnabled(root.modeKey, checked)
+        }
+        StatusBadge {
+            visible: !root.toggleable
+            text: root.componentValue
+            tone: root.stageEnabled ? "active" : "neutral"
         }
     }
 }

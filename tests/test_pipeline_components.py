@@ -9,8 +9,14 @@ from models.model_factory import get_model_definition
 from pipeline.contracts import EvaluationResult, PredictionRecord, TrainingResult
 from pipeline.evaluation.service import EvaluationService
 from pipeline.evaluation.threshold_selection import select_best_threshold
-from pipeline.postprocessing.postprocessor import postprocess_prediction
+from pipeline.postprocessing.postprocessor import (
+    get_available_postprocessor_names,
+    get_postprocessor,
+    postprocess_prediction,
+    resolve_postprocessing_name,
+)
 from pipeline.runner import PipelineRunner
+from utils.run_paths import get_postprocessing_code
 from utils.project_header import HEADER_WIDTH, format_project_header, get_header_name
 
 
@@ -83,6 +89,7 @@ def build_output_paths(root):
 def build_config(model="unet"):
     return {
         "model": model,
+        "postprocessing": "connected_components",
         "eval_batch_size": 2,
         "train_batch_size": 2,
         "resource_sample_interval": 1,
@@ -100,15 +107,26 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertTrue(all(len(line) == HEADER_WIDTH for line in lines))
         self.assertIn("NucleoBenchVx.y", lines[1])
 
-    def test_model_capabilities_are_declared_by_registry(self):
+    def test_model_capabilities_are_declared_separately_from_postprocessing(self):
         unet = get_model_definition("unet").capabilities
         distance = get_model_definition("distancemap_unet").capabilities
 
         self.assertFalse(unet.requires_instance_targets)
-        self.assertEqual(unet.instance_postprocessor, "connected_components")
         self.assertTrue(distance.requires_instance_targets)
         self.assertTrue(distance.provides_distance_map)
-        self.assertEqual(distance.instance_postprocessor, "watershed")
+
+    def test_postprocessing_registry_and_legacy_defaults(self):
+        self.assertEqual(
+            get_available_postprocessor_names(),
+            ["connected_components", "watershed"],
+        )
+        self.assertEqual(resolve_postprocessing_name({"model": "unet"}), "connected_components")
+        self.assertEqual(resolve_postprocessing_name({"model": "distancemap_unet"}), "watershed")
+        self.assertEqual(
+            resolve_postprocessing_name({"model": "unet", "postprocessing": "watershed"}),
+            "watershed",
+        )
+        self.assertEqual(get_postprocessing_code({"model": "unet", "postprocessing": "watershed"}), "W")
 
     def test_postprocessor_produces_semantic_and_instance_masks(self):
         target = np.array([[1, 1], [0, 0]], dtype=np.uint8)
@@ -121,7 +139,7 @@ class PipelineComponentTests(unittest.TestCase):
         processed = postprocess_prediction(
             record,
             0.5,
-            get_model_definition("unet").capabilities,
+            get_postprocessor("connected_components"),
             build_config(),
         )
 
@@ -140,7 +158,7 @@ class PipelineComponentTests(unittest.TestCase):
             records,
             ["dice", "iou"],
             "dice",
-            get_model_definition("unet").capabilities,
+            get_postprocessor("connected_components"),
             build_config(),
         )
 

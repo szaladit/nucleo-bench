@@ -17,7 +17,9 @@ graph TB
     threshold --> fixed[Selected Fixed Threshold]
     probability --> fixed
     fixed --> semantic[Dice and IoU]
-    fixed --> instances[Connected Components or Watershed]
+    config[Saved Postprocessing Config] --> registry[Postprocessor Registry]
+    registry --> instances[Connected Components or Watershed]
+    fixed --> instances
     distance --> instances
     instances --> instance_metrics[AJI, PQ, SQ, DQ, TP, FP, FN]
     probability --> ranking[Rank Best and Worst Samples]
@@ -60,13 +62,15 @@ The prediction threshold converts model probabilities into binary masks. Visual 
 
 The model output is treated as a probability map after sigmoid activation. Eval performs an adaptive threshold search using mean Dice as the selection criterion. The selected threshold is then frozen for test evaluation, avoiding test-set threshold tuning. To keep search practical on large tiled datasets, it computes only semantic metrics; the full metric set is computed once at the selected threshold.
 
-Semantic-only models derive instance masks through connected components. Distance-map models derive instance masks through watershed using the semantic foreground and the predicted distance map. This means a comparison such as U-Net vs DistanceMap U-Net is really:
+Instance masks are created by the explicitly configured postprocessor rather than a model-name check. Connected components consumes the thresholded semantic mask. Watershed additionally uses the predicted distance map when one exists, and otherwise falls back to a distance transform of the foreground mask. Typical default comparisons are therefore:
 
 ```text
 U-Net + optimized semantic threshold + connected components
 vs
 DistanceMap U-Net + optimized semantic threshold + watershed
 ```
+
+Because model and postprocessor are separate configuration dimensions, controlled combinations such as U-Net plus watershed are also supported and receive a distinct pipeline code.
 
 ## Outputs
 

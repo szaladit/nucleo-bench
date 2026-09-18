@@ -65,7 +65,7 @@ def score_predictions(
     threshold,
     metric_names,
     visual_metric,
-    capabilities,
+    postprocessor,
     config,
     include_instance_metrics=True,
     progress_state=None,
@@ -79,9 +79,9 @@ def score_predictions(
         processed = postprocess_prediction(
             record,
             threshold,
-            capabilities,
+            postprocessor,
             config,
-            include_instances=include_instance_metrics,
+            include_instances=include_instance_metrics and record.instance_target is not None,
         )
         metric_values = compute_all_metrics(
             processed.semantic_mask,

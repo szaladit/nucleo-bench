@@ -13,6 +13,7 @@ from config.sys_config import (
     QUEUE_CONFIGS_ROOT,
     RUNS_ROOT,
 )
+from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 from tools.run_queue import save_run_config
 
 
@@ -288,6 +289,7 @@ class ConfigController(QObject):
                     raise TypeError(f"Run config must be a JSON object: {config_path}")
                 complete_config = deepcopy(base_config)
                 complete_config.update(saved_config)
+                complete_config["postprocessing"] = resolve_postprocessing_name(saved_config)
                 imported_tabs.append({
                     "id": uuid4().hex[:10],
                     "name": resolved_run.name,

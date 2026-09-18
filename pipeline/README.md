@@ -35,4 +35,4 @@ Evaluation is composed from separate services:
 inference -> threshold selection -> postprocessing -> metric scoring
 ```
 
-Eval selects the postprocessing threshold, while test calls the same service with that threshold fixed. Model-specific requirements and the default instance postprocessor are declared by the model registry instead of being selected through model-name checks in the runner.
+Eval selects the semantic threshold, while test calls the same service with that threshold fixed. The instance postprocessor is an explicit run configuration (`postprocessing`) resolved through the shared postprocessor registry. Eval, test, and standalone prediction all use that same registry. Older run configs without the field retain their historical model-based default.

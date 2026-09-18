@@ -36,6 +36,7 @@ class GuiTests(unittest.TestCase):
 
     def test_config_tabs_keep_independent_complete_configs(self):
         controller = ConfigController()
+        self.assertEqual(controller.currentConfig["postprocessing"], "watershed")
         controller.setIntValue("epochs", 3)
         self.assertTrue(controller.addTab())
         controller.setCurrentName("Long run")
@@ -211,6 +212,23 @@ class GuiTests(unittest.TestCase):
             self.assertEqual(
                 [tab["config"]["epochs"] for tab in controller._tabs[-3:]],
                 [100, 101, 102],
+            )
+
+    def test_imported_legacy_run_keeps_its_model_postprocessing_default(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            run_path = root / "legacy_unet"
+            run_path.mkdir()
+            (run_path / "config.json").write_text(
+                json.dumps({"model": "unet"}),
+                encoding="utf-8",
+            )
+
+            controller = ConfigController(runs_root=root)
+            self.assertTrue(controller.importRunConfigs([str(run_path)], False))
+            self.assertEqual(
+                controller.currentConfig["postprocessing"],
+                "connected_components",
             )
 
     def test_compare_controller_requires_exactly_two_runs(self):

@@ -16,7 +16,6 @@ from config.sys_config import (
     EVAL_RESOURCE_USAGE_FILENAME,
     EVAL_VISUALS_DIRNAME,
     MODEL_CODE_BY_MODEL,
-    POSTPROCESSING_CODE_BY_MODEL,
     PREPROCESSED_ROOT,
     PIPELINE_TYPE_BY_MODEL,
     RUNS_ROOT,
@@ -28,6 +27,7 @@ from config.sys_config import (
     TEST_RESOURCE_USAGE_FILENAME,
     TEST_VISUALS_DIRNAME,
 )
+from pipeline.postprocessing.postprocessor import get_postprocessor
 
 
 def get_dataset_code(dataset_name):
@@ -58,8 +58,10 @@ def get_preprocessing_code(config):
 
 
 def get_postprocessing_code(config):
-    model_name = config.get("model", "").lower()
-    return POSTPROCESSING_CODE_BY_MODEL.get(model_name, DEFAULT_POSTPROCESSING_CODE)
+    try:
+        return get_postprocessor(config).code
+    except ValueError:
+        return DEFAULT_POSTPROCESSING_CODE
 
 
 def get_pipeline_code(config):

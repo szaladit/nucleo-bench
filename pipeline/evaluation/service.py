@@ -1,5 +1,4 @@
 from config.sys_config import THRESHOLD_SELECTION_METRIC, VISUAL_SELECTION_METRIC
-from models.model_factory import get_model_definition
 from pipeline.contracts import EvaluationResult
 from pipeline.evaluation.inference import predict_dataset
 from pipeline.evaluation.metrics import METRIC_FUNCTIONS
@@ -16,6 +15,7 @@ from pipeline.evaluation.visual_samples import (
     save_selected_visuals,
     select_best_worst_samples,
 )
+from pipeline.postprocessing.postprocessor import get_postprocessor
 from utils.csv_logging import append_eval_metric_rows, append_threshold_search_rows
 from utils.progress import print_progress
 
@@ -43,7 +43,7 @@ class EvaluationService:
                 "Test requires the prediction threshold selected during evaluation."
             )
 
-        definition = get_model_definition(config)
+        postprocessor = get_postprocessor(config)
         metric_names = list(METRIC_FUNCTIONS.keys())
         phase_label = "Evaluation" if output_role == "eval" else "Test"
         monitor = self.resource_monitor_cls(
@@ -67,7 +67,7 @@ class EvaluationService:
                 prediction_records,
                 metric_names,
                 VISUAL_SELECTION_METRIC,
-                definition.capabilities,
+                postprocessor,
                 config,
             )
             print(
@@ -90,7 +90,7 @@ class EvaluationService:
             best_threshold,
             metric_names,
             VISUAL_SELECTION_METRIC,
-            definition.capabilities,
+            postprocessor,
             config,
             include_instance_metrics=True,
             progress_state=final_progress,

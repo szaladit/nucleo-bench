@@ -37,7 +37,7 @@ class TestController(ToolProcessController):
             return self._validation_error(str(error))
         self._result_path = ""
         self.resultChanged.emit()
-        return self._start_tool(["tools/test_run.py", str(run)])
+        return self._start_tool(["-m", "usecases.test", str(run)])
 
     def _handle_success(self, output):
         prefix = "Created run:"

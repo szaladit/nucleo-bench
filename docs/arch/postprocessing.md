@@ -64,9 +64,9 @@ This can split touching nuclei more effectively, but it introduces postprocessin
 - `pipeline/postprocessing/watershed.py`: watershed-based instance extraction.
 - `pipeline/postprocessing/instance_extraction.py`: low-level method dispatch for connected components and watershed.
 - `pipeline/postprocessing/postprocessor.py`: component contract, registry, configuration resolution, and normalized semantic/instance output.
-- `pipeline/evaluation/service.py`: resolves the configured component once for eval or test.
+- `pipeline/evaluation/main.py`: resolves the configured component once for eval or test.
 - `pipeline/evaluation/scoring.py`: applies that component before metric calculation.
-- `tools/predict.py`: applies the same component to unannotated inference images.
+- `usecases/predict.py`: applies the same component to unannotated inference images.
 
 The shared `pipeline/postprocessing/` package is the reuse point for benchmark evaluation, test, and inference, so their mask-generation behavior cannot drift apart.
 

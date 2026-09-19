@@ -24,8 +24,9 @@ python -m gui.main
 - modern dark munkafelület es oldalsavos navigacio;
 - bongeszoszeru fuleken legfeljebb ot, teljes konfiguracio szerkesztese;
 - konfiguracionkenti enable/disable allapot;
-- Preprocess, Train es Evaluation pipeline-szakaszok konfiguracionkenti kapcsolasa;
-- onallo Post-process pipeline-komponens valasztasa es parameterezese (`connected_components` vagy `watershed`);
+- Preprocessing, Training es Evaluation pipeline-szakaszok konfiguracionkenti kapcsolasa;
+- onallo Postprocessing pipeline-komponens valasztasa es parameterezese (`connected_components` vagy `watershed`);
+- a pipeline sorrendjet koveto konfiguracios kartyak, kartyankenti tematikus alcsoportokkal;
 - az engedelyezett konfiguraciok automatikus mentese es szekvencialis queue-ba rendezese;
 - a queue inditasa kulon `QProcess` folyamatban;
 - elo terminalkimenet;

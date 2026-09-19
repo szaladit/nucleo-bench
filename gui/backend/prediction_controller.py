@@ -62,7 +62,7 @@ class PredictionController(ToolProcessController):
         except (OSError, ValueError) as error:
             return self._validation_error(str(error))
 
-        arguments = ["tools/predict.py", str(run), "--input", str(input_value)]
+        arguments = ["-m", "usecases.predict", str(run), "--input", str(input_value)]
         if str(output_path).strip():
             output_value = self._local_path(output_path).resolve()
             arguments.extend(["--output-dir", str(output_value)])

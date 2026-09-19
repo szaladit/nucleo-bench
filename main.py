@@ -2,7 +2,6 @@ import sys
 
 from config import CONFIG
 from pipeline.runner import (
-    PipelineRunner,
     build_run_summary,
     create_pipeline_model,
     create_run_plots,
@@ -17,6 +16,9 @@ from pipeline.runner import (
     uses_instance_targets,
 )
 from pipeline.training.preflight import CudaMemoryError
+from usecases.train_eval import TrainEvaluationUseCase
+
+PipelineRunner = TrainEvaluationUseCase
 
 
 def main():

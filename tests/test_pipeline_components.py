@@ -6,8 +6,16 @@ import numpy as np
 import torch
 
 from models.model_factory import get_model_definition
-from pipeline.contracts import EvaluationResult, PredictionRecord, TrainingResult
-from pipeline.evaluation.service import EvaluationService
+from pipeline.contracts import (
+    DecodedPredictionArtifact,
+    EvaluationResult,
+    PredictionRecord,
+    RawPredictionArtifact,
+    TrainingResult,
+)
+from pipeline.decoding import create_decoder
+from pipeline.inference.runner import run_batch_inference
+from pipeline.evaluation.main import EvaluationService
 from pipeline.evaluation.threshold_selection import select_best_threshold
 from pipeline.postprocessing.postprocessor import (
     get_available_postprocessor_names,
@@ -16,6 +24,7 @@ from pipeline.postprocessing.postprocessor import (
     resolve_postprocessing_name,
 )
 from pipeline.runner import PipelineRunner
+from pipeline.tuning import ParameterSearch, SearchSpace
 from utils.run_paths import get_postprocessing_code
 from utils.project_header import HEADER_WIDTH, format_project_header, get_header_name
 
@@ -114,6 +123,33 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertFalse(unet.requires_instance_targets)
         self.assertTrue(distance.requires_instance_targets)
         self.assertTrue(distance.provides_distance_map)
+
+    def test_model_definition_selects_decoder_automatically(self):
+        self.assertEqual(create_decoder("unet").name, "unet")
+        self.assertEqual(create_decoder("distancemap_unet").name, "distance_unet")
+
+    def test_inference_keeps_logits_raw_until_decoder(self):
+        images = torch.ones((1, 3, 2, 2), dtype=torch.float32)
+        artifacts = run_batch_inference(TinyModel(), images, torch.device("cpu"))
+
+        self.assertIsInstance(artifacts[0], RawPredictionArtifact)
+        np.testing.assert_allclose(artifacts[0].outputs["nuclei_logits"], 10.0)
+        decoded = create_decoder("unet").decode(artifacts[0])
+        self.assertIsInstance(decoded, DecodedPredictionArtifact)
+        self.assertGreater(float(decoded.probability_map.min()), 0.99)
+
+    def test_generic_parameter_search_supports_multiple_parameters(self):
+        search = ParameterSearch(
+            SearchSpace({"threshold": [0.3, 0.5], "min_size": [0, 8]}),
+            lambda parameters: (
+                parameters["threshold"] - parameters["min_size"] / 100.0,
+                {},
+            ),
+        )
+
+        best, results = search.run()
+        self.assertEqual(best.parameters, {"threshold": 0.5, "min_size": 0})
+        self.assertEqual(len(results), 4)
 
     def test_postprocessing_registry_and_legacy_defaults(self):
         self.assertEqual(

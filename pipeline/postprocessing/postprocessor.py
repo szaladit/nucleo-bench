@@ -1,8 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
-
-import numpy as np
-
 from config.sys_config import (
     DEFAULT_POSTPROCESSING_BY_MODEL,
     INSTANCE_MARKER_THRESHOLD,
@@ -10,15 +6,12 @@ from config.sys_config import (
     POSTPROCESSING_CODE_BY_NAME,
     WATERSHED_DISTANCE_THRESHOLD_RATIO,
 )
-from pipeline.contracts import PredictionRecord
+from pipeline.contracts import PredictionRecord, SegmentationArtifact
 from pipeline.postprocessing.instance_extraction import probability_to_instances
 from pipeline.postprocessing.thresholding import probability_to_binary_mask
 
 
-@dataclass
-class PostprocessedPrediction:
-    semantic_mask: np.ndarray
-    instance_mask: Optional[np.ndarray] = None
+PostprocessedPrediction = SegmentationArtifact
 
 
 @dataclass(frozen=True)

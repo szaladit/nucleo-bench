@@ -132,3 +132,4 @@ def run_preprocessing(config, roles=("train", "eval", "test")):
     """Compatibility entry point for callers that do not need a run manifest."""
     PreprocessingService(config, {}, lambda data, path: None).run(roles)
 
+

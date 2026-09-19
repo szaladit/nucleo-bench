@@ -1,6 +1,6 @@
 """Backward-compatible facade for the shared evaluation service."""
 
-from pipeline.evaluation.service import EvaluationService, run_evaluation
+from pipeline.evaluation.main import EvaluationService, run_evaluation
 
 
 def evaluate(

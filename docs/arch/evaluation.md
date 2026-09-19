@@ -1,6 +1,6 @@
 # Evaluation Architecture
 
-The evaluator supports both eval and test, but they are intentionally separate operations. Normal experiment runs stop after eval; final test is launched explicitly for a selected run with `tools/test_run.py`.
+The evaluator supports both eval and test, but they are intentionally separate operations. Normal experiment runs stop after eval; final test is launched explicitly for a selected run with `python -m usecases.test`.
 
 ## Evaluation Flow
 

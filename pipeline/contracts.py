@@ -5,8 +5,36 @@ import numpy as np
 
 
 @dataclass
+class RawPredictionArtifact:
+    """Model-native outputs for one sample, before decoding or postprocessing."""
+
+    index: int
+    outputs: Dict[str, np.ndarray]
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class DecodedPredictionArtifact:
+    """Model output converted into a common, model-independent representation."""
+
+    index: int
+    probability_map: np.ndarray
+    distance_map: Optional[np.ndarray] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class SegmentationArtifact:
+    """Final semantic and optional instance segmentation for one sample."""
+
+    semantic_mask: np.ndarray
+    instance_mask: Optional[np.ndarray] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
 class PredictionRecord:
-    """One model prediction paired with the targets required for evaluation."""
+    """Compatibility evaluation record pairing a decoded prediction with targets."""
 
     index: int
     probability_map: np.ndarray

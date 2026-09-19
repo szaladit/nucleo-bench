@@ -35,12 +35,12 @@ Az elso argumentum a baseline, a masodik a candidate. A riport osszeveti a `summ
 
 Az eval automatikusan valaszt predikcios thresholdot a teljes `0.00-1.00` tartomanyban, adaptiv intervallum-szukito keresessel. A test mar ezt a rogzitett thresholdot hasznalja, igy a teszthalmaz nem vesz reszt a parameterhangolasban. A keresesi pontok a `threshold_search.csv`, az eval mintankenti eredmenyei az `eval_metrics.csv`, a test eredmenyei pedig a `test_metrics.csv` fajlba kerulnek.
 
-A post-processing onallo pipeline-komponens a `config/usr_config.py` fajlban. A `postprocessing` erteke `connected_components` vagy `watershed` lehet; ugyanaz a mentett valasztas fut az eval, test es prediction soran, es a pipeline-kod utolso karaktereben is megjelenik.
+A postprocessing onallo pipeline-komponens a `config/usr_config.py` fajlban. A `postprocessing` erteke `connected_components` vagy `watershed` lehet; ugyanaz a mentett valasztas fut az eval, test es prediction soran, es a pipeline-kod utolso karaktereben is megjelenik.
 
 A vegso test nem resze az `all` modnak. Egy kivalasztott, evalt mar tartalmazo runon kulon indithato:
 
 ```bash
-python tools/test_run.py 20260623_093713
+python -m usecases.test 20260623_093713
 ```
 
 ## Run ujraertekelese

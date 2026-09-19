@@ -1,0 +1,116 @@
+import time
+
+import numpy as np
+import torch
+
+from models.input_adapter import DEFAULT_INPUT_ADAPTER
+from models.output_adapter import DEFAULT_OUTPUT_ADAPTER
+from pipeline.contracts import PredictionRecord, RawPredictionArtifact
+from pipeline.decoding import create_decoder
+from utils.progress import format_elapsed, print_progress
+
+
+def iter_prediction_batches(dataset, batch_size):
+    batch_size = max(1, int(batch_size))
+    batch_items = []
+    batch_shape = None
+
+    def build_batch(items):
+        indices, images, _ = zip(*items)
+        return indices, torch.stack(images)
+
+    for index in range(len(dataset)):
+        image, mask = dataset[index]
+        image, mask = DEFAULT_INPUT_ADAPTER.prepare_sample(image, mask)
+        if batch_items and image.shape != batch_shape:
+            yield build_batch(batch_items)
+            batch_items = []
+        batch_shape = image.shape
+        batch_items.append((index, image, mask))
+        if len(batch_items) == batch_size:
+            yield build_batch(batch_items)
+            batch_items = []
+            batch_shape = None
+    if batch_items:
+        yield build_batch(batch_items)
+
+
+def run_batch_inference(model, images, device, indices=None, output_adapter=DEFAULT_OUTPUT_ADAPTER):
+    """Run only the model forward pass and retain model-native logits."""
+    model_output = model(images.to(device))
+    nuclei = output_adapter.get_nuclei_logits(model_output).detach().cpu().numpy()[:, 0]
+    distance_output = output_adapter.get_distance_logits(model_output)
+    distances = None
+    if distance_output is not None:
+        distances = distance_output.detach().cpu().numpy()[:, 0]
+
+    if indices is None:
+        indices = range(len(nuclei))
+    artifacts = []
+    for batch_index, index in enumerate(indices):
+        outputs = {"nuclei_logits": np.asarray(nuclei[batch_index])}
+        if distances is not None:
+            outputs["distance_logits"] = np.asarray(distances[batch_index])
+        artifacts.append(RawPredictionArtifact(index=int(index), outputs=outputs))
+    return artifacts
+
+
+def run_dataset_inference(
+    model,
+    dataset,
+    device,
+    batch_size,
+    phase_label,
+    monitor=None,
+    output_adapter=DEFAULT_OUTPUT_ADAPTER,
+):
+    """Produce raw prediction artifacts without decoding or using ground truth."""
+    model.eval()
+    artifacts = []
+    total_steps = len(dataset)
+    start_time = time.perf_counter()
+    print_progress(0, total_steps, prefix=phase_label, suffix="Elapsed Time: 0.0s")
+    with torch.no_grad():
+        for indices, images in iter_prediction_batches(dataset, batch_size):
+            artifacts.extend(
+                run_batch_inference(
+                    model,
+                    images,
+                    device,
+                    indices=indices,
+                    output_adapter=output_adapter,
+                )
+            )
+            if monitor is not None:
+                for index in indices:
+                    monitor.sample(index + 1)
+            print_progress(
+                indices[-1] + 1,
+                total_steps,
+                prefix=phase_label,
+                suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
+            )
+    return artifacts
+
+
+def decode_dataset_predictions(raw_artifacts, dataset, model_or_config):
+    """Decode cached raw outputs and attach targets only for evaluation."""
+    decoder = create_decoder(model_or_config)
+    records = []
+    for artifact in raw_artifacts:
+        decoded = decoder.decode(artifact)
+        image, target = dataset[artifact.index]
+        _, target = DEFAULT_INPUT_ADAPTER.prepare_sample(image, target)
+        instance_target = None
+        if hasattr(dataset, "load_instance_mask"):
+            instance_target = dataset.load_instance_mask(artifact.index)
+        records.append(
+            PredictionRecord(
+                index=decoded.index,
+                probability_map=decoded.probability_map,
+                target_mask=np.asarray(target.numpy()[0]),
+                instance_target=instance_target,
+                distance_map=decoded.distance_map,
+            )
+        )
+    return records

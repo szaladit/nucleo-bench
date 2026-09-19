@@ -83,7 +83,7 @@ Kimenet: alapertelmezetten `generated_files/releases/NucleoBenchV1_<timestamp>` 
 - `nucleo_core/model/config.json`
 - `nucleo_core/model/summary.json`, ha elerheto;
 - `nucleo_core/model/dataset_manifests.json`, ha elerheto;
-- `nucleo_core/tools/predict.py`
+- `nucleo_core/usecases/predict.py`
 - `nucleo_core/` alatt az inference-hez szukseges kodmappak;
 - `requirements.txt`
 - `README.md`
@@ -98,37 +98,6 @@ py NucleoBench.py
 
 A masodik parancs a release gyokereben levo `config.json` ertekeit hasznalja.
 Ha nincs explicit `--output-dir` vagy `config.json` `output_dir`, akkor a kimenet a release-en beluli `generated_files/predictions/Prediction_<timestamp>` mappaba kerul.
-
-## `predict.py`
-
-Cel: egy mentett run checkpointjaval uj, annotacio nelkuli kepekre futtat inference-t.
-
-Mikor hasznos:
-- ha egy betanitott modellt kulso kepeken akarsz kiprobalni;
-- ha masik szoftverbe integralhato predikcios artifactokat akarsz kesziteni;
-- ha semantic es instance maszkokat szeretnel menteni ground truth nelkul.
-
-Pelda:
-
-```powershell
-py tools\predict.py <run_id_vagy_run_mappa> --input path\to\image.png
-py tools\predict.py <run_id_vagy_run_mappa> --input path\to\images --recursive
-py tools\predict.py <run_id_vagy_run_mappa> --input path\to\images --output-dir generated_files\predictions\my_prediction
-```
-
-Kimenet: alapertelmezetten `generated_files/predictions/Prediction_<timestamp>` alatt:
-
-- `semantic_masks/`
-- `instance_masks/`
-- `overlays/`
-- `instance_overlays/`
-- `probability_maps/`
-- `distance_maps/`, ha a modell distance agat ad;
-- `instance_previews/`
-- `metadata/`
-- `prediction_summary.json`
-
-Megjegyzes: a tool alapbol a run `summary.json` fajljaban mentett `prediction_threshold` erteket hasznalja. Ha nincs ilyen, `0.5` thresholdra esik vissza. A `prediction_summary.json` a kozos inference beallitasokat egyszer, `settings` alatt tarolja, a `results` lista pedig csak a kepenkent valtozo adatokat tartalmazza. A postprocessing a run konfiguraciojaban mentett onallo komponenst hasznalja ugyanazon a `pipeline/postprocessing/` registryn keresztul, mint az eval es a test.
 
 ## `reevaluate_run.py`
 
@@ -150,12 +119,12 @@ Kimenet: uj mappa a `generated_files/runs` alatt, benne friss `eval_metrics.csv`
 
 Megjegyzes: az ujraertekeles mindig az aktualis evaluation es postprocessing kodot hasznalja. Ezert regi checkpointokat is ezzel lehet friss, osszehasonlithato metrika-formatumra hozni.
 
-## `test_run.py`
+## Test use case
 
 Cel: egy explicit modon kivalasztott, evalt mar tartalmazo run egyszeri vegso merese az erintetlen test halmazon.
 
 ```powershell
-py tools\test_run.py <run_id_vagy_run_mappa>
+py -m usecases.test <run_id_vagy_run_mappa>
 ```
 
 A tool a forras run checkpointjat, konfiguraciojat es eval soran kivalasztott thresholdjat hasznalja. Szükség esetén előállítja a test preprocessing cache-t, majd új run mappába írja a `test_metrics.csv`, `test_resource_usage.csv`, `test_visuals/` és friss `summary.json` artefaktumokat. A forras run nem modosul.

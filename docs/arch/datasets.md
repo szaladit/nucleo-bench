@@ -169,7 +169,7 @@ graph LR
 
     main --> train[Train Stage]
     main --> eval[Eval Stage]
-    test_tool[tools/test_run.py] --> test[Test Stage]
+    test_tool[usecases/test.py] --> test[Test Stage]
     train --> processed_loader[Preprocessed Dataset Loader]
     eval --> processed_loader
     test --> processed_loader

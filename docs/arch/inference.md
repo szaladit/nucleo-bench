@@ -1,6 +1,6 @@
 # Inference Architecture
 
-Inference applies a saved training run to new images without requiring ground truth annotations. The development entrypoint is `tools/predict.py`; exported releases use a root `NucleoBench.py` launcher.
+Inference applies a saved training run to new images without requiring ground truth annotations. The development entrypoint is `python -m usecases.predict`; exported releases use a root `NucleoBench.py` launcher.
 
 `tools/export_release.py` can export a saved run into a portable inference release folder. The release keeps a root `NucleoBench.py` launcher and a user-editable `config.json` visible, while the checkpoint, saved config, saved summary, prediction code, and supporting modules live under `nucleo_core/`.
 
@@ -12,7 +12,7 @@ graph LR
     run --> checkpoint[checkpoint.pth]
     run --> summary[summary.json]
 
-    input[Input Image or Folder] --> predict[tools/predict.py]
+    input[Input Image or Folder] --> predict[usecases/predict.py]
     config --> predict
     checkpoint --> predict
     summary --> threshold[Prediction Threshold]
@@ -96,7 +96,7 @@ generated_files/releases/<release_name>/
             config.json
             summary.json
             dataset_manifests.json optional
-        tools/
+        usecases/
             predict.py
         config/
         models/

@@ -1,0 +1,25 @@
+from pipeline.decoding.distance_unet import DistanceUNetDecoder
+from pipeline.decoding.unet import UNetDecoder
+
+
+DECODER_REGISTRY = {
+    "unet": UNetDecoder,
+    "distance_unet": DistanceUNetDecoder,
+}
+
+
+def get_available_decoder_names():
+    return sorted(DECODER_REGISTRY)
+
+
+def create_decoder(model_or_config):
+    from models.model_factory import get_model_definition
+
+    decoder_name = get_model_definition(model_or_config).decoder_name
+    try:
+        return DECODER_REGISTRY[decoder_name]()
+    except KeyError as error:
+        available = ", ".join(get_available_decoder_names())
+        raise ValueError(
+            f"Unknown decoder: {decoder_name}. Available: {available}"
+        ) from error

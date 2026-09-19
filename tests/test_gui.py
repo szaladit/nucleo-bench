@@ -338,7 +338,7 @@ class GuiTests(unittest.TestCase):
             controller._start_tool = lambda arguments: captured.extend(arguments) or True
 
             self.assertTrue(controller.startTest(str(run)))
-            self.assertEqual(captured, ["tools/test_run.py", str(run.resolve())])
+            self.assertEqual(captured, ["-m", "usecases.test", str(run.resolve())])
 
     def test_prediction_controller_builds_cli_arguments(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -367,7 +367,8 @@ class GuiTests(unittest.TestCase):
                 True,
             ))
             self.assertEqual(captured, [
-                "tools/predict.py",
+                "-m",
+                "usecases.predict",
                 str(run.resolve()),
                 "--input",
                 str(image.resolve()),

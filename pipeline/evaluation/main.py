@@ -1,13 +1,13 @@
 from config.sys_config import THRESHOLD_SELECTION_METRIC, VISUAL_SELECTION_METRIC
 from pipeline.contracts import EvaluationResult
-from pipeline.evaluation.inference import predict_dataset
+from pipeline.inference.runner import decode_dataset_predictions, run_dataset_inference
 from pipeline.evaluation.metrics import METRIC_FUNCTIONS
 from pipeline.evaluation.scoring import (
     create_metric_progress,
     score_predictions,
     summarize_metric_scores,
 )
-from pipeline.evaluation.threshold_selection import (
+from pipeline.tuning.parameter_search import (
     select_best_threshold,
     summarize_threshold_search,
 )
@@ -52,7 +52,7 @@ class EvaluationService:
             include_epoch=False,
         )
         monitor.start()
-        prediction_records = predict_dataset(
+        raw_predictions = run_dataset_inference(
             model,
             dataset,
             device,
@@ -60,6 +60,7 @@ class EvaluationService:
             phase_label=phase_label,
             monitor=monitor,
         )
+        prediction_records = decode_dataset_predictions(raw_predictions, dataset, config)
 
         evaluated_thresholds = {}
         if prediction_threshold is None:
@@ -158,3 +159,4 @@ def run_evaluation(
         prediction_threshold=prediction_threshold,
         output_role=output_role,
     )
+

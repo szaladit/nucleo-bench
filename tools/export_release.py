@@ -23,7 +23,7 @@ from config.sys_config import (
 )
 
 
-CODE_DIRECTORIES = ["config", "models", "pipeline", "utils"]
+CODE_DIRECTORIES = ["config", "models", "pipeline", "usecases", "utils"]
 CORE_DIR_NAME = "nucleo_core"
 REQUIREMENTS = [
     "torch",
@@ -173,7 +173,7 @@ def main():
     if str(CORE_DIR) not in sys.path:
         sys.path.insert(0, str(CORE_DIR))
 
-    predict_args = ["predict.py", str(MODEL_DIR), "--input", args.input]
+    predict_args = ["usecases.predict", str(MODEL_DIR), "--input", args.input]
     if args.output_dir:
         predict_args.extend(["--output-dir", args.output_dir])
     if args.threshold is not None:
@@ -185,7 +185,7 @@ def main():
     if args.no_tiling:
         predict_args.append("--no-tiling")
 
-    from tools.predict import main as predict_main
+    from usecases.predict import main as predict_main
 
     sys.argv = predict_args
     predict_main()
@@ -209,7 +209,7 @@ This folder is a portable {PROJECT_NAME} inference release exported from run `{r
 
 - `{PROJECT_NAME}.py`: Windows-friendly inference launcher.
 - `config.json`: user-editable inference settings for the launcher.
-- `{CORE_DIR_NAME}/`: packaged model, prediction tool, and code required by inference.
+- `{CORE_DIR_NAME}/`: packaged model, prediction use case, and code required by inference.
 - `generated_files/predictions/`: default prediction output root.
 - `requirements.txt`: minimal Python dependencies.
 - `release_metadata.json`: export metadata.
@@ -267,11 +267,6 @@ def export_release(run_dir, release_dir):
 
     for dirname in CODE_DIRECTORIES:
         copy_code_directory(ROOT_DIR / dirname, core_dir / dirname)
-
-    tools_dir = core_dir / "tools"
-    os.makedirs(tools_dir, exist_ok=True)
-    copy_required_file(ROOT_DIR / "tools" / "predict.py", tools_dir / "predict.py")
-    copy_optional_file(ROOT_DIR / "tools" / "__init__.py", tools_dir / "__init__.py")
 
     config = read_json_if_exists(run_dir / CONFIG_SNAPSHOT_FILENAME)
     summary = read_json_if_exists(run_dir / SUMMARY_FILENAME)

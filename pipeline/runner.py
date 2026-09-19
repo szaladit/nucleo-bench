@@ -7,16 +7,16 @@ from config.sys_config import GENERATED_SPLIT_RATIOS, GENERATED_SPLIT_SEED
 from models.model_factory import create_model, get_model_definition
 from pipeline.contracts import TrainingResult
 from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
-from pipeline.evaluation.resource_monitor import ResourceMonitor
-from pipeline.evaluation.service import run_evaluation
-from pipeline.preprocessing.service import (
+from pipeline.inference.resource_monitor import ResourceMonitor
+from pipeline.evaluation.main import run_evaluation
+from pipeline.preprocessing.main import (
     PreprocessingService,
     get_preprocess_requests,
     load_pipeline_dataset,
     run_preprocessing,
 )
 from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
-from pipeline.training.service import TrainingService
+from pipeline.training.main import TrainingService
 from pipeline.training.trainer import load_checkpoint
 from utils.run_paths import (
     CHECKPOINT_FILENAME,
@@ -154,7 +154,7 @@ def create_run_plots(run_dir):
 
 
 class PipelineRunner:
-    """Dependency-aware orchestration shared by CLI tools and the future GUI."""
+    """Reusable stage façade retained for compatibility and specialized use cases."""
 
     def __init__(self, config, output_paths=None, resource_monitor_cls=ResourceMonitor):
         self.config = dict(config)

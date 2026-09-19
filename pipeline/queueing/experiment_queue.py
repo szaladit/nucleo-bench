@@ -12,7 +12,7 @@ from config.sys_config import (
     QUEUES_ROOT,
 )
 from pipeline.queueing.contracts import ExperimentSpec, QueueExecutionResult, QueueRunState
-from pipeline.runner import PipelineRunner
+from usecases.train_eval import TrainEvaluationUseCase
 
 
 QUEUE_SCHEMA_VERSION = 1
@@ -131,7 +131,7 @@ class ExperimentQueue:
         with Path(path).open(encoding="utf-8") as input_file:
             return cls.from_dict(json.load(input_file))
 
-    def run(self, runner_factory=PipelineRunner, output_root=QUEUES_ROOT, event_callback=None):
+    def run(self, runner_factory=TrainEvaluationUseCase, output_root=QUEUES_ROOT, event_callback=None):
         enabled_experiments = [item for item in self._experiments if item.enabled]
         if not enabled_experiments:
             raise ValueError("The queue has no enabled runs.")

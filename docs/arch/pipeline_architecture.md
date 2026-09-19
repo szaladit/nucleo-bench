@@ -15,7 +15,7 @@ graph LR
     main --> preprocess["Preprocess"]
     main --> train["Train"]
     main --> eval["Eval"]
-    selected_run["Selected Eval Run"] --> test_tool["tools/test_run.py"]
+    selected_run["Selected Eval Run"] --> test_tool["usecases/test.py"]
     test_tool --> test["Test"]
 
     preprocess --> preprocessed["Preprocessed Dataset"]
@@ -28,7 +28,7 @@ graph LR
     train --> checkpoint["checkpoint.pth"]
     checkpoint --> eval
     checkpoint --> test
-    checkpoint --> predict["tools/predict.py"]
+    checkpoint --> predict["usecases/predict.py"]
 
     postprocess_config["Postprocessor Registry + Config"] --> eval
     postprocess_config --> test
@@ -120,7 +120,7 @@ graph LR
     eval --> eval_res["eval_resource_usage.csv"]
     eval --> eval_visuals["eval_visuals"]
     eval --> selected_run["Selected Eval Run"]
-    selected_run --> test_tool["tools/test_run.py"]
+    selected_run --> test_tool["usecases/test.py"]
     test_tool --> test["Test"]
     pp_test --> test
     test --> test_csv["test_metrics.csv"]

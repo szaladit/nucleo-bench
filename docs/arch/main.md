@@ -16,7 +16,7 @@ graph TB
     main --> model[Create Model]
     main --> train[Run Training]
     main --> eval[Run Eval]
-    selected_run[Selected Eval Run] --> test_tool[tools/test_run.py]
+    selected_run[Selected Eval Run] --> test_tool[usecases/test.py]
     main --> summary[Save Run Summary]
     summary --> plots[Create Metric Plots]
     main --> manifests[Save Dataset Manifest Snapshot]
@@ -43,7 +43,7 @@ graph LR
 - `eval`: selects a prediction threshold and records evaluation metrics.
 - `all`: runs preprocess, train, and eval in order.
 
-Final test is intentionally outside the normal mode list. `tools/test_run.py <run_id>` evaluates an explicitly selected, eval-completed run on the held-out test role.
+Final test is intentionally outside the normal mode list. `python -m usecases.test <run_id>` evaluates an explicitly selected, eval-completed run on the held-out test role.
 
 ## Orchestration Boundary
 

@@ -216,6 +216,7 @@ Item {
                         ConfigSection {
                             Layout.fillWidth: true
                             title: "Preprocessing"
+                            ConfigSubsection { title: "Dataset split" }
                             ConfigRow {
                                 label: "Split strategy"
                                 description: "Official folds or generated 70/15/15 split"
@@ -227,6 +228,7 @@ Item {
                                     onActivated: configController.setStringValue("split_strategy", currentText)
                                 }
                             }
+                            ConfigSubsection { title: "Tiling" }
                             ConfigRow {
                                 label: "Use tiling"
                                 Switch { checked: Boolean(page.cfg.use_tiling); onClicked: configController.setBoolValue("use_tiling", checked) }
@@ -239,11 +241,7 @@ Item {
                                 label: "Tile stride"
                                 FormSpinBox { Layout.fillWidth: true; from: 16; to: 2048; stepSize: 16; value: Number(page.cfg.tile_stride || 192); onValueModified: configController.setIntValue("tile_stride", value) }
                             }
-                        }
-
-                        ConfigSection {
-                            Layout.fillWidth: true
-                            title: "Augmentation"
+                            ConfigSubsection { title: "Augmentation" }
                             ConfigRow {
                                 label: "Offline augmentation"
                                 Switch { checked: Boolean(page.cfg.use_augmentation); onClicked: configController.setBoolValue("use_augmentation", checked) }
@@ -263,7 +261,8 @@ Item {
 
                         ConfigSection {
                             Layout.fillWidth: true
-                            title: "Model"
+                            title: "Training"
+                            ConfigSubsection { title: "Model" }
                             ConfigRow {
                                 label: "Architecture"
                                 FormComboBox {
@@ -284,15 +283,31 @@ Item {
                                     onEditingFinished: configController.setFloatValue("distance_loss_weight", Number(text))
                                 }
                             }
+                            ConfigSubsection { title: "Optimization" }
+                            ConfigRow {
+                                label: "Training dataset"
+                                FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.train_dataset)); onActivated: configController.setStringValue("train_dataset", currentText) }
+                            }
+                            ConfigRow { label: "Epochs"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 10000; value: Number(page.cfg.epochs || 1); onValueModified: configController.setIntValue("epochs", value) } }
+                            ConfigRow { label: "Batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.train_batch_size || 1); onValueModified: configController.setIntValue("train_batch_size", value) } }
+                            ConfigRow {
+                                label: "Learning rate"
+                                FormTextField {
+                                    Layout.fillWidth: true
+                                    text: String(page.cfg.learning_rate ?? 0.0001)
+                                    validator: DoubleValidator { bottom: 0.0; notation: DoubleValidator.ScientificNotation }
+                                    onEditingFinished: configController.setFloatValue("learning_rate", Number(text))
+                                }
+                            }
                         }
 
                         ConfigSection {
                             Layout.fillWidth: true
-                            title: "Post-processing"
+                            title: "Postprocessing"
+                            ConfigSubsection { title: "Instance extraction" }
                             ConfigRow {
-                                label: "Instance extraction"
+                                label: "Method"
                                 description: "Independent component used by eval, test and prediction"
-                                alignEditorLeft: true
                                 FormComboBox {
                                     Layout.fillWidth: true
                                     model: page.postprocessingOptions
@@ -310,6 +325,7 @@ Item {
                                     onValueModified: configController.setIntValue("instance_min_size", value)
                                 }
                             }
+                            ConfigSubsection { title: "Watershed" }
                             ConfigRow {
                                 label: "Marker threshold"
                                 description: "Watershed with a learned distance map"
@@ -336,32 +352,14 @@ Item {
 
                         ConfigSection {
                             Layout.fillWidth: true
-                            title: "Training"
-                            ConfigRow {
-                                label: "Training dataset"
-                                FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.train_dataset)); onActivated: configController.setStringValue("train_dataset", currentText) }
-                            }
-                            ConfigRow { label: "Epochs"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 10000; value: Number(page.cfg.epochs || 1); onValueModified: configController.setIntValue("epochs", value) } }
-                            ConfigRow { label: "Batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.train_batch_size || 1); onValueModified: configController.setIntValue("train_batch_size", value) } }
-                            ConfigRow {
-                                label: "Learning rate"
-                                FormTextField {
-                                    Layout.fillWidth: true
-                                    text: String(page.cfg.learning_rate ?? 0.0001)
-                                    validator: DoubleValidator { bottom: 0.0; notation: DoubleValidator.ScientificNotation }
-                                    onEditingFinished: configController.setFloatValue("learning_rate", Number(text))
-                                }
-                            }
-                        }
-
-                        ConfigSection {
-                            Layout.fillWidth: true
                             title: "Evaluation"
+                            ConfigSubsection { title: "Dataset and inference" }
                             ConfigRow {
                                 label: "Evaluation dataset"
                                 FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.eval_dataset)); onActivated: configController.setStringValue("eval_dataset", currentText) }
                             }
                             ConfigRow { label: "Evaluation batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.eval_batch_size || 1); onValueModified: configController.setIntValue("eval_batch_size", value) } }
+                            ConfigSubsection { title: "Visualizations" }
                             ConfigRow { label: "Save visualizations"; Switch { checked: Boolean(page.cfg.save_eval_visuals); onClicked: configController.setBoolValue("save_eval_visuals", checked) } }
                             ConfigRow { label: "Visualization limit"; FormSpinBox { Layout.fillWidth: true; from: 0; to: 1000; value: Number(page.cfg.eval_visuals_limit || 0); onValueModified: configController.setIntValue("eval_visuals_limit", value) } }
                         }
@@ -369,7 +367,9 @@ Item {
                         ConfigSection {
                             Layout.fillWidth: true
                             title: "Monitoring and plots"
+                            ConfigSubsection { title: "Resource monitoring" }
                             ConfigRow { label: "Resource sample interval"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 10000; value: Number(page.cfg.resource_sample_interval || 1); onValueModified: configController.setIntValue("resource_sample_interval", value) } }
+                            ConfigSubsection { title: "Plots" }
                             ConfigRow {
                                 label: "Selected epochs"
                                 FormTextField { Layout.fillWidth: true; text: (page.cfg.plot_selected_epochs || []).join(", "); onEditingFinished: configController.setIntListValue("plot_selected_epochs", text) }
@@ -403,13 +403,13 @@ Item {
                     StatusBadge { text: queueController.status; tone: queueController.running ? "active" : "neutral" }
                 }
 
-                PipelineBlock { Layout.fillWidth: true; title: "Preprocess"; subtitle: "Dataset splitting, tiling and augmentation"; modeKey: "preprocess"; accentColor: Theme.cyan }
+                PipelineBlock { Layout.fillWidth: true; title: "Preprocessing"; subtitle: "Dataset splitting, tiling and augmentation"; modeKey: "preprocess"; accentColor: Theme.cyan }
                 Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
-                PipelineBlock { Layout.fillWidth: true; title: "Train"; subtitle: "Model optimization and checkpoint creation"; modeKey: "train"; accentColor: Theme.accentBright }
+                PipelineBlock { Layout.fillWidth: true; title: "Training"; subtitle: "Model optimization and checkpoint creation"; modeKey: "train"; accentColor: Theme.accentBright }
                 Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
                 PipelineBlock {
                     Layout.fillWidth: true
-                    title: "Post-process"
+                    title: "Postprocessing"
                     subtitle: "Semantic thresholding and instance extraction"
                     toggleable: false
                     componentEnabled: page.evaluationEnabled

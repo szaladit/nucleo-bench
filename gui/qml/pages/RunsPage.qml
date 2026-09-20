@@ -29,7 +29,7 @@ Item {
 
     function requestRunImport() {
         if (runModel.selectedCount > 5) {
-            loadErrorMessage = "At most 5 run configurations can be loaded into the workspace at once."
+            loadErrorMessage = "At most 5 run configurations can be loaded into Train & Eval at once."
             loadErrorDialog.open()
             return
         }
@@ -72,13 +72,13 @@ Item {
         anchors.centerIn: parent
         width: 500
         modal: true
-        title: "Replace workspace configurations?"
+        title: "Replace Train & Eval configurations?"
         standardButtons: Dialog.Yes | Dialog.No
         closePolicy: Popup.CloseOnEscape
         contentItem: Text {
             width: parent.width
-            text: "The workspace can contain at most 5 configurations. Loading the selected runs will replace the last "
-                + overwriteDialog.overwriteCount + " existing workspace configuration(s). Do you want to continue?"
+            text: "Train & Eval can contain at most 5 configurations. Loading the selected runs will replace the last "
+                + overwriteDialog.overwriteCount + " existing configuration(s). Do you want to continue?"
             color: Theme.textPrimary
             font.pixelSize: 12
             wrapMode: Text.WordWrap
@@ -174,7 +174,7 @@ Item {
                 onClicked: runModel.clearSelection()
             }
             Button {
-                text: "Load runs to workspace"
+                text: "Load runs to Train & Eval"
                 enabled: runModel.selectedCount > 0 && !queueController.running
                     && !testController.running && !predictionController.running
                     && !compareController.running

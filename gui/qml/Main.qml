@@ -54,7 +54,7 @@ ApplicationWindow {
                     Column {
                         spacing: 3
                         Text {
-                            text: ["Workspace", "Datasets", "Saved runs", "Compared runs", "Test", "Prediction", "About", "Settings"][guiController.currentPage]
+                            text: ["Train & Eval", "Datasets", "Saved runs", "Compared runs", "Test", "Prediction", "About", "Settings"][guiController.currentPage]
                             color: Theme.textPrimary
                             font.pixelSize: 22
                             font.bold: true

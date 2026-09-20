@@ -75,7 +75,10 @@ def resolve_threshold(run_dir, threshold_override):
     if threshold_override is not None:
         return float(threshold_override)
     summary = read_json_if_exists(run_dir / SUMMARY_FILENAME)
-    threshold = summary.get("prediction_threshold", "")
+    threshold = summary.get(
+        "eval_prediction_threshold",
+        summary.get("prediction_threshold", ""),
+    )
     return 0.5 if threshold == "" else float(threshold)
 
 
@@ -120,6 +123,7 @@ class PredictionUseCase:
         output_dir = Path(output_dir) if output_dir else default_output_dir()
         output_dir.mkdir(parents=True, exist_ok=True)
 
+        print("PREDICTION_STAGE|load|started")
         config = load_run_config(run_dir)
         threshold = resolve_threshold(run_dir, threshold_override)
         checkpoint_path = run_dir / CHECKPOINT_FILENAME
@@ -132,6 +136,7 @@ class PredictionUseCase:
         use_tiling = bool(config.get("use_tiling", False)) and not disable_tiling
         postprocessor = get_postprocessor(config)
         postprocessing_name = resolve_postprocessing_name(config)
+        print("PREDICTION_STAGE|load|completed")
         settings = {
             "model": config["model"],
             "threshold": threshold,
@@ -154,6 +159,7 @@ class PredictionUseCase:
 
         results = []
         start_time = time.perf_counter()
+        print("PREDICTION_STAGE|predict|started")
         print_progress(0, len(image_paths), prefix="Prediction", suffix="Elapsed Time: 0.0s")
         for index, image_path in enumerate(image_paths, start=1):
             image = load_rgb_image(image_path)
@@ -188,6 +194,8 @@ class PredictionUseCase:
                 suffix=f"Elapsed Time: {format_elapsed(time.perf_counter() - start_time)}",
             )
 
+        print("PREDICTION_STAGE|predict|completed")
+        print("PREDICTION_STAGE|export|started")
         save_json(
             {
                 "run_dir": os.path.normpath(str(run_dir)),
@@ -200,6 +208,7 @@ class PredictionUseCase:
             },
             output_dir / "prediction_summary.json",
         )
+        print("PREDICTION_STAGE|export|completed")
         print()
         print("Created predictions:", os.path.normpath(output_dir))
         return output_dir

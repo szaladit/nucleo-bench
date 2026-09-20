@@ -5,7 +5,9 @@ import ".."
 
 Rectangle {
     id: root
-    implicitHeight: 112
+    property var controller: queueController
+    property bool showOverall: true
+    implicitHeight: showOverall ? 112 : 68
     radius: Theme.radius
     color: Theme.surface
     border.color: Theme.border
@@ -19,7 +21,7 @@ Rectangle {
             Layout.fillWidth: true
             Text {
                 Layout.preferredWidth: 120
-                text: queueController.progressLabel
+                text: root.controller.progressLabel
                 color: Theme.textPrimary
                 font.pixelSize: 11
                 font.bold: true
@@ -27,7 +29,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
-                text: queueController.progressDetail
+                text: root.controller.progressDetail
                 color: Theme.textSecondary
                 font.pixelSize: 10
                 elide: Text.ElideRight
@@ -35,8 +37,8 @@ Rectangle {
             }
             Text {
                 Layout.preferredWidth: 58
-                text: (queueController.progressValue * 100).toFixed(2) + "%"
-                color: queueController.running ? Theme.cyan : Theme.textSecondary
+                text: (root.controller.progressValue * 100).toFixed(2) + "%"
+                color: root.controller.running ? Theme.cyan : Theme.textSecondary
                 font.pixelSize: 11
                 font.bold: true
                 horizontalAlignment: Text.AlignRight
@@ -47,7 +49,7 @@ Rectangle {
             Layout.fillWidth: true
             from: 0
             to: 1
-            value: queueController.progressValue
+            value: root.controller.progressValue
             background: Rectangle {
                 implicitHeight: 9
                 radius: 5
@@ -57,15 +59,16 @@ Rectangle {
             contentItem: Item {
                 implicitHeight: 9
                 Rectangle {
-                    width: parent.width * queueController.progressValue
+                    width: parent.width * root.controller.progressValue
                     height: parent.height
                     radius: 5
-                    color: queueController.running ? Theme.cyan : Theme.accent
+                    color: root.controller.running ? Theme.cyan : Theme.accent
                 }
             }
         }
 
         RowLayout {
+            visible: root.showOverall
             Layout.fillWidth: true
             Text {
                 Layout.preferredWidth: 120
@@ -95,6 +98,7 @@ Rectangle {
         }
 
         ProgressBar {
+            visible: root.showOverall
             Layout.fillWidth: true
             from: 0
             to: 1

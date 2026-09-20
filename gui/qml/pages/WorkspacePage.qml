@@ -11,7 +11,9 @@ Item {
     property var modelOptions: ["distancemap_unet", "unet"]
     property var postprocessingOptions: ["connected_components", "watershed"]
     property var configuredModes: page.cfg.mode || []
-    property bool evaluationEnabled: configuredModes.indexOf("all") >= 0 || configuredModes.indexOf("eval") >= 0
+    property string decoderName: page.cfg.model === "distancemap_unet"
+        ? "Distance-map decoder"
+        : (page.cfg.model === "unet" ? "U-Net decoder" : "Automatic decoder")
 
     Dialog {
         id: clearConfigsDialog
@@ -25,7 +27,7 @@ Item {
         contentItem: Text {
             width: parent.width
             text: "Are you sure you want to remove all " + configController.count
-                + " configurations from the Workspace? Unsaved configuration changes will be lost."
+                + " configurations from Train & Eval? Unsaved configuration changes will be lost."
             color: Theme.textPrimary
             font.pixelSize: 12
             wrapMode: Text.WordWrap
@@ -201,17 +203,19 @@ Item {
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
 
                 ScrollView {
+                    objectName: "trainEvalConfigScroll"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
-                    enabled: configController.currentEnabled && !queueController.running
-                    opacity: enabled ? 1.0 : 0.42
                     contentWidth: availableWidth
 
                     ColumnLayout {
+                        objectName: "trainEvalConfigContent"
                         width: parent.width
                         spacing: 12
                         anchors.margins: 14
+                        enabled: configController.currentEnabled && !queueController.running
+                        opacity: enabled ? 1.0 : 0.42
 
                         ConfigSection {
                             Layout.fillWidth: true
@@ -262,7 +266,7 @@ Item {
                         ConfigSection {
                             Layout.fillWidth: true
                             title: "Training"
-                            ConfigSubsection { title: "Model" }
+                            ConfigSubsection { title: "Model settings" }
                             ConfigRow {
                                 label: "Architecture"
                                 FormComboBox {
@@ -276,6 +280,7 @@ Item {
                             ConfigRow { label: "Output channels"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 16; value: Number(page.cfg.out_channels || 1); onValueModified: configController.setIntValue("out_channels", value) } }
                             ConfigRow {
                                 label: "Distance loss weight"
+                                visible: page.cfg.model === "distancemap_unet"
                                 FormTextField {
                                     Layout.fillWidth: true
                                     text: String(page.cfg.distance_loss_weight ?? 1.0)
@@ -283,7 +288,7 @@ Item {
                                     onEditingFinished: configController.setFloatValue("distance_loss_weight", Number(text))
                                 }
                             }
-                            ConfigSubsection { title: "Optimization" }
+                            ConfigSubsection { title: "Training settings" }
                             ConfigRow {
                                 label: "Training dataset"
                                 FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.train_dataset)); onActivated: configController.setStringValue("train_dataset", currentText) }
@@ -303,11 +308,56 @@ Item {
 
                         ConfigSection {
                             Layout.fillWidth: true
-                            title: "Postprocessing"
-                            ConfigSubsection { title: "Instance extraction" }
+                            title: "Evaluation"
+                            ConfigSubsection { title: "Dataset and inference" }
                             ConfigRow {
-                                label: "Method"
-                                description: "Independent component used by eval, test and prediction"
+                                label: "Evaluation dataset"
+                                FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.eval_dataset)); onActivated: configController.setStringValue("eval_dataset", currentText) }
+                            }
+                            ConfigRow { label: "Evaluation batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.eval_batch_size || 1); onValueModified: configController.setIntValue("eval_batch_size", value) } }
+
+                            ConfigSubsection { title: "Parameter tuning" }
+                            ConfigRow {
+                                label: "Strategy"
+                                description: "Runs during eval; test and prediction reuse the selected value"
+                                alignEditorLeft: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Adaptive threshold search"
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+                            }
+                            ConfigRow {
+                                label: "Selection metric"
+                                alignEditorLeft: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Dice"
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+                            }
+
+                            ConfigSubsection { title: "Output processing" }
+                            ConfigRow {
+                                label: "Decoder"
+                                description: "Automatically selected for the model architecture"
+                                alignEditorLeft: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: page.decoderName
+                                    color: Theme.cyan
+                                    font.pixelSize: 11
+                                    horizontalAlignment: Text.AlignLeft
+                                }
+                            }
+                            ConfigRow {
+                                label: "Instance extraction"
+                                description: "Shared by eval, test and prediction"
+                                alignEditorLeft: true
                                 FormComboBox {
                                     Layout.fillWidth: true
                                     model: page.postprocessingOptions
@@ -317,6 +367,7 @@ Item {
                             }
                             ConfigRow {
                                 label: "Minimum instance size"
+                                alignEditorLeft: true
                                 FormSpinBox {
                                     Layout.fillWidth: true
                                     from: 0
@@ -325,48 +376,53 @@ Item {
                                     onValueModified: configController.setIntValue("instance_min_size", value)
                                 }
                             }
-                            ConfigSubsection { title: "Watershed" }
                             ConfigRow {
+                                visible: page.cfg.postprocessing === "watershed"
+                                    && page.cfg.model === "distancemap_unet"
                                 label: "Marker threshold"
-                                description: "Watershed with a learned distance map"
+                                description: "Watershed markers from the learned distance map"
+                                alignEditorLeft: true
                                 FormTextField {
                                     Layout.fillWidth: true
                                     text: String(page.cfg.instance_marker_threshold ?? 0.35)
-                                    enabled: page.cfg.postprocessing === "watershed"
                                     validator: DoubleValidator { bottom: 0.0; top: 1.0 }
                                     onEditingFinished: configController.setFloatValue("instance_marker_threshold", Number(text))
                                 }
                             }
                             ConfigRow {
+                                visible: page.cfg.postprocessing === "watershed"
+                                    && page.cfg.model !== "distancemap_unet"
                                 label: "Distance ratio"
-                                description: "Watershed fallback without a learned distance map"
+                                description: "Watershed markers without a learned distance map"
+                                alignEditorLeft: true
                                 FormTextField {
                                     Layout.fillWidth: true
                                     text: String(page.cfg.watershed_distance_threshold_ratio ?? 0.4)
-                                    enabled: page.cfg.postprocessing === "watershed"
                                     validator: DoubleValidator { bottom: 0.000001; top: 1.0 }
                                     onEditingFinished: configController.setFloatValue("watershed_distance_threshold_ratio", Number(text))
                                 }
                             }
-                        }
 
-                        ConfigSection {
-                            Layout.fillWidth: true
-                            title: "Evaluation"
-                            ConfigSubsection { title: "Dataset and inference" }
+                            ConfigSubsection { title: "Metrics and visualizations" }
                             ConfigRow {
-                                label: "Evaluation dataset"
-                                FormComboBox { Layout.fillWidth: true; model: page.datasetOptions; currentIndex: Math.max(0, model.indexOf(page.cfg.eval_dataset)); onActivated: configController.setStringValue("eval_dataset", currentText) }
+                                label: "Metrics"
+                                alignEditorLeft: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Dice, IoU, AJI, PQ, SQ, DQ, TP, FP, FN"
+                                    color: Theme.textSecondary
+                                    font.pixelSize: 11
+                                    horizontalAlignment: Text.AlignLeft
+                                    wrapMode: Text.WordWrap
+                                }
                             }
-                            ConfigRow { label: "Evaluation batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.eval_batch_size || 1); onValueModified: configController.setIntValue("eval_batch_size", value) } }
-                            ConfigSubsection { title: "Visualizations" }
                             ConfigRow { label: "Save visualizations"; Switch { checked: Boolean(page.cfg.save_eval_visuals); onClicked: configController.setBoolValue("save_eval_visuals", checked) } }
                             ConfigRow { label: "Visualization limit"; FormSpinBox { Layout.fillWidth: true; from: 0; to: 1000; value: Number(page.cfg.eval_visuals_limit || 0); onValueModified: configController.setIntValue("eval_visuals_limit", value) } }
                         }
 
                         ConfigSection {
                             Layout.fillWidth: true
-                            title: "Monitoring and plots"
+                            title: "Monitoring and outputs"
                             ConfigSubsection { title: "Resource monitoring" }
                             ConfigRow { label: "Resource sample interval"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 10000; value: Number(page.cfg.resource_sample_interval || 1); onValueModified: configController.setIntValue("resource_sample_interval", value) } }
                             ConfigSubsection { title: "Plots" }
@@ -383,16 +439,26 @@ Item {
         }
 
         Rectangle {
+            objectName: "trainEvalControlPanel"
             Layout.preferredWidth: 430
             Layout.fillHeight: true
+            clip: true
             radius: Theme.radiusLarge
             color: Theme.surface
             border.color: Theme.border
 
-            ColumnLayout {
+            ScrollView {
+                id: trainEvalControlScroll
+                objectName: "trainEvalControlScroll"
                 anchors.fill: parent
                 anchors.margins: 16
-                spacing: 12
+                clip: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    width: trainEvalControlScroll.availableWidth
+                    spacing: 12
                 RowLayout {
                     Layout.fillWidth: true
                     ColumnLayout {
@@ -403,48 +469,50 @@ Item {
                     StatusBadge { text: queueController.status; tone: queueController.running ? "active" : "neutral" }
                 }
 
-                PipelineBlock { Layout.fillWidth: true; title: "Preprocessing"; subtitle: "Dataset splitting, tiling and augmentation"; modeKey: "preprocess"; accentColor: Theme.cyan }
-                Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
-                PipelineBlock { Layout.fillWidth: true; title: "Training"; subtitle: "Model optimization and checkpoint creation"; modeKey: "train"; accentColor: Theme.accentBright }
-                Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
-                PipelineBlock {
-                    Layout.fillWidth: true
-                    title: "Postprocessing"
-                    subtitle: "Semantic thresholding and instance extraction"
-                    toggleable: false
-                    componentEnabled: page.evaluationEnabled
-                    componentValue: String(page.cfg.postprocessing || "model default")
-                    accentColor: Theme.amber
-                }
-                Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
-                PipelineBlock { Layout.fillWidth: true; title: "Evaluation"; subtitle: "Threshold selection and metric scoring"; modeKey: "eval"; accentColor: Theme.green }
-
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text { text: "Enabled configurations"; color: Theme.textSecondary; font.pixelSize: 11 }
-                    Item { Layout.fillWidth: true }
-                    Text { text: configController.enabledCount + " / " + configController.count; color: Theme.textPrimary; font.bold: true }
-                }
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    Repeater {
-                        model: configController.tabs
-                        delegate: StatusBadge {
-                            required property var modelData
-                            text: modelData.name
-                            tone: modelData.enabled ? "success" : "neutral"
+                        PipelineBlock { Layout.fillWidth: true; title: "Preprocessing"; subtitle: "Dataset splitting, tiling and augmentation"; modeKey: "preprocess"; accentColor: Theme.cyan }
+                        Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
+                        PipelineBlock { Layout.fillWidth: true; title: "Training"; subtitle: "Model optimization and checkpoint creation"; modeKey: "train"; accentColor: Theme.accentBright }
+                        Text { Layout.alignment: Qt.AlignHCenter; text: "↓"; color: Theme.textSecondary; font.pixelSize: 18 }
+                        PipelineBlock {
+                            Layout.fillWidth: true
+                            title: "Evaluation"
+                            subtitle: "Inference, decoding, parameter tuning, output processing and metrics"
+                            modeKey: "eval"
+                            accentColor: Theme.green
                         }
-                    }
-                }
 
-                Text { Layout.fillWidth: true; text: configController.message; color: Theme.amber; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text { text: "Enabled configurations"; color: Theme.textSecondary; font.pixelSize: 11 }
+                            Item { Layout.fillWidth: true }
+                            Text { text: configController.enabledCount + " / " + configController.count; color: Theme.textPrimary; font.bold: true }
+                        }
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Repeater {
+                                model: configController.tabs
+                                delegate: StatusBadge {
+                                    required property var modelData
+                                    text: modelData.name
+                                    tone: modelData.enabled ? "success" : "neutral"
+                                }
+                            }
+                        }
+
+                        Text { Layout.fillWidth: true; text: configController.message; color: Theme.amber; font.pixelSize: 10; wrapMode: Text.WordWrap }
                 RowLayout {
+                    objectName: "trainEvalExecutionActions"
                     Layout.fillWidth: true
-                    Button { text: "Stop"; visible: queueController.running; onClicked: queueController.stopQueue() }
+                    Button {
+                        text: "Stop"
+                        visible: queueController.running
+                        onClicked: queueController.stopQueue()
+                    }
                     Item { Layout.fillWidth: true }
                     Button {
+                        objectName: "trainEvalExecuteButton"
                         text: queueController.running ? "Running..." : "Execute"
                         enabled: !queueController.running && !testController.running
                             && !predictionController.running && !compareController.running
@@ -453,7 +521,16 @@ Item {
                     }
                 }
                 ExecutionProgress { Layout.fillWidth: true }
-                LogPanel { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 150; title: "Execution output" }
+                LogPanel {
+                    objectName: "trainEvalLogPanel"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 200
+                    Layout.minimumHeight: 150
+                    Layout.maximumHeight: 240
+                    title: "Execution output"
+                }
+                Item { Layout.preferredHeight: 1 }
+                }
             }
         }
     }

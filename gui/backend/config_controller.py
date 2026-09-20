@@ -148,7 +148,7 @@ class ConfigController(QObject):
         self.tabsChanged.emit()
         self.currentIndexChanged.emit()
         self.currentConfigChanged.emit()
-        self._set_message("All workspace configurations were removed.")
+        self._set_message("All Train & Eval configurations were removed.")
 
     @Slot(int, int, result=bool)
     def moveTab(self, from_index, to_index):
@@ -303,11 +303,11 @@ class ConfigController(QObject):
         overflow = len(self._tabs) + len(imported_tabs) - MAX_EXPERIMENT_QUEUE_SIZE
         if overflow > 0 and not allow_overwrite:
             self._set_message(
-                f"Loading these runs requires replacing the last {overflow} workspace configuration(s)."
+                f"Loading these runs requires replacing the last {overflow} Train & Eval configuration(s)."
             )
             return False
         if overflow > len(self._tabs):
-            self._set_message("The selected run configurations cannot fit in the workspace.")
+            self._set_message("The selected run configurations cannot fit in Train & Eval.")
             return False
 
         if overflow > 0:

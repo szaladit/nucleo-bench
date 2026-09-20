@@ -23,6 +23,7 @@ class QueueController(QObject):
     statusChanged = Signal()
     progressChanged = Signal()
     estimatedTimeChanged = Signal()
+    stageStatesChanged = Signal()
 
     def __init__(self, config_controller, log_model, parent=None):
         super().__init__(parent)
@@ -36,6 +37,12 @@ class QueueController(QObject):
         self._overall_progress_detail = "0 / 0"
         self._overall_progress_value = 0.0
         self._estimated_time_remaining = "--"
+        self._stage_states = {
+            "preprocess": "pending",
+            "train": "pending",
+            "eval": "pending",
+        }
+        self._stage_run_index = 0
         self._queue_started_at = None
         self._run_plans = []
         self._run_index = 0
@@ -85,6 +92,74 @@ class QueueController(QObject):
     @Property(str, notify=estimatedTimeChanged)
     def estimatedTimeRemaining(self):
         return self._estimated_time_remaining
+
+    @Property(str, notify=stageStatesChanged)
+    def preprocessStageState(self):
+        return self._stage_states["preprocess"]
+
+    @Property(str, notify=stageStatesChanged)
+    def trainingStageState(self):
+        return self._stage_states["train"]
+
+    @Property(str, notify=stageStatesChanged)
+    def evaluationStageState(self):
+        return self._stage_states["eval"]
+
+    def _reset_stage_states(self, run_index=0):
+        changed = any(state != "pending" for state in self._stage_states.values())
+        self._stage_states = {
+            "preprocess": "pending",
+            "train": "pending",
+            "eval": "pending",
+        }
+        self._stage_run_index = run_index
+        if changed:
+            self.stageStatesChanged.emit()
+
+    def _set_stage_states(self, updates):
+        changed = False
+        for stage, state in updates.items():
+            if self._stage_states.get(stage) != state:
+                self._stage_states[stage] = state
+                changed = True
+        if changed:
+            self.stageStatesChanged.emit()
+
+    def _set_active_stage(self, stage, local_value):
+        if self._run_index >= len(self._run_plans):
+            return
+        if self._stage_run_index != self._run_index:
+            self._reset_stage_states(self._run_index)
+        modes = self._run_plans[self._run_index]["modes"]
+        if stage not in modes:
+            return
+        stage_index = modes.index(stage)
+        updates = {mode: "complete" for mode in modes[:stage_index]}
+        updates[stage] = "complete" if local_value >= 1.0 else "running"
+        self._set_stage_states(updates)
+
+    def _complete_current_run_stages(self):
+        if self._run_index >= len(self._run_plans):
+            return
+        self._set_stage_states({
+            stage: "complete"
+            for stage in self._run_plans[self._run_index]["modes"]
+        })
+
+    def _mark_active_stage_terminal(self, terminal_state):
+        active = [
+            stage for stage, state in self._stage_states.items()
+            if state == "running"
+        ]
+        if not active and self._run_index < len(self._run_plans):
+            modes = self._run_plans[self._run_index]["modes"]
+            active = [
+                stage for stage in modes
+                if self._stage_states.get(stage) != "complete"
+            ][:1]
+            if not active and modes:
+                active = [modes[-1]]
+        self._set_stage_states({stage: terminal_state for stage in active})
 
     def _set_running(self, running):
         if running == self._running:
@@ -174,6 +249,7 @@ class QueueController(QObject):
         self._stop_requested = False
         self._run_plans = self._config_controller.enabled_run_plans()
         self._run_index = 0
+        self._reset_stage_states()
         self._current_epoch = 1
         self._queue_started_at = time.monotonic()
         self._set_estimated_time("Calculating...")
@@ -262,8 +338,8 @@ class QueueController(QObject):
             separator = match.group(0)
             if line:
                 if not self._consume_progress_line(line):
-                    self._consume_status_line(line)
-                    log_parts.append(line + ("\n" if separator else ""))
+                    if not self._consume_status_line(line):
+                        log_parts.append(line + ("\n" if separator else ""))
             elif separator == "\n":
                 log_parts.append("\n")
             start = match.end()
@@ -277,8 +353,8 @@ class QueueController(QObject):
 
         if final and self._output_buffer:
             if not self._consume_progress_line(self._output_buffer):
-                self._consume_status_line(self._output_buffer)
-                log_parts.append(self._output_buffer)
+                if not self._consume_status_line(self._output_buffer):
+                    log_parts.append(self._output_buffer)
             self._output_buffer = ""
         if log_parts:
             self._log_model.append("".join(log_parts))
@@ -303,11 +379,23 @@ class QueueController(QObject):
 
     def _consume_status_line(self, line):
         stripped = line.strip()
+        stage_match = re.match(
+            r"^PIPELINE_STAGE\|(preprocess|train|eval)\|(started|completed)$",
+            stripped,
+        )
+        if stage_match:
+            stage, event = stage_match.groups()
+            if event == "started":
+                self._set_active_stage(stage, 0.0)
+            else:
+                self._set_stage_states({stage: "complete"})
+            return True
         epoch_match = re.match(r"^Epoch:\s+(\d+)$", stripped)
         if epoch_match:
             self._current_epoch = max(1, int(epoch_match.group(1)))
         elif stripped == "End of run.":
             if self._run_index < len(self._run_plans):
+                self._complete_current_run_stages()
                 completed = (
                     self._completed_stages_before_current_run()
                     + len(self._run_plans[self._run_index]["modes"])
@@ -319,6 +407,7 @@ class QueueController(QObject):
                 )
                 self._run_index += 1
                 self._current_epoch = 1
+        return False
 
     def _update_overall_progress(self, label, local_value):
         if self._run_index >= len(self._run_plans):
@@ -345,6 +434,7 @@ class QueueController(QObject):
 
         if stage not in modes:
             return
+        self._set_active_stage(stage, local_value)
         stage_number = self._completed_stages_before_current_run() + modes.index(stage)
         total = self._total_stage_count()
         overall_value = (stage_number + local_value) / total if total else 1.0
@@ -363,6 +453,7 @@ class QueueController(QObject):
         self._eta_timer.stop()
         self._set_running(False)
         if self._stop_requested:
+            self._mark_active_stage_terminal("stopped")
             self._set_status("Stopped")
             self._set_progress("Stopped", "Execution was stopped by the user", 0.0)
             self._set_estimated_time("--")
@@ -375,6 +466,7 @@ class QueueController(QObject):
             )
             self._set_estimated_time("~ 0s")
         else:
+            self._mark_active_stage_terminal("failed")
             self._set_status(f"Failed ({exit_code})")
             self._set_progress("Failed", f"Process exited with code {exit_code}", self._progress_value)
             self._set_estimated_time("--")
@@ -382,6 +474,7 @@ class QueueController(QObject):
     def _on_error(self, process_error):
         self._log_model.append(f"\nProcess error: {process_error}\n")
         if self._process.state() == QProcess.NotRunning:
+            self._mark_active_stage_terminal("failed")
             self._eta_timer.stop()
             self._set_running(False)
             self._set_status("Process error")

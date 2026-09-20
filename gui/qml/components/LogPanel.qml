@@ -6,6 +6,8 @@ import ".."
 Rectangle {
     id: root
     property string title: "Live output"
+    property string content: logModel.text
+    property var clearAction: function() { logModel.clear() }
     radius: Theme.radiusLarge
     color: Theme.surface
     border.color: Theme.border
@@ -20,17 +22,19 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Button {
                 text: "Clear"
-                onClicked: logModel.clear()
+                onClicked: root.clearAction()
                 background: Rectangle { radius: 7; color: parent.hovered ? Theme.surfaceRaised : "transparent" }
                 contentItem: Text { text: parent.text; color: Theme.textSecondary; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
             }
         }
         ScrollView {
+            objectName: "trainEvalLogScrollView"
             Layout.fillWidth: true
             Layout.fillHeight: true
             TextArea {
                 id: logArea
-                text: logModel.text
+                objectName: "trainEvalLogTextArea"
+                text: root.content
                 readOnly: true
                 wrapMode: TextEdit.WrapAnywhere
                 color: "#c8d1e8"

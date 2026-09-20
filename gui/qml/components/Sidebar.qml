@@ -45,7 +45,7 @@ Rectangle {
 
         Repeater {
             model: [
-                { label: "Workspace", code: "WS" },
+                { label: "Train & Eval", code: "TE" },
                 { label: "Datasets", code: "DS" },
                 { label: "Saved runs", code: "SR" },
                 { label: "Compared runs", code: "CR" },

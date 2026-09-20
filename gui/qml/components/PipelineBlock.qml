@@ -12,6 +12,11 @@ Rectangle {
     property bool toggleable: true
     property bool componentEnabled: true
     property string componentValue: ""
+    property string executionState: modeKey === "preprocess"
+        ? queueController.preprocessStageState
+        : (modeKey === "train"
+            ? queueController.trainingStageState
+            : (modeKey === "eval" ? queueController.evaluationStageState : "pending"))
     property var configuredModes: configController.currentConfig.mode || []
     property bool stageEnabled: toggleable
         ? configuredModes.indexOf("all") >= 0 || configuredModes.indexOf(modeKey) >= 0
@@ -31,6 +36,11 @@ Rectangle {
             spacing: 3
             Text { text: root.title; color: Theme.textPrimary; font.pixelSize: 14; font.bold: true }
             Text { text: root.subtitle; color: Theme.textSecondary; font.pixelSize: 10; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        }
+        StageStatusIcon {
+            visible: root.toggleable
+            state: root.executionState
+            activeColor: root.accentColor
         }
         Switch {
             visible: root.toggleable

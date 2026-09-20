@@ -133,10 +133,15 @@ class TestUseCase:
             print("Copied source artifacts:", ", ".join(copied))
         print()
         runner = PipelineRunner(config, output_paths=output_paths)
+        print("TEST_STAGE|prepare|started")
         runner.preprocess(roles=("test",))
+        print("TEST_STAGE|prepare|completed")
+        print("TEST_STAGE|inference|started")
         model = runner.create_model().to(runner.device)
         load_checkpoint(model, checkpoint_path, runner.device)
         result = runner.evaluate(model, role="test", prediction_threshold=threshold)
+        print("TEST_STAGE|inference|completed")
+        print("TEST_STAGE|output|started")
         save_json(
             build_test_summary(
                 source_summary,
@@ -148,6 +153,7 @@ class TestUseCase:
             output_paths["summary"],
         )
         create_run_plots(output_paths["run_dir"])
+        print("TEST_STAGE|output|completed")
         print()
         print("End of final test.")
         print("Created run:", output_paths["run_dir"])

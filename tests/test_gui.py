@@ -7,7 +7,7 @@ import json
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QObject, QUrl
 from PySide6.QtGui import QGuiApplication, QTextDocument
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -120,6 +120,43 @@ class GuiTests(unittest.TestCase):
 
         self.assertTrue(engine.rootObjects())
         self.assertEqual(warnings, [])
+        window = engine.rootObjects()[0]
+        window.setProperty("width", 1100)
+        window.setProperty("height", 700)
+        log_model.append("\n".join(f"Log line {index}" for index in range(100)))
+        self.app.processEvents()
+        log_panel = window.findChild(QObject, "trainEvalLogPanel")
+        log_scroll = window.findChild(QObject, "trainEvalLogScrollView")
+        log_text = window.findChild(QObject, "trainEvalLogTextArea")
+        execute_button = window.findChild(QObject, "trainEvalExecuteButton")
+        control_scroll = window.findChild(QObject, "trainEvalControlScroll")
+        config_scroll = window.findChild(QObject, "trainEvalConfigScroll")
+        config_content = window.findChild(QObject, "trainEvalConfigContent")
+        self.assertIsNotNone(log_panel)
+        self.assertIsNotNone(log_scroll)
+        self.assertIsNotNone(log_text)
+        self.assertIsNotNone(execute_button)
+        self.assertIsNotNone(control_scroll)
+        self.assertIsNotNone(config_scroll)
+        self.assertIsNotNone(config_content)
+        self.assertGreater(
+            control_scroll.property("contentHeight"),
+            control_scroll.property("height"),
+        )
+        self.assertGreaterEqual(log_panel.property("height"), 150)
+        self.assertLessEqual(
+            log_panel.property("y") + log_panel.property("height"),
+            log_panel.parent().property("height") + 1,
+        )
+        self.assertGreater(
+            log_text.property("contentHeight"),
+            log_scroll.property("height"),
+        )
+        context_objects["queueController"]._set_running(True)
+        self.app.processEvents()
+        self.assertTrue(config_scroll.property("enabled"))
+        self.assertFalse(config_content.property("enabled"))
+        context_objects["queueController"]._set_running(False)
         temporary_directory.cleanup()
 
     def test_queue_controller_extracts_carriage_return_progress(self):
@@ -145,6 +182,10 @@ class GuiTests(unittest.TestCase):
         controller = QueueController(config_controller, log_model)
         controller._run_plans = config_controller.enabled_run_plans()
 
+        self.assertEqual(controller.preprocessStageState, "pending")
+        self.assertEqual(controller.trainingStageState, "pending")
+        self.assertEqual(controller.evaluationStageState, "pending")
+
         controller._consume_output("Epoch: 1\n")
         controller._consume_output(
             "\rTraining batches [###############---------------]  50.00% (5/10)"
@@ -152,10 +193,53 @@ class GuiTests(unittest.TestCase):
 
         self.assertEqual(controller.overallProgressDetail, "2 / 3")
         self.assertAlmostEqual(controller.overallProgressValue, 1.25 / 3)
+        self.assertEqual(controller.preprocessStageState, "complete")
+        self.assertEqual(controller.trainingStageState, "running")
+        self.assertEqual(controller.evaluationStageState, "pending")
 
         controller._consume_output("\nEnd of run.\n")
         self.assertEqual(controller.overallProgressDetail, "3 / 3")
         self.assertAlmostEqual(controller.overallProgressValue, 1.0)
+        self.assertEqual(controller.preprocessStageState, "complete")
+        self.assertEqual(controller.trainingStageState, "complete")
+        self.assertEqual(controller.evaluationStageState, "complete")
+
+    def test_queue_controller_tracks_explicit_stage_events_without_logging_them(self):
+        config_controller = ConfigController()
+        log_model = LogModel()
+        controller = QueueController(config_controller, log_model)
+        controller._run_plans = config_controller.enabled_run_plans()
+
+        controller._consume_output("PIPELINE_STAGE|preprocess|started\n")
+        self.assertEqual(controller.preprocessStageState, "running")
+        self.assertNotIn("PIPELINE_STAGE", log_model.text)
+
+        controller._consume_output("PIPELINE_STAGE|preprocess|completed\n")
+        controller._consume_output("PIPELINE_STAGE|train|started\n")
+        self.assertEqual(controller.preprocessStageState, "complete")
+        self.assertEqual(controller.trainingStageState, "running")
+
+        controller._consume_output("PIPELINE_STAGE|train|completed\n")
+        controller._consume_output("PIPELINE_STAGE|eval|started\n")
+        self.assertEqual(controller.trainingStageState, "complete")
+        self.assertEqual(controller.evaluationStageState, "running")
+
+        controller._consume_output("PIPELINE_STAGE|eval|completed\n")
+        self.assertEqual(controller.evaluationStageState, "complete")
+
+    def test_queue_controller_distinguishes_failed_and_stopped_stages(self):
+        config_controller = ConfigController()
+        controller = QueueController(config_controller, LogModel())
+        controller._run_plans = config_controller.enabled_run_plans()
+
+        controller._consume_output("PIPELINE_STAGE|train|started\n")
+        controller._mark_active_stage_terminal("failed")
+        self.assertEqual(controller.trainingStageState, "failed")
+
+        controller._reset_stage_states()
+        controller._consume_output("PIPELINE_STAGE|eval|started\n")
+        controller._mark_active_stage_terminal("stopped")
+        self.assertEqual(controller.evaluationStageState, "stopped")
 
     def test_run_list_model_deletes_selected_and_all_run_directories(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -333,12 +417,42 @@ class GuiTests(unittest.TestCase):
             root = Path(temporary_directory)
             run = root / "source_run"
             run.mkdir()
-            controller = TestController(runs_root=root)
+            dataset_root = root / "datasets"
+            (dataset_root / "ConSep").mkdir(parents=True)
+            (run / "config.json").write_text(
+                json.dumps({
+                    "model": "unet",
+                    "eval_dataset": "consep",
+                    "postprocessing": "connected_components",
+                    "use_tiling": True,
+                    "tile_size": 256,
+                    "tile_stride": 192,
+                }),
+                encoding="utf-8",
+            )
+            (run / "summary.json").write_text(
+                json.dumps({"eval_prediction_threshold": 0.42}),
+                encoding="utf-8",
+            )
+            (run / "checkpoint.pth").write_bytes(b"checkpoint")
+            controller = TestController(runs_root=root, dataset_root=dataset_root)
             captured = []
             controller._start_tool = lambda arguments: captured.extend(arguments) or True
 
             self.assertTrue(controller.startTest(str(run)))
             self.assertEqual(captured, ["-m", "usecases.test", str(run.resolve())])
+            self.assertTrue(controller.sourceReady)
+            self.assertEqual(controller.sourceDetails["threshold"], "0.4200")
+
+            controller._consume_output("TEST_STAGE|prepare|started\n")
+            self.assertEqual(controller.preparationStageState, "running")
+            self.assertNotIn("TEST_STAGE", controller.outputText)
+            controller._consume_output("TEST_STAGE|prepare|completed\n")
+            controller._consume_output("TEST_STAGE|inference|started\n")
+            self.assertEqual(controller.preparationStageState, "complete")
+            self.assertEqual(controller.inferenceStageState, "running")
+            controller._mark_active_stage("stopped")
+            self.assertEqual(controller.inferenceStageState, "stopped")
 
     def test_prediction_controller_builds_cli_arguments(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -347,6 +461,21 @@ class GuiTests(unittest.TestCase):
             runs.mkdir()
             run = runs / "source_run"
             run.mkdir()
+            (run / "config.json").write_text(
+                json.dumps({
+                    "model": "unet",
+                    "postprocessing": "connected_components",
+                    "use_tiling": True,
+                    "tile_size": 256,
+                    "tile_stride": 192,
+                }),
+                encoding="utf-8",
+            )
+            (run / "summary.json").write_text(
+                json.dumps({"eval_prediction_threshold": 0.42}),
+                encoding="utf-8",
+            )
+            (run / "checkpoint.pth").write_bytes(b"checkpoint")
             image = root / "image.png"
             image.write_bytes(b"image")
             output = root / "predictions"
@@ -381,6 +510,20 @@ class GuiTests(unittest.TestCase):
                 "--recursive",
                 "--no-tiling",
             ])
+            self.assertTrue(controller.sourceReady)
+            self.assertTrue(controller.inputReady)
+            self.assertEqual(controller.inputImageCount, 1)
+            self.assertEqual(controller.sourceDetails["threshold"], "0.4200")
+
+            captured.clear()
+            self.assertTrue(controller.startPrediction(
+                str(run), str(image), "", "", "Auto", False, False
+            ))
+            self.assertNotIn("--device", captured)
+
+            controller._consume_output("PREDICTION_STAGE|load|started\n")
+            self.assertEqual(controller.loadStageState, "running")
+            self.assertNotIn("PREDICTION_STAGE", controller.outputText)
 
     def test_prediction_controller_rejects_invalid_threshold(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -389,12 +532,17 @@ class GuiTests(unittest.TestCase):
             runs.mkdir()
             run = runs / "source_run"
             run.mkdir()
+            (run / "config.json").write_text(
+                json.dumps({"model": "unet"}),
+                encoding="utf-8",
+            )
+            (run / "checkpoint.pth").write_bytes(b"checkpoint")
             image = root / "image.png"
             image.write_bytes(b"image")
             controller = PredictionController(runs_root=runs)
 
             self.assertFalse(controller.startPrediction(
-                str(run), str(image), "", "1.5", "Default", False, False
+                str(run), str(image), "", "1.5", "Auto", False, False
             ))
             self.assertIn("between 0 and 1", controller.errorMessage)
 

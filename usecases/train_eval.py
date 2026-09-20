@@ -42,7 +42,9 @@ class TrainEvaluationUseCase(PipelineRunner):
 
         if "preprocess" in modes:
             preprocess_roles = tuple(role for role in ("train", "eval") if role in modes)
+            print("PIPELINE_STAGE|preprocess|started")
             self.preprocess(preprocess_roles or ("train", "eval", "test"))
+            print("PIPELINE_STAGE|preprocess|completed")
             if "train" not in modes and "eval" not in modes:
                 return None
 
@@ -52,7 +54,9 @@ class TrainEvaluationUseCase(PipelineRunner):
         model = self.create_model()
         training_result = TrainingResult(checkpoint_path="", loss_stats=summarize_values([]))
         if "train" in modes:
+            print("PIPELINE_STAGE|train|started")
             model, training_result = self.train(model)
+            print("PIPELINE_STAGE|train|completed")
             if "eval" in modes:
                 print()
         else:
@@ -63,7 +67,11 @@ class TrainEvaluationUseCase(PipelineRunner):
             print("Loaded checkpoint:", checkpoint_path)
             print()
 
-        evaluation_result = self.evaluate(model, role="eval") if "eval" in modes else None
+        evaluation_result = None
+        if "eval" in modes:
+            print("PIPELINE_STAGE|eval|started")
+            evaluation_result = self.evaluate(model, role="eval")
+            print("PIPELINE_STAGE|eval|completed")
         save_json(
             build_run_summary(
                 training_result.loss_stats,

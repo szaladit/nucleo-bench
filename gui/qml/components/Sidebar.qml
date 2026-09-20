@@ -45,13 +45,13 @@ Rectangle {
 
         Repeater {
             model: [
-                { label: "Train & Eval", code: "TE" },
-                { label: "Datasets", code: "DS" },
-                { label: "Saved runs", code: "SR" },
-                { label: "Compared runs", code: "CR" },
-                { label: "Test", code: "TS" },
-                { label: "Prediction", code: "PR" },
-                { label: "About", code: "AB" }
+                { label: "Train & Eval", code: "TE", icon: "../../assets/icons/train.png", lightIconBackground: true },
+                { label: "Datasets", code: "DS", icon: "../../assets/icons/dataset.png" },
+                { label: "Saved runs", code: "SR", icon: "../../assets/icons/savedruns.png" },
+                { label: "Compared runs", code: "CR", icon: "../../assets/icons/comparedruns.png" },
+                { label: "Test", code: "TS", icon: "../../assets/icons/test.png" },
+                { label: "Prediction", code: "PR", icon: "../../assets/icons/prediction.png" },
+                { label: "About", code: "AB", icon: "../../assets/icons/about.png" }
             ]
             delegate: NavButton {
                 required property var modelData
@@ -59,6 +59,8 @@ Rectangle {
                 Layout.fillWidth: true
                 text: modelData.label
                 shortLabel: modelData.code
+                iconSource: modelData.icon
+                useLightIconBackground: Boolean(modelData.lightIconBackground)
                 selected: root.currentIndex === index
                 onClicked: root.pageSelected(index)
             }
@@ -69,7 +71,7 @@ Rectangle {
         NavButton {
             Layout.fillWidth: true
             text: "Settings"
-            shortLabel: "ST"
+            iconSource: "../../assets/icons/settings.png"
             selected: root.currentIndex === 7
             onClicked: root.pageSelected(7)
         }

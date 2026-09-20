@@ -6,6 +6,8 @@ import ".."
 Button {
     id: control
     property string shortLabel: ""
+    property url iconSource: ""
+    property bool useLightIconBackground: false
     property bool selected: false
     implicitHeight: 48
     hoverEnabled: true
@@ -22,9 +24,22 @@ Button {
             Layout.preferredWidth: 28
             Layout.preferredHeight: 28
             radius: 8
-            color: control.selected ? Theme.accent : Theme.surfaceRaised
+            color: control.useLightIconBackground
+                ? "#d1d5db"
+                : (control.selected ? Theme.accent : Theme.surfaceRaised)
+            Image {
+                anchors.centerIn: parent
+                width: 22
+                height: 22
+                visible: control.iconSource.toString().length > 0
+                source: control.iconSource
+                fillMode: Image.PreserveAspectFit
+                mipmap: true
+                smooth: true
+            }
             Text {
                 anchors.centerIn: parent
+                visible: control.iconSource.toString().length === 0
                 text: control.shortLabel
                 color: Theme.textPrimary
                 font.pixelSize: 9

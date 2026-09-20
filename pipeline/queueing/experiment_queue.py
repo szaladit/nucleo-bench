@@ -52,7 +52,7 @@ def load_queue_status(path):
 
 
 class ExperimentQueue:
-    """A GUI-independent, sequential queue of at most five pipeline runs."""
+    """A GUI-independent sequential queue bounded by the configured run limit."""
 
     def __init__(self, name, experiments=None, stop_on_error=True):
         self.name = str(name).strip()

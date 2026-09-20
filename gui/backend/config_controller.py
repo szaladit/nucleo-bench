@@ -5,8 +5,13 @@ from pathlib import Path
 import re
 from uuid import uuid4
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, Signal, Slot, QUrl
 
+from config.benchmark_presets import (
+    BUILTIN_PRESET_ROOT,
+    build_preset_config,
+    load_benchmark_preset,
+)
 from config.sys_config import (
     CONFIG_SNAPSHOT_FILENAME,
     MAX_EXPERIMENT_QUEUE_SIZE,
@@ -14,6 +19,12 @@ from config.sys_config import (
     RUNS_ROOT,
 )
 from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
+from models.model_factory import (
+    apply_model_defaults,
+    get_available_model_names,
+    get_model_config_schema,
+    get_model_definition,
+)
 from tools.run_queue import save_run_config
 
 
@@ -53,7 +64,13 @@ class ConfigController(QObject):
     @Property("QVariantList", notify=tabsChanged)
     def tabs(self):
         return [
-            {"id": tab["id"], "name": tab["name"], "enabled": tab["enabled"]}
+            {
+                "id": tab["id"],
+                "name": tab["name"],
+                "enabled": tab["enabled"],
+                "presetName": tab["config"].get("_benchmark_preset", {}).get("display_name", ""),
+                "presetModified": tab["config"].get("_benchmark_preset", {}).get("modified", False),
+            }
             for tab in self._tabs
         ]
 
@@ -84,6 +101,53 @@ class ConfigController(QObject):
     def enabledCount(self):
         return sum(tab["enabled"] for tab in self._tabs)
 
+    @Property(int, constant=True)
+    def maximumCount(self):
+        return MAX_EXPERIMENT_QUEUE_SIZE
+
+    @Property("QVariantList", constant=True)
+    def availableModels(self):
+        return get_available_model_names()
+
+    @Property(str, constant=True)
+    def benchmarkPresetFolderUrl(self):
+        return QUrl.fromLocalFile(str(BUILTIN_PRESET_ROOT)).toString()
+
+    @Property("QVariantList", notify=currentConfigChanged)
+    def currentModelFields(self):
+        tab = self._current_tab()
+        if not tab:
+            return []
+        try:
+            return get_model_config_schema(tab["config"])
+        except (KeyError, ValueError):
+            return []
+
+    @Property(str, notify=currentConfigChanged)
+    def currentDecoderName(self):
+        tab = self._current_tab()
+        if not tab:
+            return "Automatic decoder"
+        try:
+            return get_model_definition(tab["config"]).display_name + " decoder"
+        except (KeyError, ValueError):
+            return "Automatic decoder"
+
+    @Property(str, notify=currentConfigChanged)
+    def currentPresetName(self):
+        tab = self._current_tab()
+        if not tab:
+            return ""
+        return tab["config"].get("_benchmark_preset", {}).get("display_name", "")
+
+    @Property(str, notify=currentConfigChanged)
+    def currentPresetStatus(self):
+        tab = self._current_tab()
+        provenance = tab["config"].get("_benchmark_preset", {}) if tab else {}
+        if not provenance:
+            return ""
+        return "Modified" if provenance.get("modified") else "Unmodified"
+
     @Property(str, notify=messageChanged)
     def message(self):
         return self._message
@@ -102,12 +166,14 @@ class ConfigController(QObject):
         if len(self._tabs) >= MAX_EXPERIMENT_QUEUE_SIZE:
             self._set_message(f"A maximum of {MAX_EXPERIMENT_QUEUE_SIZE} configurations is allowed.")
             return False
-        source_config = deepcopy(self._current_tab()["config"]) if self._current_tab() else _load_user_config()
+        source_tab = self._current_tab()
+        source_config = deepcopy(source_tab["config"]) if source_tab else _load_user_config()
         self._tabs.append({
             "id": uuid4().hex[:10],
             "name": f"Config {len(self._tabs) + 1}",
             "enabled": True,
             "config": source_config,
+            "preset_baseline": deepcopy(source_tab.get("preset_baseline")) if source_tab else None,
         })
         self._current_index = len(self._tabs) - 1
         self.tabsChanged.emit()
@@ -197,7 +263,24 @@ class ConfigController(QObject):
             return
         if tab["config"][key] != value:
             tab["config"][key] = value
+            if key == "model":
+                apply_model_defaults(tab["config"])
+            self._refresh_preset_modified(tab)
+            self.tabsChanged.emit()
             self.currentConfigChanged.emit()
+
+    @staticmethod
+    def _comparable_config(config):
+        return {key: value for key, value in config.items() if key != "_benchmark_preset"}
+
+    def _refresh_preset_modified(self, tab):
+        provenance = tab["config"].get("_benchmark_preset")
+        baseline = tab.get("preset_baseline")
+        if not provenance or baseline is None:
+            return
+        provenance["modified"] = (
+            self._comparable_config(tab["config"]) != self._comparable_config(baseline)
+        )
 
     @Slot(str, str)
     def setStringValue(self, key, value):
@@ -246,6 +329,8 @@ class ConfigController(QObject):
             self.currentConfigChanged.emit()
             return
         tab["config"]["mode"] = [item for item in PIPELINE_MODE_ORDER if item in modes]
+        self._refresh_preset_modified(tab)
+        self.tabsChanged.emit()
         self.currentConfigChanged.emit()
         self._set_message("")
 
@@ -255,8 +340,57 @@ class ConfigController(QObject):
         if not tab or not tab["enabled"]:
             return
         tab["config"] = _load_user_config()
+        tab["preset_baseline"] = None
+        self.tabsChanged.emit()
         self.currentConfigChanged.emit()
         self._set_message("Selected tab was reset from usr_config.py.")
+
+    @staticmethod
+    def _local_path(value):
+        url = QUrl(value)
+        if url.isLocalFile():
+            return Path(url.toLocalFile())
+        return Path(value)
+
+    def _load_presets(self, presets):
+        if len(self._tabs) + len(presets) > MAX_EXPERIMENT_QUEUE_SIZE:
+            available = MAX_EXPERIMENT_QUEUE_SIZE - len(self._tabs)
+            raise ValueError(
+                f"Selected {len(presets)} presets, but only {available} "
+                "Train & Eval tab slot(s) are available."
+            )
+        base_config = _load_user_config()
+        for preset in presets:
+            config = build_preset_config(preset, base_config)
+            self._tabs.append({
+                "id": uuid4().hex[:10],
+                "name": preset.display_name,
+                "enabled": True,
+                "config": config,
+                "preset_baseline": deepcopy(config),
+            })
+        self._current_index = len(self._tabs) - 1
+        self.tabsChanged.emit()
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+        self._set_message("")
+
+    @Slot("QVariantList", result=bool)
+    def loadPresetFiles(self, file_paths):
+        file_paths = list(file_paths or [])
+        if not file_paths:
+            self._set_message("Select at least one benchmark preset.")
+            return False
+        try:
+            presets = [
+                load_benchmark_preset(self._local_path(file_path))
+                for file_path in file_paths
+            ]
+            self._load_presets(presets)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
+            self._set_message(f"Could not load benchmark presets: {error}")
+            return False
+        return True
 
     @Slot("QVariantList", bool, result=bool)
     def importRunConfigs(self, run_paths, allow_overwrite=False):
@@ -295,6 +429,7 @@ class ConfigController(QObject):
                     "name": resolved_run.name,
                     "enabled": True,
                     "config": complete_config,
+                    "preset_baseline": None,
                 })
         except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
             self._set_message(f"Could not load run configuration: {error}")

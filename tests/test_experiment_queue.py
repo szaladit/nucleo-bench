@@ -35,15 +35,15 @@ class ExperimentQueueTests(unittest.TestCase):
     def setUp(self):
         RecordingRunner.received_configs = []
 
-    def test_queue_rejects_more_than_five_runs(self):
+    def test_queue_rejects_runs_above_configured_limit(self):
         experiments = [
             ExperimentSpec(name=f"Run {index}", config={"epochs": index})
             for index in range(MAX_EXPERIMENT_QUEUE_SIZE)
         ]
         queue = ExperimentQueue("Test queue", experiments)
 
-        with self.assertRaisesRegex(ValueError, "at most 5"):
-            queue.add(ExperimentSpec(name="Run 6", config={"epochs": 6}))
+        with self.assertRaisesRegex(ValueError, f"at most {MAX_EXPERIMENT_QUEUE_SIZE}"):
+            queue.add(ExperimentSpec(name="Overflow", config={"epochs": 1}))
 
     def test_bare_queue_config_name_uses_generated_queue_config_folder(self):
         path = resolve_queue_config_path("baseline")

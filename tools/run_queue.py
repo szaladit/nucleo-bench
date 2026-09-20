@@ -98,7 +98,10 @@ def parse_args():
     parser.add_argument(
         "config_files",
         nargs="*",
-        help="One to five saved config names, or explicit JSON paths, in execution order.",
+        help=(
+            f"One to {MAX_EXPERIMENT_QUEUE_SIZE} saved config names, or explicit JSON paths, "
+            "in execution order."
+        ),
     )
     parser.add_argument(
         "--create-template",
@@ -107,7 +110,10 @@ def parse_args():
     )
     args = parser.parse_args()
     if bool(args.config_files) == bool(args.create_template):
-        parser.error("Provide either 1-5 CONFIG_FILE values or --create-template NAME_OR_PATH.")
+        parser.error(
+            f"Provide either 1-{MAX_EXPERIMENT_QUEUE_SIZE} CONFIG_FILE values or "
+            "--create-template NAME_OR_PATH."
+        )
     if len(args.config_files) > MAX_EXPERIMENT_QUEUE_SIZE:
         parser.error(f"At most {MAX_EXPERIMENT_QUEUE_SIZE} config files can be queued.")
     return args

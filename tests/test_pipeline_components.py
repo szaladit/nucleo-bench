@@ -124,6 +124,17 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertTrue(distance.requires_instance_targets)
         self.assertTrue(distance.provides_distance_map)
 
+    def test_model_definition_declares_native_bundle_and_gui_schema(self):
+        definition = get_model_definition("distancemap_unet")
+
+        self.assertEqual(definition.target_builder_name, "instance_distance_map")
+        self.assertEqual(definition.loss_name, "bce_plus_distance_mse")
+        self.assertEqual(definition.decoder_name, "distance_unet")
+        self.assertEqual(
+            [field.key for field in definition.config_fields],
+            ["in_channels", "out_channels", "distance_loss_weight"],
+        )
+
     def test_model_definition_selects_decoder_automatically(self):
         self.assertEqual(create_decoder("unet").name, "unet")
         self.assertEqual(create_decoder("distancemap_unet").name, "distance_unet")

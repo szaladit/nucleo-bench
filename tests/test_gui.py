@@ -23,6 +23,8 @@ from gui.backend.queue_controller import QueueController
 from gui.backend.run_list_model import RunListModel
 from gui.backend.run_evaluation_controller import RunEvaluationController
 from gui.backend.test_controller import TestController
+from config.benchmark_presets import BUILTIN_PRESET_ROOT
+from config.sys_config import MAX_EXPERIMENT_QUEUE_SIZE
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
@@ -46,6 +48,33 @@ class GuiTests(unittest.TestCase):
         controller.selectTab(0)
         self.assertEqual(controller.currentConfig["epochs"], 3)
         self.assertEqual(controller.count, 2)
+
+    def test_config_queue_accepts_ten_tabs(self):
+        controller = ConfigController()
+        for _ in range(MAX_EXPERIMENT_QUEUE_SIZE - 1):
+            self.assertTrue(controller.addTab())
+
+        self.assertEqual(controller.count, 10)
+        self.assertEqual(controller.maximumCount, 10)
+        self.assertFalse(controller.addTab())
+
+    def test_loaded_presets_track_modifications(self):
+        controller = ConfigController()
+
+        self.assertTrue(controller.benchmarkPresetFolderUrl.startswith("file:"))
+        preset_paths = [
+            str(BUILTIN_PRESET_ROOT / "unet_baseline.json"),
+            str(BUILTIN_PRESET_ROOT / "distancemap_unet_baseline.json"),
+        ]
+        self.assertTrue(controller.loadPresetFiles(preset_paths))
+        self.assertEqual(controller.count, 3)
+        self.assertTrue(controller.currentPresetName)
+        self.assertEqual(controller.currentPresetStatus, "Unmodified")
+
+        original_epochs = controller.currentConfig["epochs"]
+        controller.setIntValue("epochs", original_epochs + 1)
+        self.assertEqual(controller.currentPresetStatus, "Modified")
+        self.assertIn("_benchmark_preset", controller.currentConfig)
 
     def test_config_tabs_can_be_reordered(self):
         controller = ConfigController()
@@ -283,15 +312,22 @@ class GuiTests(unittest.TestCase):
             controller.setCurrentName("Existing 2")
             controller.addTab()
             controller.setCurrentName("Existing 3")
+            for index in range(3, 8):
+                controller.addTab()
+                controller.setCurrentName(f"Existing {index + 1}")
 
             self.assertFalse(controller.importRunConfigs(run_paths, False))
-            self.assertEqual(controller.count, 3)
+            self.assertEqual(controller.count, 8)
 
             self.assertTrue(controller.importRunConfigs(run_paths, True))
-            self.assertEqual(controller.count, 5)
+            self.assertEqual(controller.count, 10)
             self.assertEqual(
                 [tab["name"] for tab in controller._tabs],
-                ["Existing 1", "Existing 2", "run_1", "run_2", "run_3"],
+                [
+                    "Existing 1", "Existing 2", "Existing 3", "Existing 4",
+                    "Existing 5", "Existing 6", "Existing 7",
+                    "run_1", "run_2", "run_3",
+                ],
             )
             self.assertEqual(
                 [tab["config"]["epochs"] for tab in controller._tabs[-3:]],

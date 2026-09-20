@@ -57,7 +57,8 @@ ScrollView {
                 + "Generated plots summarize training behaviour, segmentation quality, detection counts, and hardware utilisation. "
                 + "Each run saves its configuration, checkpoint, metrics, plots, visualisations, manifests, and summary in a dedicated directory. "
                 + "Completed runs can be compared through structured reports that highlight metric and configuration differences. "
-                + "Up to five configurations can be prepared and executed sequentially through the experiment queue. "
+                + "Up to " + configController.maximumCount
+                + " configurations can be prepared and executed sequentially through the experiment queue. "
                 + "The desktop interface and command-line tools use the same underlying pipeline services for consistent behaviour. "
                 + "The Python environment combines PyTorch with scientific computing, image processing, plotting, and Qt interface libraries. "
                 + "GPU acceleration uses a CUDA-enabled PyTorch build and a compatible NVIDIA driver, while CPU execution remains available."

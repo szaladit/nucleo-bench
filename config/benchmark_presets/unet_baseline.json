@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "nucleobench-unet-baseline-v1",
+  "display_name": "NucleoBench U-Net baseline",
+  "model": "unet",
+  "fidelity": "internal_baseline",
+  "reference": {
+    "paper": "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+    "repository": "",
+    "release": "",
+    "official_framework": "",
+    "notes": "Internal executable baseline; this is not an official pipeline reproduction."
+  },
+  "config": {
+    "model": "unet",
+    "in_channels": 3,
+    "out_channels": 1,
+    "postprocessing": "connected_components"
+  }
+}

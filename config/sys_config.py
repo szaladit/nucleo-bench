@@ -57,7 +57,7 @@ PREDICTION_NAME_PREFIX = "Prediction"
 
 # A queue only schedules complete user-provided configs; it never adjusts
 # training budgets between runs.
-MAX_EXPERIMENT_QUEUE_SIZE = 5
+MAX_EXPERIMENT_QUEUE_SIZE = 10
 EXPERIMENT_QUEUE_DEFINITION_FILENAME = "queue.json"
 EXPERIMENT_QUEUE_STATUS_FILENAME = "status.json"
 

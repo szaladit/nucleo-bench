@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "id": "nucleobench-distancemap-unet-baseline-v1",
+  "display_name": "NucleoBench Distance-map U-Net baseline",
+  "model": "distancemap_unet",
+  "fidelity": "internal_baseline",
+  "reference": {
+    "paper": "",
+    "repository": "",
+    "release": "",
+    "official_framework": "PyTorch",
+    "notes": "Internal executable baseline; this is not an official pipeline reproduction."
+  },
+  "config": {
+    "model": "distancemap_unet",
+    "in_channels": 3,
+    "out_channels": 1,
+    "distance_loss_weight": 1.0,
+    "postprocessing": "watershed"
+  }
+}

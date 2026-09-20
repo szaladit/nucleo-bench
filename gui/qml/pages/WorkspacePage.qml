@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import ".."
 import "../components"
@@ -8,12 +9,19 @@ Item {
     id: page
     property var cfg: configController.currentConfig
     property var datasetOptions: ["all_dataset", "consep", "monuseg", "monusac", "cpm17", "pannuke", "lizard", "nuinsseg"]
-    property var modelOptions: ["distancemap_unet", "unet"]
+    property var modelOptions: configController.availableModels
     property var postprocessingOptions: ["connected_components", "watershed"]
     property var configuredModes: page.cfg.mode || []
-    property string decoderName: page.cfg.model === "distancemap_unet"
-        ? "Distance-map decoder"
-        : (page.cfg.model === "unet" ? "U-Net decoder" : "Automatic decoder")
+    property string decoderName: configController.currentDecoderName
+
+    FileDialog {
+        id: presetFileDialog
+        title: "Select benchmark preset"
+        currentFolder: configController.benchmarkPresetFolderUrl
+        fileMode: FileDialog.OpenFiles
+        nameFilters: ["Benchmark presets (*.json)"]
+        onAccepted: configController.loadPresetFiles(selectedFiles)
+    }
 
     Dialog {
         id: clearConfigsDialog
@@ -161,7 +169,7 @@ Item {
                         }
                         ToolButton {
                             text: "+"
-                            enabled: configController.count < 5 && !queueController.running
+                            enabled: configController.count < configController.maximumCount && !queueController.running
                             onClicked: configController.addTab()
                             contentItem: Text { text: parent.text; color: Theme.textPrimary; font.pixelSize: 20; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                             background: Rectangle { color: parent.hovered ? Theme.surfaceRaised : "transparent"; radius: 8; border.color: Theme.border }
@@ -188,6 +196,11 @@ Item {
                         onClicked: configController.setCurrentEnabled(checked)
                     }
                     Item { Layout.fillWidth: true }
+                    Button {
+                        text: "Load benchmark preset"
+                        enabled: !queueController.running
+                        onClicked: presetFileDialog.open()
+                    }
                     Button {
                         text: "Delete all configs"
                         enabled: configController.count > 0 && !queueController.running
@@ -276,16 +289,13 @@ Item {
                                     onActivated: configController.setStringValue("model", currentText)
                                 }
                             }
-                            ConfigRow { label: "Input channels"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 16; value: Number(page.cfg.in_channels || 3); onValueModified: configController.setIntValue("in_channels", value) } }
-                            ConfigRow { label: "Output channels"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 16; value: Number(page.cfg.out_channels || 1); onValueModified: configController.setIntValue("out_channels", value) } }
-                            ConfigRow {
-                                label: "Distance loss weight"
-                                visible: page.cfg.model === "distancemap_unet"
-                                FormTextField {
+                            Repeater {
+                                model: configController.currentModelFields
+                                delegate: DynamicConfigField {
+                                    required property var modelData
+                                    field: modelData
+                                    config: page.cfg
                                     Layout.fillWidth: true
-                                    text: String(page.cfg.distance_loss_weight ?? 1.0)
-                                    validator: DoubleValidator { bottom: 0.0 }
-                                    onEditingFinished: configController.setFloatValue("distance_loss_weight", Number(text))
                                 }
                             }
                             ConfigSubsection { title: "Training settings" }
@@ -501,7 +511,14 @@ Item {
                             }
                         }
 
-                        Text { Layout.fillWidth: true; text: configController.message; color: Theme.amber; font.pixelSize: 10; wrapMode: Text.WordWrap }
+                        Text {
+                            visible: configController.message.length > 0
+                            Layout.fillWidth: true
+                            text: configController.message
+                            color: Theme.amber
+                            font.pixelSize: 10
+                            wrapMode: Text.WordWrap
+                        }
                 RowLayout {
                     objectName: "trainEvalExecutionActions"
                     Layout.fillWidth: true

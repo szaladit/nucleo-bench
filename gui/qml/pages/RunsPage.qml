@@ -28,12 +28,14 @@ Item {
     }
 
     function requestRunImport() {
-        if (runModel.selectedCount > 5) {
-            loadErrorMessage = "At most 5 run configurations can be loaded into Train & Eval at once."
+        if (runModel.selectedCount > configController.maximumCount) {
+            loadErrorMessage = "At most " + configController.maximumCount
+                + " run configurations can be loaded into Train & Eval at once."
             loadErrorDialog.open()
             return
         }
-        var overflow = configController.count + runModel.selectedCount - 5
+        var overflow = configController.count + runModel.selectedCount
+            - configController.maximumCount
         if (overflow > 0) {
             overwriteDialog.overwriteCount = overflow
             overwriteDialog.open()
@@ -77,7 +79,8 @@ Item {
         closePolicy: Popup.CloseOnEscape
         contentItem: Text {
             width: parent.width
-            text: "Train & Eval can contain at most 5 configurations. Loading the selected runs will replace the last "
+            text: "Train & Eval can contain at most " + configController.maximumCount
+                + " configurations. Loading the selected runs will replace the last "
                 + overwriteDialog.overwriteCount + " existing configuration(s). Do you want to continue?"
             color: Theme.textPrimary
             font.pixelSize: 12

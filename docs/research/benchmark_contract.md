@@ -19,7 +19,9 @@ literature review
   -> controlled re-evaluation
 ```
 
-## Baseline Pipelines
+## Baseline Models
+
+The current scope is model-centred: the six target model families will be integrated into the shared PyTorch framework while preserving model-native targets, losses, outputs, and required decoders. Exact native-pipeline reproduction is deferred. See `docs/decisions/0001-model-centred-benchmark-scope.md` for the governing decision.
 
 Initial target baselines:
 
@@ -124,14 +126,14 @@ Examples:
 
 ## Benchmark Levels
 
-### 1. Native Pipeline Benchmark
+### 1. Reference-aligned Model Benchmark
 
-Each baseline runs with the preprocessing, model, and postprocessing that belong to the method or official implementation as much as practical.
+Each model runs in the shared PyTorch framework with documented official configuration choices followed as closely as practical. Model-defining targets, losses, outputs, and decoders stay coupled to the model.
 
 Question:
 
 ```text
-If each system receives the same task and datasets, what trade-off does it offer?
+Under the shared benchmark protocol, what trade-off does each model family offer?
 ```
 
 ### 2. Controlled Component / Ablation Study
@@ -314,7 +316,7 @@ Model-specific parts should remain swappable:
 3. Decide how postprocessing parameters may be tuned without leaking evaluation-set information.
 4. Add derived detection precision, recall, and F1 if they are useful for interpretation.
 5. Keep U-Net and DistanceMap U-Net as the first controlled comparison pair.
-6. Run CellViT first through its released/native pipeline, then decide whether deeper framework integration is justified.
+6. Integrate CellViT in PyTorch while preserving its model-native dependencies; keep a native-release reproduction as future work.
 7. Check official implementations for StarDist, HoVer-Net, Cellpose, and CellViT before selecting the next baseline.
 8. Define the common result object in code once at least two native instance pipelines have been examined.
 9. Extend resource summaries if runtime, RAM, and GPU measurements are stable enough for thesis-level comparison.

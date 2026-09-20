@@ -89,7 +89,14 @@ Rectangle {
                     Layout.preferredHeight: 34
                     radius: 17
                     color: Theme.accent
-                    Text { anchors.centerIn: parent; text: "ML"; color: "white"; font.pixelSize: 10; font.bold: true }
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: "../../assets/icons/me.png"
+                        fillMode: Image.PreserveAspectCrop
+                        mipmap: true
+                        smooth: true
+                    }
                 }
                 Column {
                     Text { text: "Local workspace"; color: Theme.textPrimary; font.pixelSize: 12; font.bold: true }

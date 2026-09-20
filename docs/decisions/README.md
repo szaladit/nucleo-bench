@@ -2,6 +2,8 @@
 
 This directory records decisions that affect the research method or the framework architecture. It complements, rather than replaces, `docs/research/benchmark_contract.md`, `docs/investigations.txt`, and `docs/sources.txt`.
 
+The mandatory thesis boundary and ideas that have not yet become concrete decisions are collected in `docs/future_plans.md`.
+
 Each decision should state its status, context, decision, consequences, and any deferred work. A changed decision is not deleted: add a new record that supersedes it.
 
 Copy `template.md` when recording a new decision.

@@ -150,6 +150,7 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(engine.rootObjects())
         self.assertEqual(warnings, [])
         window = engine.rootObjects()[0]
+        self.assertEqual(window.property("minimumWidth"), 1560)
         window.setProperty("width", 1100)
         window.setProperty("height", 700)
         log_model.append("\n".join(f"Log line {index}" for index in range(100)))

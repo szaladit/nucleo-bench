@@ -6,9 +6,9 @@ import "pages"
 
 ApplicationWindow {
     id: window
-    width: 1440
+    width: 1560
     height: 900
-    minimumWidth: 1100
+    minimumWidth: 1560
     minimumHeight: 700
     visible: true
     color: Theme.background

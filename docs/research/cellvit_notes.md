@@ -1,8 +1,17 @@
 # CellViT Notes
 
-This note maps the external CellViT repository to this thesis framework. The goal is first to understand and run CellViT as released, then decide which ideas can be integrated cleanly.
+This note maps the official CellViT repository to the NucleoBench framework. CellViT is one of the six mandatory model-family integrations. The upstream code is used as a read-only architectural and configuration reference; complete native-pipeline reproduction remains deferred work.
 
 ## Repository Role
+
+Local reference checkout:
+
+- path: `external/model_repositories/cellvit`;
+- origin: `https://github.com/TIO-IKIM/CellViT.git`;
+- branch at the time of this note: `main`;
+- pinned commit for the current analysis: `05097e18e3d194a65121042f631b5753069f5ee3`.
+
+Verify and update the pinned commit before producing the final benchmark preset or thesis results.
 
 CellViT is not only a model definition. It is a full experiment framework with:
 
@@ -14,15 +23,15 @@ CellViT is not only a model definition. It is a full experiment framework with:
 
 Important external files:
 
-- `C:/Repos/CellViT/cell_segmentation/run_cellvit.py`
-- `C:/Repos/CellViT/models/segmentation/cell_segmentation/cellvit.py`
-- `C:/Repos/CellViT/cell_segmentation/experiments/experiment_cellvit_pannuke.py`
-- `C:/Repos/CellViT/cell_segmentation/trainer/trainer_cellvit.py`
-- `C:/Repos/CellViT/cell_segmentation/inference/inference_cellvit_experiment_monuseg.py`
-- `C:/Repos/CellViT/cell_segmentation/datasets/pannuke.py`
-- `C:/Repos/CellViT/cell_segmentation/datasets/monuseg.py`
-- `C:/Repos/CellViT/cell_segmentation/utils/post_proc_cellvit.py`
-- `C:/Repos/CellViT/cell_segmentation/utils/metrics.py`
+- `external/model_repositories/cellvit/cell_segmentation/run_cellvit.py`
+- `external/model_repositories/cellvit/models/segmentation/cell_segmentation/cellvit.py`
+- `external/model_repositories/cellvit/cell_segmentation/experiments/experiment_cellvit_pannuke.py`
+- `external/model_repositories/cellvit/cell_segmentation/trainer/trainer_cellvit.py`
+- `external/model_repositories/cellvit/cell_segmentation/inference/inference_cellvit_experiment_monuseg.py`
+- `external/model_repositories/cellvit/cell_segmentation/datasets/pannuke.py`
+- `external/model_repositories/cellvit/cell_segmentation/datasets/monuseg.py`
+- `external/model_repositories/cellvit/cell_segmentation/utils/post_proc_cellvit.py`
+- `external/model_repositories/cellvit/cell_segmentation/utils/metrics.py`
 
 ## High-Level Pipeline
 
@@ -156,36 +165,13 @@ testing/labels/*.npy
 
 ## Integration Strategy
 
-### Phase 1: Run CellViT As Released
+### Phase 1: Upstream Analysis And Configuration Extraction
 
-Keep CellViT in its own environment and repository.
+Use the pinned repository checkout to identify the architecture, target generation, branch-specific losses, postprocessing, official experiment configurations, checkpoints, and metric definitions. Record which settings can be transferred exactly and which require adaptation to the shared framework.
 
-Goals:
+### Phase 2: Native NucleoBench Integration
 
-- install a compatible environment without disturbing this framework.
-- download a pretrained checkpoint.
-- run inference on a small MoNuSeg setup.
-- record exact command, config, checkpoint, output files, metrics, and VRAM behavior.
-
-This phase is about learning the release pipeline, not changing this framework.
-
-### Phase 2: External Runner Adapter
-
-The first integration should be external, not native:
-
-```text
-MscThesis config
-  -> calls CellViT inference script
-  -> CellViT writes outputs
-  -> MscThesis imports selected metrics/artifacts
-  -> summary.json stores comparable run metadata
-```
-
-This avoids copying CellViT's full training framework into the thesis repo too early.
-
-### Phase 3: Native Instance-Segmentation Support
-
-Only after the release pipeline is understood, add native support:
+Implement CellViT as a native PyTorch model family while preserving its model-defining dependencies:
 
 - model output contract can return dict outputs.
 - datasets can expose instance maps and HV maps.
@@ -194,6 +180,16 @@ Only after the release pipeline is understood, add native support:
 - evaluator can compute PQ/AJI/detection F1.
 
 This is a real framework extension, not a small model swap.
+
+### Phase 3: Verification And Benchmarking
+
+- add unit, integration, and smoke tests;
+- create a versioned `reference_aligned` benchmark preset;
+- verify output shapes, losses, decoding, training, evaluation, test, and prediction;
+- benchmark CellViT under the same dataset, metric, artifact, and resource-reporting contract as the other model families;
+- document every deviation from the pinned upstream configuration.
+
+Running the complete CellViT release pipeline in its own environment and building an external runner adapter are not part of the mandatory implementation. They remain possible future work for native-pipeline and framework-sensitivity studies.
 
 ## Hardware Notes
 
@@ -220,6 +216,5 @@ CellViT is useful for the thesis because it teaches these design ideas:
 
 - Which CellViT checkpoint is most realistic on 8 GB VRAM?
 - Can MoNuSeg inference run locally with 256 patches and batch size 1?
-- Should the thesis target semantic segmentation only, or explicitly include instance segmentation?
-- If instance segmentation is included, should the framework add HoVer-Net/CellViT-style HV labels as a first-class dataset output?
-- Should CellViT remain an external baseline, or become a native model family later?
+- Which CellViT classification outputs can be compared fairly across the selected datasets?
+- Which upstream settings must be adapted for the shared `256 x 256` benchmark protocol?

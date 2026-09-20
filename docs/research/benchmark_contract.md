@@ -317,6 +317,6 @@ Model-specific parts should remain swappable:
 4. Add derived detection precision, recall, and F1 if they are useful for interpretation.
 5. Keep U-Net and DistanceMap U-Net as the first controlled comparison pair.
 6. Integrate CellViT in PyTorch while preserving its model-native dependencies; keep a native-release reproduction as future work.
-7. Check official implementations for StarDist, HoVer-Net, Cellpose, and CellViT before selecting the next baseline.
+7. Analyze the local official checkouts for StarDist, HoVer-Net, Cellpose, and CellViT before implementing each model family.
 8. Define the common result object in code once at least two native instance pipelines have been examined.
 9. Extend resource summaries if runtime, RAM, and GPU measurements are stable enough for thesis-level comparison.

@@ -9,6 +9,9 @@ ScrollView {
     clip: true
     property int selectedIndex: -1
     property var selectedDataset: selectedIndex >= 0 ? datasets[selectedIndex] : null
+    property int selectedModuleIndex: -1
+    property var selectedModule: selectedModuleIndex >= 0
+        ? externalModules[selectedModuleIndex] : null
     property var datasets: [
         {
             name: "CoNSeP",
@@ -90,6 +93,58 @@ ScrollView {
             links: []
         }
     ]
+    property var externalModules: [
+        {
+            name: "U-Net",
+            type: "Official U-Net segmentation source",
+            framework: "Fiji plugin with Caffe U-Net backend",
+            color: Theme.cyan,
+            description: "The Freiburg U-Net Segmentation repository provides the Fiji plugin associated with the original U-Net tooling and connects to the Caffe-based segmentation backend. It is used as an upstream architectural and historical reference; the NucleoBench U-Net remains a controlled PyTorch adaptation rather than a native execution of this software stack.",
+            thesisRole: "Reference the original architecture and documented processing choices while explicitly recording framework adaptations.",
+            sourceLayout: "external/model_repositories/Unet-Segmentation",
+            links: [{ label: "Open official U-Net repository", url: "https://github.com/lmb-freiburg/Unet-Segmentation" }]
+        },
+        {
+            name: "StarDist",
+            type: "Star-convex instance segmentation",
+            framework: "TensorFlow / Keras upstream implementation",
+            color: Theme.amber,
+            description: "StarDist predicts object probability together with radial distances to nucleus boundaries, reconstructs star-convex polygon candidates, and resolves overlaps with non-maximum suppression. The repository is the primary source for its target representation, losses, decoder, official configurations, and pretrained-model conventions.",
+            thesisRole: "Guide the native PyTorch implementation while preserving radial targets, probability output, polygon decoding, and NMS as model-native dependencies.",
+            sourceLayout: "external/model_repositories/stardist",
+            links: [{ label: "Open official StarDist repository", url: "https://github.com/stardist/stardist" }]
+        },
+        {
+            name: "HoVer-Net",
+            type: "Instance segmentation and classification",
+            framework: "PyTorch upstream implementation",
+            color: Theme.green,
+            description: "HoVer-Net uses separate branches for nuclear foreground, horizontal and vertical distance maps, and nucleus type prediction. Its official PyTorch repository includes training, tile and whole-slide inference, postprocessing, metrics, configurations, and checkpoints for several histopathology datasets.",
+            thesisRole: "Provide the reference architecture, HV targets, branch-specific losses, instance reconstruction, and optional classification behavior.",
+            sourceLayout: "external/model_repositories/hover_net",
+            links: [{ label: "Open official HoVer-Net repository", url: "https://github.com/vqdang/hover_net" }]
+        },
+        {
+            name: "Cellpose",
+            type: "Generalist cell and nucleus segmentation",
+            framework: "PyTorch upstream implementation",
+            color: Theme.red,
+            description: "Cellpose is an actively evolving generalist segmentation project with model-specific flow representations and instance reconstruction. The current upstream repository also contains newer Cellpose-SAM-era functionality, so the thesis integration must pin and document the exact release that represents the selected Cellpose baseline.",
+            thesisRole: "Extract the selected release's flow targets, loss, reconstruction algorithm, normalization, and inference configuration without silently mixing model generations.",
+            sourceLayout: "external/model_repositories/cellpose",
+            links: [{ label: "Open official Cellpose repository", url: "https://github.com/MouseLand/cellpose" }]
+        },
+        {
+            name: "CellViT",
+            type: "Transformer-based nuclei segmentation",
+            framework: "PyTorch upstream implementation",
+            color: Theme.accentBright,
+            description: "CellViT combines a ViT or SAM-style encoder with branch-specific decoders for binary nuclei segmentation, horizontal/vertical maps, nucleus types, and tissue information. The checkout is used as the reference for the original CellViT integration even though the upstream project now points users toward newer successor implementations.",
+            thesisRole: "Guide the native NucleoBench model, multi-branch targets and losses, instance postprocessing, reference-aligned preset, and resource-aware configuration.",
+            sourceLayout: "external/model_repositories/CellViT",
+            links: [{ label: "Open official CellViT repository", url: "https://github.com/TIO-IKIM/CellViT" }]
+        }
+    ]
 
     ColumnLayout {
         width: Math.max(0, parent.width - 56)
@@ -141,7 +196,10 @@ ScrollView {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.selectedIndex = root.selectedIndex === index ? -1 : index
+                        onClicked: {
+                            root.selectedIndex = root.selectedIndex === index ? -1 : index
+                            root.selectedModuleIndex = -1
+                        }
                     }
                 }
             }
@@ -233,6 +291,143 @@ ScrollView {
                     font.pixelSize: 11
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
+                }
+            }
+        }
+
+        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+
+        Text {
+            text: "External model sources"
+            color: Theme.textPrimary
+            font.pixelSize: 18
+            font.bold: true
+        }
+        Text {
+            Layout.fillWidth: true
+            text: "Locally cloned upstream repositories used to study model architecture, official configuration, targets, losses and decoding. Select a module to inspect its role and source."
+            color: Theme.textSecondary
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: width >= 900 ? 3 : (width >= 580 ? 2 : 1)
+            columnSpacing: 14
+            rowSpacing: 14
+
+            Repeater {
+                model: root.externalModules
+                delegate: Rectangle {
+                    required property var modelData
+                    required property int index
+                    property bool selected: root.selectedModuleIndex === index
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 140
+                    radius: Theme.radiusLarge
+                    color: selected ? Theme.surfaceRaised : Theme.surface
+                    border.color: selected ? modelData.color : Theme.border
+                    border.width: selected ? 2 : 1
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 18
+                        Rectangle { width: 12; height: 12; radius: 6; color: modelData.color }
+                        Text { text: modelData.name; color: Theme.textPrimary; font.pixelSize: 17; font.bold: true }
+                        Text { text: modelData.type; color: Theme.textSecondary; font.pixelSize: 11 }
+                        Text { text: modelData.framework; color: modelData.color; font.pixelSize: 10 }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.selectedModuleIndex = root.selectedModuleIndex === index ? -1 : index
+                            root.selectedIndex = -1
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            visible: root.selectedModule !== null
+            Layout.fillWidth: true
+            Layout.preferredHeight: moduleDetailLayout.implicitHeight + 36
+            radius: Theme.radiusLarge
+            color: Theme.surface
+            border.color: root.selectedModule ? root.selectedModule.color : Theme.border
+
+            ColumnLayout {
+                id: moduleDetailLayout
+                anchors.fill: parent
+                anchors.margins: 18
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Rectangle {
+                        width: 12
+                        height: 12
+                        radius: 6
+                        color: root.selectedModule ? root.selectedModule.color : Theme.textSecondary
+                    }
+                    Text {
+                        text: root.selectedModule ? root.selectedModule.name : ""
+                        color: Theme.textPrimary
+                        font.pixelSize: 18
+                        font.bold: true
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        text: root.selectedModule ? root.selectedModule.framework : ""
+                        color: Theme.textSecondary
+                        font.pixelSize: 11
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.selectedModule ? root.selectedModule.description : ""
+                    color: Theme.textPrimary
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+                Text { text: "Role in NucleoBench"; color: Theme.accentBright; font.pixelSize: 11; font.bold: true }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.selectedModule ? root.selectedModule.thesisRole : ""
+                    color: Theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                }
+                Text { text: "Local reference checkout"; color: Theme.accentBright; font.pixelSize: 11; font.bold: true }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.selectedModule ? root.selectedModule.sourceLayout : ""
+                    color: Theme.textSecondary
+                    font.pixelSize: 11
+                    wrapMode: Text.WordWrap
+                }
+                Text { text: "Upstream source"; color: Theme.accentBright; font.pixelSize: 11; font.bold: true }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 14
+                    Repeater {
+                        model: root.selectedModule ? root.selectedModule.links : []
+                        delegate: Text {
+                            required property var modelData
+                            text: "<a style=\"color:#22D3EE; text-decoration:underline;\" href=\""
+                                + modelData.url + "\">" + modelData.label + "</a>"
+                            textFormat: Text.RichText
+                            color: "#22D3EE"
+                            linkColor: "#22D3EE"
+                            font.pixelSize: 11
+                            onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                        }
+                    }
                 }
             }
         }

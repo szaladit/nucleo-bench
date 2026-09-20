@@ -14,7 +14,7 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 150
+            Layout.preferredHeight: 190
             radius: Theme.radiusLarge
             color: Theme.surface
             border.color: Theme.border
@@ -25,13 +25,28 @@ Item {
                 columnSpacing: 34
                 rowSpacing: 10
                 Text { text: "Application"; color: Theme.textSecondary; font.pixelSize: 10 }
-                Text { text: guiController.applicationName; color: Theme.textPrimary; font.bold: true }
+                Text {
+                    text: guiController.applicationName + " " + guiController.applicationVersion
+                    color: Theme.textPrimary
+                    font.bold: true
+                }
                 Text { text: "Queue limit"; color: Theme.textSecondary; font.pixelSize: 10 }
-                Text { text: "5 sequential runs"; color: Theme.textPrimary }
-                Text { text: "Configuration storage"; color: Theme.textSecondary; font.pixelSize: 10 }
-                Text { text: "generated_files/queues/config"; color: Theme.textPrimary }
+                Text {
+                    text: configController.maximumCount + " sequential runs"
+                    color: Theme.textPrimary
+                }
+                Text { text: "User defaults"; color: Theme.textSecondary; font.pixelSize: 10 }
+                Text { text: "config/usr_config.py"; color: Theme.textPrimary }
+                Text { text: "Queue configurations"; color: Theme.textSecondary; font.pixelSize: 10 }
+                Text { text: configController.queueConfigFolder; color: Theme.textPrimary }
+                Text { text: "Benchmark presets"; color: Theme.textSecondary; font.pixelSize: 10 }
+                Text { text: configController.benchmarkPresetFolder; color: Theme.textPrimary }
+                Text { text: "Registered models"; color: Theme.textSecondary; font.pixelSize: 10 }
+                Text { text: configController.availableModels.join(", "); color: Theme.textPrimary }
                 Text { text: "Execution mode"; color: Theme.textSecondary; font.pixelSize: 10 }
                 Text { text: "Isolated QProcess"; color: Theme.green }
+                Text { text: "Training framework"; color: Theme.textSecondary; font.pixelSize: 10 }
+                Text { text: "PyTorch"; color: Theme.textPrimary }
             }
         }
 

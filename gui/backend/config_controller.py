@@ -113,6 +113,15 @@ class ConfigController(QObject):
     def benchmarkPresetFolderUrl(self):
         return QUrl.fromLocalFile(str(BUILTIN_PRESET_ROOT)).toString()
 
+    @Property(str, constant=True)
+    def benchmarkPresetFolder(self):
+        project_root = Path(__file__).resolve().parents[2]
+        return BUILTIN_PRESET_ROOT.relative_to(project_root).as_posix()
+
+    @Property(str, constant=True)
+    def queueConfigFolder(self):
+        return Path(QUEUE_CONFIGS_ROOT).as_posix()
+
     @Property("QVariantList", notify=currentConfigChanged)
     def currentModelFields(self):
         tab = self._current_tab()

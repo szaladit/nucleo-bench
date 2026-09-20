@@ -56,6 +56,8 @@ class GuiTests(unittest.TestCase):
 
         self.assertEqual(controller.count, 10)
         self.assertEqual(controller.maximumCount, 10)
+        self.assertEqual(controller.queueConfigFolder, "generated_files/queues/config")
+        self.assertEqual(controller.benchmarkPresetFolder, "config/benchmark_presets")
         self.assertFalse(controller.addTab())
 
     def test_loaded_presets_track_modifications(self):

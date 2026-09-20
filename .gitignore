@@ -80,6 +80,14 @@ data_processed/
 data_cache/
 
 # =========================
+# External model repositories
+# =========================
+# Upstream research repositories are local read-only references and are not
+# vendored into NucleoBench.
+external/model_repositories/*
+!external/model_repositories/README.md
+
+# =========================
 # MATLAB backup files
 # =========================
 *.asv

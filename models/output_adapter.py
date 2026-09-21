@@ -11,6 +11,10 @@ class ModelOutputAdapter:
             return prediction.get("distance_logits")
         return None
 
+    def get_radial_distances(self, prediction):
+        if isinstance(prediction, dict):
+            return prediction.get("radial_distances")
+        return None
+
 
 DEFAULT_OUTPUT_ADAPTER = ModelOutputAdapter()
-

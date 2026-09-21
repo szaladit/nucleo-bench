@@ -51,20 +51,31 @@ def _decode_batch(model, images, device, model_or_config):
         raw = run_batch_inference(model, batch, device)
     decoder = create_decoder(model_or_config)
     decoded = [decoder.decode(artifact) for artifact in raw]
-    probabilities = [item.probability_map for item in decoded]
-    distances = None
-    if any(item.distance_map is not None for item in decoded):
-        distances = [item.distance_map for item in decoded]
-    return probabilities, distances
+    return decoded
 
 
 def predict_full_image(model, image, device, model_or_config):
-    padded, original_shape = pad_to_multiple(image)
-    probabilities, distances = _decode_batch(model, [padded], device, model_or_config)
+    depth = (
+        int(model_or_config.get("depth", 3 if model_or_config.get("model") == "stardist" else 2))
+        if isinstance(model_or_config, dict)
+        else 2
+    )
+    padded, original_shape = pad_to_multiple(image, multiple=2 ** depth)
+    decoded = _decode_batch(model, [padded], device, model_or_config)[0]
     height, width = original_shape
-    probability = probabilities[0][:height, :width]
-    distance = distances[0][:height, :width] if distances is not None else None
-    return probability, distance
+    return DecodedPredictionArtifact(
+        index=decoded.index,
+        probability_map=decoded.probability_map[:height, :width],
+        distance_map=(
+            decoded.distance_map[:height, :width]
+            if decoded.distance_map is not None else None
+        ),
+        star_distances=(
+            decoded.star_distances[:height, :width]
+            if decoded.star_distances is not None else None
+        ),
+        metadata=dict(decoded.metadata),
+    )
 
 
 def predict_tiled_image(model, image, device, model_or_config, tile_size, stride, batch_size):
@@ -72,31 +83,45 @@ def predict_tiled_image(model, image, device, model_or_config, tile_size, stride
     probability_sum = np.zeros((height, width), dtype=np.float32)
     weight_sum = np.zeros((height, width), dtype=np.float32)
     distance_sum = None
+    radial_sum = None
     coords = tile_coordinates(image.shape, tile_size, stride)
     for start in range(0, len(coords), batch_size):
         batch_coords = coords[start:start + batch_size]
         tiles = [extract_tile(image, coord) for coord in batch_coords]
-        probability_batch, distance_batch = _decode_batch(
+        decoded_batch = _decode_batch(
             model, tiles, device, model_or_config
         )
-        if distance_batch is not None and distance_sum is None:
+        if decoded_batch[0].distance_map is not None and distance_sum is None:
             distance_sum = np.zeros((height, width), dtype=np.float32)
+        if decoded_batch[0].star_distances is not None and radial_sum is None:
+            radial_sum = np.zeros(
+                (height, width, decoded_batch[0].star_distances.shape[-1]),
+                dtype=np.float32,
+            )
         for batch_index, coord in enumerate(batch_coords):
             y, x, tile_height, tile_width = coord
             target_height = min(tile_height, height - y)
             target_width = min(tile_width, width - x)
             probability_sum[y:y + target_height, x:x + target_width] += (
-                probability_batch[batch_index][:target_height, :target_width]
+                decoded_batch[batch_index].probability_map[:target_height, :target_width]
             )
             weight_sum[y:y + target_height, x:x + target_width] += 1.0
             if distance_sum is not None:
                 distance_sum[y:y + target_height, x:x + target_width] += (
-                    distance_batch[batch_index][:target_height, :target_width]
+                    decoded_batch[batch_index].distance_map[:target_height, :target_width]
+                )
+            if radial_sum is not None:
+                radial_sum[y:y + target_height, x:x + target_width] += (
+                    decoded_batch[batch_index].star_distances[:target_height, :target_width]
                 )
     weight_sum = np.maximum(weight_sum, 1.0)
-    return (
-        probability_sum / weight_sum,
-        distance_sum / weight_sum if distance_sum is not None else None,
+    return DecodedPredictionArtifact(
+        index=0,
+        probability_map=probability_sum / weight_sum,
+        distance_map=distance_sum / weight_sum if distance_sum is not None else None,
+        star_distances=(
+            radial_sum / weight_sum[..., None] if radial_sum is not None else None
+        ),
     )
 
 
@@ -115,9 +140,6 @@ def predict_image(model, image, device, config, use_tiling):
 
 
 def predict_image_artifact(model, image, device, config, use_tiling, index=0):
-    probability, distance = predict_image(model, image, device, config, use_tiling)
-    return DecodedPredictionArtifact(
-        index=index,
-        probability_map=probability,
-        distance_map=distance,
-    )
+    decoded = predict_image(model, image, device, config, use_tiling)
+    decoded.index = index
+    return decoded

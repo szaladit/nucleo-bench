@@ -1,6 +1,7 @@
 from dataclasses import asdict, dataclass
 
 from models.distancemap_unet import DistanceMapUNet
+from models.stardist import StarDist2D
 from models.unet import UNet
 
 
@@ -8,6 +9,7 @@ from models.unet import UNet
 class ModelCapabilities:
     requires_instance_targets: bool
     provides_distance_map: bool = False
+    provides_star_distances: bool = False
     output_kind: str = "semantic_logits"
 
 
@@ -44,6 +46,110 @@ class ModelDefinition:
 
 
 MODEL_REGISTRY = {
+    "stardist": ModelDefinition(
+        name="stardist",
+        display_name="StarDist 2D",
+        model_class=StarDist2D,
+        decoder_name="stardist",
+        target_builder_name="stardist_2d",
+        loss_name="stardist_bce_plus_masked_mae",
+        constructor_keys=("in_channels", "n_rays", "base_filters", "depth"),
+        config_fields=(
+            ModelConfigField(
+                key="in_channels",
+                label="Input channels",
+                value_type="integer",
+                default=3,
+                minimum=1,
+                maximum=16,
+                step=1,
+            ),
+            ModelConfigField(
+                key="n_rays",
+                label="Number of rays",
+                value_type="integer",
+                default=32,
+                minimum=3,
+                maximum=256,
+                step=1,
+            ),
+            ModelConfigField(
+                key="base_filters",
+                label="Base filters",
+                value_type="integer",
+                default=32,
+                minimum=4,
+                maximum=256,
+                step=4,
+            ),
+            ModelConfigField(
+                key="depth",
+                label="U-Net depth",
+                value_type="integer",
+                default=3,
+                minimum=1,
+                maximum=6,
+                step=1,
+            ),
+            ModelConfigField(
+                key="stardist_probability_loss_weight",
+                label="Probability loss weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="stardist_distance_loss_weight",
+                label="Radial loss weight",
+                value_type="float",
+                default=0.2,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="stardist_background_reg",
+                label="Background regularization",
+                value_type="float",
+                default=0.0001,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="stardist_nms_threshold",
+                label="Polygon NMS threshold",
+                value_type="float",
+                default=0.4,
+                minimum=0.0,
+                maximum=1.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="stardist_boundary_exclusion",
+                label="Boundary exclusion",
+                value_type="integer",
+                default=2,
+                minimum=0,
+                maximum=64,
+                step=1,
+            ),
+            ModelConfigField(
+                key="stardist_max_candidates",
+                label="Maximum polygon candidates",
+                value_type="integer",
+                default=4096,
+                minimum=1,
+                maximum=100000,
+                step=1,
+                description="Safety ceiling for dense low-threshold predictions.",
+            ),
+        ),
+        capabilities=ModelCapabilities(
+            requires_instance_targets=True,
+            provides_star_distances=True,
+            output_kind="object_probability_and_radial_distances",
+        ),
+    ),
     "distancemap_unet": ModelDefinition(
         name="distancemap_unet",
         display_name="Distance-map U-Net",

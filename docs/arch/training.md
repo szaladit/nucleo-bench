@@ -30,7 +30,7 @@ graph TB
 
 `create_data_loader()` batches samples and uses the shared model input adapter. Images become normalized channel-first float tensors, while masks become single-channel float tensors. Training batches are shuffled.
 
-When the configured model needs instance targets, the loader wraps the dataset so each sample also contains an instance mask. This is currently used by `distancemap_unet` to build normalized per-instance distance-map targets during training.
+When the configured model needs instance targets, the loader wraps the dataset so each sample also contains an instance mask. `distancemap_unet` uses it to build normalized per-instance distance maps, while `stardist` derives normalized object-probability and radial-boundary targets.
 
 ### CUDA Preflight
 
@@ -41,6 +41,8 @@ When the configured model needs instance targets, the loader wraps the dataset s
 `train_one_epoch()` owns the repeated optimization steps, progress output, resource monitoring, and per-step loss collection. It does not load raw data or perform augmentation.
 
 For plain U-Net outputs, the loss is BCE plus Dice loss on the semantic nucleus mask. For `DistanceMapUNet` dictionary outputs, the trainer adds an auxiliary MSE loss between the predicted distance branch and distance targets derived from instance masks.
+
+For `StarDist2D`, BCE supervises the normalized object-probability target and a foreground-masked MAE supervises the radial distances, with a small background regularization term.
 
 ## Outputs
 

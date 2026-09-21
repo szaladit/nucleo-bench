@@ -57,11 +57,16 @@ probability map + distance map
 
 This can split touching nuclei more effectively, but it introduces postprocessing parameters such as marker threshold and minimum instance size.
 
+### StarDist polygon NMS
+
+StarDist uses its native polygon reconstruction path. Candidate centers are selected from the object-probability map, radial predictions define star-convex polygons, overlap-based NMS removes duplicates, and the surviving polygons are rasterized into the instance mask. The semantic mask is derived from the final instance labels.
+
 ## Code Locations
 
 - `pipeline/postprocessing/thresholding.py`: converts probability maps into binary masks.
 - `pipeline/postprocessing/connected_components.py`: connected-component instance extraction and relabeling.
 - `pipeline/postprocessing/watershed.py`: watershed-based instance extraction.
+- `pipeline/postprocessing/stardist.py`: StarDist polygon reconstruction and NMS.
 - `pipeline/postprocessing/instance_extraction.py`: low-level method dispatch for connected components and watershed.
 - `pipeline/postprocessing/postprocessor.py`: component contract, registry, configuration resolution, and normalized semantic/instance output.
 - `pipeline/evaluation/main.py`: resolves the configured component once for eval or test.

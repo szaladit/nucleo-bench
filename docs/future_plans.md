@@ -12,7 +12,7 @@ Complete the integration of all six selected model families in the shared PyTorc
 
 1. U-Net;
 2. Distance-map U-Net;
-3. StarDist;
+3. StarDist (reference-aligned PyTorch integration implemented; native TensorFlow reproduction remains optional);
 4. HoVer-Net;
 5. Cellpose;
 6. CellViT.

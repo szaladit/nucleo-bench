@@ -273,6 +273,17 @@ class GuiTests(unittest.TestCase):
         controller._mark_active_stage_terminal("stopped")
         self.assertEqual(controller.evaluationStageState, "stopped")
 
+    def test_queue_stop_resets_overall_progress_immediately(self):
+        controller = QueueController(ConfigController(), LogModel())
+        controller._set_overall_progress("2 / 3", 0.75)
+        controller._set_running(True)
+
+        controller.stopQueue()
+
+        self.assertEqual(controller.overallProgressDetail, "0 / 0")
+        self.assertEqual(controller.overallProgressValue, 0.0)
+        controller._set_running(False)
+
     def test_run_list_model_deletes_selected_and_all_run_directories(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)

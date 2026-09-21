@@ -26,20 +26,24 @@ DATASET_CODE_BY_DATASET = {
 PIPELINE_TYPE_BY_MODEL = {
     "unet": "S",
     "distancemap_unet": "D",
+    "stardist": "I",
     "cellvit": "I",
 }
 MODEL_CODE_BY_MODEL = {
     "unet": "U",
     "distancemap_unet": "D",
+    "stardist": "S",
     "cellvit": "C",
 }
 POSTPROCESSING_CODE_BY_NAME = {
     "connected_components": "C",
     "watershed": "W",
+    "stardist": "S",
 }
 DEFAULT_POSTPROCESSING_BY_MODEL = {
     "unet": "connected_components",
     "distancemap_unet": "watershed",
+    "stardist": "stardist",
     "cellvit": "connected_components",
 }
 

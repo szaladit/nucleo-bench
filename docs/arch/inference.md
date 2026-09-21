@@ -51,6 +51,7 @@ The inference tool resolves the saved run's explicit `postprocessing` selection 
 
 - `connected_components` extracts instances from the thresholded semantic mask;
 - `watershed` uses a predicted distance map when available and a foreground distance transform otherwise;
+- `stardist` reconstructs star-convex polygons from radial predictions and resolves overlaps with NMS;
 - marker threshold, fallback distance ratio, and minimum instance size come from the saved run config.
 
 Older run configs without an explicit selection retain their historical model-based default. New runs always save the component selection.

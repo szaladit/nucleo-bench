@@ -43,6 +43,10 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
     distances = None
     if distance_output is not None:
         distances = distance_output.detach().cpu().numpy()[:, 0]
+    radial_output = output_adapter.get_radial_distances(model_output)
+    radial_distances = None
+    if radial_output is not None:
+        radial_distances = radial_output.detach().cpu().numpy()
 
     if indices is None:
         indices = range(len(nuclei))
@@ -51,6 +55,8 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
         outputs = {"nuclei_logits": np.asarray(nuclei[batch_index])}
         if distances is not None:
             outputs["distance_logits"] = np.asarray(distances[batch_index])
+        if radial_distances is not None:
+            outputs["radial_distances"] = np.asarray(radial_distances[batch_index])
         artifacts.append(RawPredictionArtifact(index=int(index), outputs=outputs))
     return artifacts
 
@@ -111,6 +117,7 @@ def decode_dataset_predictions(raw_artifacts, dataset, model_or_config):
                 target_mask=np.asarray(target.numpy()[0]),
                 instance_target=instance_target,
                 distance_map=decoded.distance_map,
+                star_distances=decoded.star_distances,
             )
         )
     return records

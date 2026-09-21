@@ -9,6 +9,7 @@ from config.sys_config import (
 from pipeline.contracts import PredictionRecord, SegmentationArtifact
 from pipeline.postprocessing.instance_extraction import probability_to_instances
 from pipeline.postprocessing.thresholding import probability_to_binary_mask
+from pipeline.postprocessing.stardist import stardist_to_instances
 
 
 PostprocessedPrediction = SegmentationArtifact
@@ -62,6 +63,26 @@ class WatershedPostprocessor(Postprocessor):
         )
 
 
+class StarDistPostprocessor(Postprocessor):
+    def process(self, record, threshold, config, include_instances=True):
+        if record.star_distances is None:
+            raise ValueError("StarDist postprocessing requires radial distance predictions.")
+        instance_mask = stardist_to_instances(
+            record.probability_map,
+            record.star_distances,
+            probability_threshold=threshold,
+            nms_threshold=float(config.get("stardist_nms_threshold", 0.4)),
+            boundary_exclusion=int(config.get("stardist_boundary_exclusion", 2)),
+            min_area=int(config.get("instance_min_size", INSTANCE_MIN_SIZE)),
+            max_candidates=int(config.get("stardist_max_candidates", 4096)),
+        )
+        semantic_mask = (instance_mask > 0).astype("uint8")
+        return PostprocessedPrediction(
+            semantic_mask,
+            instance_mask if include_instances else None,
+        )
+
+
 POSTPROCESSOR_REGISTRY = {
     "connected_components": ConnectedComponentsPostprocessor(
         name="connected_components",
@@ -70,6 +91,10 @@ POSTPROCESSOR_REGISTRY = {
     "watershed": WatershedPostprocessor(
         name="watershed",
         code=POSTPROCESSING_CODE_BY_NAME["watershed"],
+    ),
+    "stardist": StarDistPostprocessor(
+        name="stardist",
+        code=POSTPROCESSING_CODE_BY_NAME["stardist"],
     ),
 }
 

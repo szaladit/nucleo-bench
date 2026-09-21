@@ -1,10 +1,12 @@
 from pipeline.decoding.distance_unet import DistanceUNetDecoder
+from pipeline.decoding.stardist import StarDistDecoder
 from pipeline.decoding.unet import UNetDecoder
 
 
 DECODER_REGISTRY = {
     "unet": UNetDecoder,
     "distance_unet": DistanceUNetDecoder,
+    "stardist": StarDistDecoder,
 }
 
 

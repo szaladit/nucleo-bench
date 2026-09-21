@@ -7,6 +7,7 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
+from pipeline.training.stardist_targets import build_stardist_targets
 from utils.csv_logging import append_train_metric_rows
 from utils.progress import format_elapsed, print_progress
 
@@ -69,9 +70,37 @@ def build_distance_targets(masks, instance_masks=None):
     )
 
 
-def compute_loss(pred, target, instance_masks=None, distance_loss_weight=1.0):
+def compute_loss(
+    pred,
+    target,
+    instance_masks=None,
+    distance_loss_weight=1.0,
+    stardist_probability_loss_weight=1.0,
+    stardist_distance_loss_weight=0.2,
+    stardist_background_reg=1e-4,
+):
     if isinstance(pred, dict):
         nuclei_logits = pred["nuclei_logits"]
+        if "radial_distances" in pred:
+            radial_predictions = pred["radial_distances"]
+            probability_target, radial_target = build_stardist_targets(
+                target,
+                instance_masks,
+                radial_predictions.shape[1],
+            )
+            probability_loss = BCE_LOSS(nuclei_logits, probability_target)
+            foreground = (probability_target > 0).to(radial_predictions.dtype)
+            foreground_error = (
+                torch.abs(radial_predictions - radial_target) * foreground
+            ).mean() / foreground.mean().clamp_min(1e-6)
+            background_error = (
+                torch.abs(radial_predictions) * (1.0 - foreground)
+            ).mean()
+            radial_loss = foreground_error + stardist_background_reg * background_error
+            return (
+                stardist_probability_loss_weight * probability_loss
+                + stardist_distance_loss_weight * radial_loss
+            )
         distance_logits = pred["distance_logits"]
         distance_target = build_distance_targets(target, instance_masks)
 
@@ -143,6 +172,9 @@ def train_one_epoch(
     resource_monitor_cls,
     resource_sample_interval,
     distance_loss_weight=1.0,
+    stardist_probability_loss_weight=1.0,
+    stardist_distance_loss_weight=0.2,
+    stardist_background_reg=1e-4,
 ):
     model.train()
 
@@ -176,6 +208,9 @@ def train_one_epoch(
             masks,
             instance_masks=instance_masks,
             distance_loss_weight=distance_loss_weight,
+            stardist_probability_loss_weight=stardist_probability_loss_weight,
+            stardist_distance_loss_weight=stardist_distance_loss_weight,
+            stardist_background_reg=stardist_background_reg,
         )
 
         optimizer.zero_grad()

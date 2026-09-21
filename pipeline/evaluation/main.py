@@ -113,6 +113,7 @@ class EvaluationService:
                 selections,
                 output_paths[f"{output_role}_visuals_dir"],
                 best_threshold,
+                config,
             )
 
         append_eval_metric_rows(
@@ -159,4 +160,3 @@ def run_evaluation(
         prediction_threshold=prediction_threshold,
         output_role=output_role,
     )
-

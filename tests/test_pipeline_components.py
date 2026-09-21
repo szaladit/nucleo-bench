@@ -5,7 +5,8 @@ import unittest
 import numpy as np
 import torch
 
-from models.model_factory import get_model_definition
+from config.benchmark_presets import load_benchmark_preset
+from models.model_factory import create_model, get_model_definition
 from pipeline.contracts import (
     DecodedPredictionArtifact,
     EvaluationResult,
@@ -23,6 +24,9 @@ from pipeline.postprocessing.postprocessor import (
     postprocess_prediction,
     resolve_postprocessing_name,
 )
+from pipeline.postprocessing.stardist import stardist_to_instances
+from pipeline.training.stardist_targets import build_stardist_targets
+from pipeline.training.trainer import compute_loss
 from pipeline.runner import PipelineRunner
 from pipeline.tuning import ParameterSearch, SearchSpace
 from utils.run_paths import get_postprocessing_code
@@ -109,6 +113,19 @@ def build_config(model="unet"):
 
 
 class PipelineComponentTests(unittest.TestCase):
+    def test_stardist_reference_preset_uses_reference_training_schedule(self):
+        preset_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "config",
+            "benchmark_presets",
+            "stardist_reference_aligned.json",
+        )
+        preset = load_benchmark_preset(preset_path)
+
+        self.assertEqual(preset.config["epochs"], 400)
+        self.assertEqual(preset.config["train_batch_size"], 4)
+        self.assertEqual(preset.config["learning_rate"], 3e-4)
+
     def test_project_header_uses_configured_version(self):
         self.assertEqual(get_header_name(), "NucleoBenchVx.y")
         lines = format_project_header().splitlines()
@@ -123,6 +140,11 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertFalse(unet.requires_instance_targets)
         self.assertTrue(distance.requires_instance_targets)
         self.assertTrue(distance.provides_distance_map)
+        stardist = get_model_definition("stardist")
+        self.assertTrue(stardist.capabilities.requires_instance_targets)
+        self.assertTrue(stardist.capabilities.provides_star_distances)
+        self.assertEqual(stardist.decoder_name, "stardist")
+        self.assertEqual(stardist.target_builder_name, "stardist_2d")
 
     def test_model_definition_declares_native_bundle_and_gui_schema(self):
         definition = get_model_definition("distancemap_unet")
@@ -138,6 +160,52 @@ class PipelineComponentTests(unittest.TestCase):
     def test_model_definition_selects_decoder_automatically(self):
         self.assertEqual(create_decoder("unet").name, "unet")
         self.assertEqual(create_decoder("distancemap_unet").name, "distance_unet")
+        self.assertEqual(create_decoder("stardist").name, "stardist")
+
+    def test_stardist_model_targets_loss_and_decoder(self):
+        model = create_model({
+            "model": "stardist",
+            "in_channels": 3,
+            "n_rays": 8,
+            "base_filters": 4,
+            "depth": 2,
+        })
+        images = torch.randn(1, 3, 16, 16)
+        instances = torch.zeros(1, 1, 16, 16)
+        instances[:, :, 4:12, 4:12] = 1
+        target = (instances > 0).float()
+        prediction = model(images)
+
+        self.assertEqual(tuple(prediction["nuclei_logits"].shape), (1, 1, 16, 16))
+        self.assertEqual(tuple(prediction["radial_distances"].shape), (1, 8, 16, 16))
+        probability_target, radial_target = build_stardist_targets(target, instances, 8)
+        self.assertEqual(tuple(probability_target.shape), (1, 1, 16, 16))
+        self.assertEqual(tuple(radial_target.shape), (1, 8, 16, 16))
+        self.assertGreater(float(radial_target[0, :, 8, 8].min()), 3.0)
+        loss = compute_loss(prediction, target, instance_masks=instances)
+        self.assertTrue(torch.isfinite(loss))
+        loss.backward()
+
+        artifacts = run_batch_inference(model, images, torch.device("cpu"))
+        decoded = create_decoder("stardist").decode(artifacts[0])
+        self.assertEqual(decoded.star_distances.shape, (16, 16, 8))
+        self.assertGreaterEqual(float(decoded.star_distances.min()), 1e-3)
+
+    def test_stardist_postprocessing_reconstructs_and_suppresses_polygons(self):
+        probability = np.zeros((24, 24), dtype=np.float32)
+        probability[12, 12] = 0.95
+        probability[12, 13] = 0.9
+        distances = np.full((24, 24, 16), 5.0, dtype=np.float32)
+        labels = stardist_to_instances(
+            probability,
+            distances,
+            probability_threshold=0.5,
+            nms_threshold=0.4,
+            boundary_exclusion=0,
+        )
+
+        self.assertEqual(int(labels.max()), 1)
+        self.assertGreater(np.count_nonzero(labels), 50)
 
     def test_inference_keeps_logits_raw_until_decoder(self):
         images = torch.ones((1, 3, 2, 2), dtype=torch.float32)
@@ -165,10 +233,11 @@ class PipelineComponentTests(unittest.TestCase):
     def test_postprocessing_registry_and_legacy_defaults(self):
         self.assertEqual(
             get_available_postprocessor_names(),
-            ["connected_components", "watershed"],
+            ["connected_components", "stardist", "watershed"],
         )
         self.assertEqual(resolve_postprocessing_name({"model": "unet"}), "connected_components")
         self.assertEqual(resolve_postprocessing_name({"model": "distancemap_unet"}), "watershed")
+        self.assertEqual(resolve_postprocessing_name({"model": "stardist"}), "stardist")
         self.assertEqual(
             resolve_postprocessing_name({"model": "unet", "postprocessing": "watershed"}),
             "watershed",

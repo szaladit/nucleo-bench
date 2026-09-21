@@ -197,6 +197,9 @@ class QueueController(QObject):
         self.progressChanged.emit()
         self._update_estimated_time()
 
+    def _reset_overall_progress(self):
+        self._set_overall_progress("0 / 0", 0.0, allow_decrease=True)
+
     def _set_estimated_time(self, value):
         if value == self._estimated_time_remaining:
             return
@@ -276,6 +279,7 @@ class QueueController(QObject):
         self._stop_requested = True
         self._set_status("Stopping")
         self._set_progress("Stopping", "Terminating the active run", self._progress_value)
+        self._reset_overall_progress()
         self._log_model.append("\nStop requested.\n")
         if os.name == "nt" and self._process.processId():
             try:
@@ -456,6 +460,7 @@ class QueueController(QObject):
             self._mark_active_stage_terminal("stopped")
             self._set_status("Stopped")
             self._set_progress("Stopped", "Execution was stopped by the user", 0.0)
+            self._reset_overall_progress()
             self._set_estimated_time("--")
         elif exit_code == 0:
             self._set_status("Completed")

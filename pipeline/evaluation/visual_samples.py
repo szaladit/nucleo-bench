@@ -4,10 +4,13 @@ import torch
 
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from models.output_adapter import DEFAULT_OUTPUT_ADAPTER
+from pipeline.contracts import RawPredictionArtifact
+from pipeline.decoding import create_decoder
 from pipeline.evaluation.visualization import (
     save_distancemap_visualization,
     save_prediction_visualization,
 )
+from pipeline.postprocessing.postprocessor import get_postprocessor
 
 
 def select_best_worst_samples(sample_scores, limit):
@@ -35,6 +38,7 @@ def save_selected_visuals(
     selections,
     visuals_dir,
     threshold,
+    config,
     output_adapter=DEFAULT_OUTPUT_ADAPTER,
 ):
     if not selections:
@@ -50,8 +54,25 @@ def save_selected_visuals(
 
             model_output = model(image.unsqueeze(0).to(device))
             nuclei_logits = output_adapter.get_nuclei_logits(model_output)
-            probability_map = torch.sigmoid(nuclei_logits).cpu().numpy()[0, 0]
             distance_logits = output_adapter.get_distance_logits(model_output)
+            outputs = {
+                "nuclei_logits": nuclei_logits.cpu().numpy()[0, 0],
+            }
+            if distance_logits is not None:
+                outputs["distance_logits"] = distance_logits.cpu().numpy()[0, 0]
+            radial_distances = output_adapter.get_radial_distances(model_output)
+            if radial_distances is not None:
+                outputs["radial_distances"] = radial_distances.cpu().numpy()[0]
+            decoded = create_decoder(config).decode(
+                RawPredictionArtifact(index=selection["index"], outputs=outputs)
+            )
+            processed = get_postprocessor(config).process(
+                decoded,
+                threshold,
+                config,
+                include_instances=True,
+            )
+            visualization_prediction = processed.semantic_mask.astype("float32")
 
             output_path = os.path.join(
                 visuals_dir,
@@ -61,23 +82,21 @@ def save_selected_visuals(
                 save_prediction_visualization(
                     original_image,
                     target_mask,
-                    probability_map,
+                    visualization_prediction,
                     output_path,
-                    threshold=threshold,
+                    threshold=0.5,
                 )
                 continue
 
             instance_target = None
             if hasattr(dataset, "load_instance_mask"):
                 instance_target = dataset.load_instance_mask(selection["index"])
-            distance_map = torch.sigmoid(distance_logits).cpu().numpy()[0, 0]
             save_distancemap_visualization(
                 original_image,
                 target_mask,
                 instance_target,
-                probability_map,
-                distance_map,
+                visualization_prediction,
+                decoded.distance_map,
                 output_path,
-                threshold=threshold,
+                threshold=0.5,
             )
-

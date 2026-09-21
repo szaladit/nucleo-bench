@@ -87,11 +87,12 @@ graph TB
 
 ## Current Baseline Level
 
-The current framework supports two local model baselines:
+The current framework supports three local model baselines:
 
 - `unet`: semantic U-Net, typically paired with connected-component instance extraction;
 - `distancemap_unet`: U-Net-style model with semantic and distance-map branches, typically paired with watershed.
+- `stardist`: instance-aware U-Net with object-probability and radial-distance branches, paired with polygon NMS.
 
 These are defaults rather than hard-coded pairs: postprocessing is an independent saved pipeline component.
 
-Both baselines can be compared through the same run contract. The first pilot benchmark therefore compares complete pipelines, not only neural network architectures.
+All baselines can be compared through the same run contract. The benchmark therefore compares complete pipelines, not only neural network architectures.

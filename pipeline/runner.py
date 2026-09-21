@@ -4,7 +4,7 @@ import os
 import torch
 
 from config.sys_config import GENERATED_SPLIT_RATIOS, GENERATED_SPLIT_SEED
-from models.model_factory import create_model, get_model_definition
+from models.model_factory import apply_model_defaults, create_model, get_model_definition
 from pipeline.contracts import TrainingResult
 from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 from pipeline.inference.resource_monitor import ResourceMonitor
@@ -158,6 +158,7 @@ class PipelineRunner:
 
     def __init__(self, config, output_paths=None, resource_monitor_cls=ResourceMonitor):
         self.config = dict(config)
+        apply_model_defaults(self.config)
         self.config.setdefault("split_ratios", dict(GENERATED_SPLIT_RATIOS))
         self.config.setdefault("split_seed", GENERATED_SPLIT_SEED)
         self.output_paths = output_paths or create_run_paths(self.config)

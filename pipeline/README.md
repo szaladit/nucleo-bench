@@ -33,7 +33,7 @@ command-line applications. User-facing workflow entry points remain under
 Shared stage results are declared in `contracts.py`:
 
 - `RawPredictionArtifact`: model-native logits without ground truth.
-- `DecodedPredictionArtifact`: common probability/distance representation.
+- `DecodedPredictionArtifact`: common probability representation with optional scalar distance map or StarDist radial distances.
 - `SegmentationArtifact`: semantic and optional instance masks.
 - `PredictionRecord`: compatibility record pairing a decoded output with evaluation targets.
 - `TrainingResult`: checkpoint path, epoch losses, and aggregate loss values.

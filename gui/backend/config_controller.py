@@ -14,6 +14,7 @@ from config.benchmark_presets import (
 )
 from config.sys_config import (
     CONFIG_SNAPSHOT_FILENAME,
+    DEFAULT_POSTPROCESSING_BY_MODEL,
     MAX_EXPERIMENT_QUEUE_SIZE,
     QUEUE_CONFIGS_ROOT,
     RUNS_ROOT,
@@ -274,6 +275,9 @@ class ConfigController(QObject):
             tab["config"][key] = value
             if key == "model":
                 apply_model_defaults(tab["config"])
+                tab["config"]["postprocessing"] = DEFAULT_POSTPROCESSING_BY_MODEL.get(
+                    str(value).lower(), "connected_components"
+                )
             self._refresh_preset_modified(tab)
             self.tabsChanged.emit()
             self.currentConfigChanged.emit()

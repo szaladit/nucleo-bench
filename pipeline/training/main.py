@@ -47,6 +47,13 @@ class TrainingService:
                 self.resource_monitor_cls,
                 self.config["resource_sample_interval"],
                 distance_loss_weight=self.config.get("distance_loss_weight", 1.0),
+                stardist_probability_loss_weight=self.config.get(
+                    "stardist_probability_loss_weight", 1.0
+                ),
+                stardist_distance_loss_weight=self.config.get(
+                    "stardist_distance_loss_weight", 0.2
+                ),
+                stardist_background_reg=self.config.get("stardist_background_reg", 1e-4),
             ))
 
         print()
@@ -62,5 +69,4 @@ class TrainingService:
             epoch_losses=epoch_losses,
             loss_stats=summarize_values(epoch_losses),
         )
-
 

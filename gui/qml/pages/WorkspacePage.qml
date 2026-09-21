@@ -10,7 +10,7 @@ Item {
     property var cfg: configController.currentConfig
     property var datasetOptions: ["all_dataset", "consep", "monuseg", "monusac", "cpm17", "pannuke", "lizard", "nuinsseg"]
     property var modelOptions: configController.availableModels
-    property var postprocessingOptions: ["connected_components", "watershed"]
+    property var postprocessingOptions: ["connected_components", "watershed", "stardist"]
     property var configuredModes: page.cfg.mode || []
     property string decoderName: configController.currentDecoderName
 

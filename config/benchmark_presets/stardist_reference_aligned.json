@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "nucleobench-stardist-reference-aligned-v1",
+  "display_name": "NucleoBench StarDist reference-aligned",
+  "model": "stardist",
+  "fidelity": "reference_aligned",
+  "reference": {
+    "paper": "Cell Detection with Star-convex Polygons",
+    "repository": "https://github.com/stardist/stardist",
+    "release": "0.9.2-1-ge80c6de (commit e80c6de700693bc228ed3c9ba1dc19c3785667ee)",
+    "license": "BSD-3-Clause",
+    "official_framework": "TensorFlow/Keras",
+    "notes": "Native PyTorch integration preserving the 2D object-probability, radial-distance, masked-loss and polygon-NMS representation; not a bit-identical native reproduction."
+  },
+  "config": {
+    "model": "stardist",
+    "in_channels": 3,
+    "n_rays": 32,
+    "base_filters": 32,
+    "depth": 3,
+    "stardist_probability_loss_weight": 1.0,
+    "stardist_distance_loss_weight": 0.2,
+    "stardist_background_reg": 0.0001,
+    "stardist_nms_threshold": 0.4,
+    "stardist_boundary_exclusion": 2,
+    "stardist_max_candidates": 4096,
+    "epochs": 400,
+    "train_batch_size": 4,
+    "learning_rate": 0.0003,
+    "postprocessing": "stardist"
+  }
+}

@@ -23,11 +23,19 @@ from gui.backend.queue_controller import QueueController
 from gui.backend.run_list_model import RunListModel
 from gui.backend.run_evaluation_controller import RunEvaluationController
 from gui.backend.test_controller import TestController
+from gui.system_sleep import SleepPolicyGuard
 from config.benchmark_presets import BUILTIN_PRESET_ROOT
 from config.sys_config import MAX_EXPERIMENT_QUEUE_SIZE
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+
+
+class PowerCfgResult:
+    def __init__(self, stdout="", stderr="", returncode=0):
+        self.stdout = stdout
+        self.stderr = stderr
+        self.returncode = returncode
 
 
 class GuiTests(unittest.TestCase):
@@ -48,6 +56,55 @@ class GuiTests(unittest.TestCase):
         controller.selectTab(0)
         self.assertEqual(controller.currentConfig["epochs"], 3)
         self.assertEqual(controller.count, 2)
+
+    def test_sleep_policy_guard_restores_original_ac_and_dc_timeouts(self):
+        scheme_guid = "381b4222-f694-41f0-9685-ff5bb260df2e"
+        commands = []
+
+        def run_command(command, **_kwargs):
+            commands.append(command)
+            if command[1] == "/getactivescheme":
+                return PowerCfgResult(stdout=f"Power Scheme GUID: {scheme_guid}")
+            if command[1] == "/query":
+                return PowerCfgResult(stdout=(
+                    "Current AC Power Setting Index: 0x00000708\n"
+                    "Current DC Power Setting Index: 0x00000384\n"
+                ))
+            return PowerCfgResult()
+
+        guard = SleepPolicyGuard(platform_name="nt", command_runner=run_command)
+
+        self.assertTrue(guard.disable_sleep())
+        self.assertTrue(guard.active)
+        self.assertTrue(guard.restore())
+        self.assertFalse(guard.active)
+        self.assertIn(
+            ["powercfg", "/setacvalueindex", scheme_guid, "SUB_SLEEP", "STANDBYIDLE", "0"],
+            commands,
+        )
+        self.assertIn(
+            ["powercfg", "/setdcvalueindex", scheme_guid, "SUB_SLEEP", "STANDBYIDLE", "0"],
+            commands,
+        )
+        self.assertIn(
+            ["powercfg", "/setacvalueindex", scheme_guid, "SUB_SLEEP", "STANDBYIDLE", "1800"],
+            commands,
+        )
+        self.assertIn(
+            ["powercfg", "/setdcvalueindex", scheme_guid, "SUB_SLEEP", "STANDBYIDLE", "900"],
+            commands,
+        )
+
+    def test_sleep_policy_guard_is_a_noop_outside_windows(self):
+        commands = []
+        guard = SleepPolicyGuard(
+            platform_name="posix",
+            command_runner=lambda command, **kwargs: commands.append(command),
+        )
+
+        self.assertFalse(guard.disable_sleep())
+        self.assertFalse(guard.restore())
+        self.assertEqual(commands, [])
 
     def test_config_queue_accepts_ten_tabs(self):
         controller = ConfigController()

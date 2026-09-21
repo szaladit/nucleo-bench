@@ -23,6 +23,7 @@ from gui.backend.queue_controller import QueueController
 from gui.backend.run_list_model import RunListModel
 from gui.backend.run_evaluation_controller import RunEvaluationController
 from gui.backend.test_controller import TestController
+from gui.system_sleep import SleepPolicyGuard
 
 
 def configure_application_font(app):
@@ -39,6 +40,8 @@ def main():
     app = QGuiApplication(sys.argv)
     app.setOrganizationName("NucleoBench")
     app.setApplicationName("NucleoBench")
+    sleep_policy_guard = SleepPolicyGuard()
+    sleep_policy_guard.disable_sleep()
     configure_application_font(app)
     app.setWindowIcon(QIcon(str(ROOT_DIR / "gui" / "assets" / "logo.png")))
 
@@ -58,6 +61,7 @@ def main():
     app.aboutToQuit.connect(test_controller.shutdown)
     app.aboutToQuit.connect(prediction_controller.shutdown)
     app.aboutToQuit.connect(diagnostics_controller.shutdown)
+    app.aboutToQuit.connect(sleep_policy_guard.restore)
     compare_controller.comparisonCompleted.connect(comparison_model.refresh)
     compare_controller.comparisonCompleted.connect(lambda: gui_controller.navigate(3))
     test_controller.executionCompleted.connect(lambda succeeded: run_model.refresh() if succeeded else None)
@@ -79,8 +83,12 @@ def main():
     qml_path = ROOT_DIR / "gui" / "qml" / "Main.qml"
     engine.load(QUrl.fromLocalFile(str(qml_path)))
     if not engine.rootObjects():
+        sleep_policy_guard.restore()
         return 1
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        sleep_policy_guard.restore()
 
 
 if __name__ == "__main__":

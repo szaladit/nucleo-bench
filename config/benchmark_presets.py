@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from models.model_factory import apply_model_defaults, get_model_definition, validate_model_config
+from pipeline.tiling import validate_tiling_config
 
 
 PRESET_SCHEMA_VERSION = 1
@@ -81,6 +82,7 @@ def load_benchmark_preset(path):
     config["model"] = model
     apply_model_defaults(config)
     validate_model_config(config)
+    validate_tiling_config(config)
     return BenchmarkPreset(
         preset_id=preset_id,
         display_name=display_name,

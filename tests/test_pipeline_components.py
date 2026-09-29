@@ -15,7 +15,8 @@ from pipeline.contracts import (
     TrainingResult,
 )
 from pipeline.decoding import create_decoder
-from pipeline.inference.runner import run_batch_inference
+from pipeline.inference.image import predict_tiled_image
+from pipeline.inference.runner import decode_dataset_predictions, run_batch_inference
 from pipeline.evaluation.main import EvaluationService
 from pipeline.evaluation.threshold_selection import select_best_threshold
 from pipeline.postprocessing.postprocessor import (
@@ -24,10 +25,16 @@ from pipeline.postprocessing.postprocessor import (
     postprocess_prediction,
     resolve_postprocessing_name,
 )
+from pipeline.postprocessing.hovernet import hovernet_to_instances
 from pipeline.postprocessing.stardist import stardist_to_instances
+from pipeline.training.hovernet_targets import build_hovernet_targets
 from pipeline.training.stardist_targets import build_stardist_targets
 from pipeline.training.trainer import compute_loss
 from pipeline.runner import PipelineRunner
+from pipeline.tiling import (
+    create_tiling_plan,
+    get_available_tiling_strategy_names,
+)
 from pipeline.tuning import ParameterSearch, SearchSpace
 from utils.run_paths import get_postprocessing_code
 from utils.project_header import HEADER_WIDTH, format_project_header, get_header_name
@@ -84,6 +91,32 @@ class TinyTrainModel(torch.nn.Module):
         return self.output(images)
 
 
+class TinyHoVerModel(torch.nn.Module):
+    def forward(self, images):
+        batch_size = images.shape[0]
+        return {
+            "nuclei_logits": torch.full(
+                (batch_size, 1, 164, 164),
+                10.0,
+                device=images.device,
+            ),
+            "hover_map": torch.zeros(
+                (batch_size, 2, 164, 164),
+                device=images.device,
+            ),
+        }
+
+
+class TinyCenterValidModel(torch.nn.Module):
+    def forward(self, images):
+        batch_size = images.shape[0]
+        return torch.full(
+            (batch_size, 1, 6, 6),
+            10.0,
+            device=images.device,
+        )
+
+
 def build_output_paths(root):
     return {
         "eval_metrics": os.path.join(root, "eval_metrics.csv"),
@@ -126,6 +159,22 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertEqual(preset.config["train_batch_size"], 4)
         self.assertEqual(preset.config["learning_rate"], 3e-4)
 
+    def test_hovernet_reference_preset_preserves_original_geometry_and_schedule(self):
+        preset_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "config",
+            "benchmark_presets",
+            "hovernet_consep_reference_aligned.json",
+        )
+        preset = load_benchmark_preset(preset_path)
+
+        self.assertEqual(preset.config["hovernet_mode"], "original")
+        self.assertEqual(preset.config["tiling_strategy"], "center_valid")
+        self.assertEqual(preset.config["tile_size"], 270)
+        self.assertEqual(preset.config["tile_output_size"], 80)
+        self.assertEqual(preset.config["hovernet_freeze_encoder_epochs"], 50)
+        self.assertEqual(preset.config["epochs"], 100)
+
     def test_project_header_uses_configured_version(self):
         self.assertEqual(get_header_name(), "NucleoBenchVx.y")
         lines = format_project_header().splitlines()
@@ -145,6 +194,11 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertTrue(stardist.capabilities.provides_star_distances)
         self.assertEqual(stardist.decoder_name, "stardist")
         self.assertEqual(stardist.target_builder_name, "stardist_2d")
+        hovernet = get_model_definition("hovernet")
+        self.assertTrue(hovernet.capabilities.requires_instance_targets)
+        self.assertTrue(hovernet.capabilities.provides_hover_map)
+        self.assertEqual(hovernet.decoder_name, "hovernet")
+        self.assertEqual(hovernet.target_builder_name, "hovernet_np_hv")
 
     def test_model_definition_declares_native_bundle_and_gui_schema(self):
         definition = get_model_definition("distancemap_unet")
@@ -161,6 +215,173 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertEqual(create_decoder("unet").name, "unet")
         self.assertEqual(create_decoder("distancemap_unet").name, "distance_unet")
         self.assertEqual(create_decoder("stardist").name, "stardist")
+        self.assertEqual(create_decoder("hovernet").name, "hovernet")
+
+    def test_hovernet_model_preserves_official_fast_output_geometry(self):
+        model = create_model({
+            "model": "hovernet",
+            "hovernet_mode": "fast",
+        }).eval()
+        with torch.no_grad():
+            prediction = model(torch.zeros(1, 3, 256, 256))
+
+        self.assertEqual(tuple(prediction["nuclei_class_logits"].shape), (1, 2, 164, 164))
+        self.assertEqual(tuple(prediction["nuclei_logits"].shape), (1, 1, 164, 164))
+        self.assertEqual(tuple(prediction["hover_map"].shape), (1, 2, 164, 164))
+
+    def test_hovernet_targets_loss_decoder_and_postprocessing(self):
+        instances = torch.zeros(1, 1, 256, 256)
+        instances[:, :, 80:125, 70:115] = 1
+        instances[:, :, 130:175, 135:180] = 2
+        target = (instances > 0).float()
+        nuclei_target, hover_target = build_hovernet_targets(
+            target,
+            instances,
+            (164, 164),
+        )
+        self.assertEqual(tuple(nuclei_target.shape), (1, 164, 164))
+        self.assertEqual(tuple(hover_target.shape), (1, 2, 164, 164))
+        self.assertGreaterEqual(float(hover_target.min()), -1.0)
+        self.assertLessEqual(float(hover_target.max()), 1.0)
+
+        prediction = {
+            "nuclei_logits": torch.randn(1, 1, 164, 164, requires_grad=True),
+            "nuclei_class_logits": torch.randn(1, 2, 164, 164, requires_grad=True),
+            "hover_map": torch.randn(1, 2, 164, 164, requires_grad=True),
+        }
+        loss = compute_loss(prediction, target, instance_masks=instances)
+        self.assertTrue(torch.isfinite(loss))
+        loss.backward()
+
+        artifact = RawPredictionArtifact(
+            index=0,
+            outputs={
+                "nuclei_logits": np.where(nuclei_target[0].numpy() > 0, 10.0, -10.0),
+                "hover_map": hover_target[0].numpy(),
+            },
+        )
+        decoded = create_decoder("hovernet").decode(artifact)
+        self.assertEqual(decoded.hover_map.shape, (164, 164, 2))
+        labels = hovernet_to_instances(
+            decoded.probability_map,
+            decoded.hover_map,
+            probability_threshold=0.5,
+        )
+        self.assertEqual(int(labels.max()), 2)
+
+    def test_hovernet_evaluation_crops_targets_to_native_output(self):
+        artifact = RawPredictionArtifact(
+            index=0,
+            outputs={
+                "nuclei_logits": np.zeros((2, 2), dtype=np.float32),
+                "hover_map": np.zeros((2, 2, 2), dtype=np.float32),
+            },
+        )
+        artifact.outputs["hover_map"] = np.moveaxis(
+            artifact.outputs["hover_map"],
+            -1,
+            0,
+        )
+        records = decode_dataset_predictions([artifact], TinyDataset(), "hovernet")
+
+        self.assertEqual(records[0].target_mask.shape, (2, 2))
+        self.assertEqual(records[0].instance_target.shape, (2, 2))
+        self.assertEqual(records[0].hover_map.shape, (2, 2, 2))
+
+    def test_hovernet_tiled_prediction_restores_original_image_shape(self):
+        image = np.zeros((200, 210, 3), dtype=np.uint8)
+        decoded = predict_tiled_image(
+            TinyHoVerModel(),
+            image,
+            torch.device("cpu"),
+            {
+                "model": "hovernet",
+                "hovernet_mode": "fast",
+                "tiling_strategy": "center_valid",
+                "tile_output_size": 164,
+                "tile_padding_mode": "reflect",
+            },
+            tile_size=256,
+            stride=164,
+            batch_size=2,
+        )
+
+        self.assertEqual(decoded.probability_map.shape, (200, 210))
+        self.assertEqual(decoded.hover_map.shape, (200, 210, 2))
+        self.assertGreater(float(decoded.probability_map.min()), 0.99)
+
+    def test_tiling_registry_exposes_overlap_and_center_valid_strategies(self):
+        self.assertEqual(
+            get_available_tiling_strategy_names(),
+            ["center_valid", "overlap_average"],
+        )
+        overlap = create_tiling_plan({
+            "tiling_strategy": "overlap_average",
+            "tile_size": 8,
+            "tile_stride": 4,
+            "tile_output_size": 8,
+        })
+        center = create_tiling_plan({
+            "tiling_strategy": "center_valid",
+            "tile_size": 10,
+            "tile_stride": 6,
+            "tile_output_size": 6,
+        })
+        self.assertEqual(overlap.margin, 0)
+        self.assertEqual(center.margin, 2)
+        prepared = center.prepare_image(np.zeros((13, 15, 3), dtype=np.uint8))
+        coordinates = center.coordinates(prepared.shape)
+        self.assertEqual(sorted({coord[0] for coord in coordinates}), [0, 6, 12])
+        self.assertEqual(sorted({coord[1] for coord in coordinates}), [0, 6, 12])
+
+    def test_center_valid_tiling_is_model_agnostic(self):
+        image = np.zeros((13, 15, 3), dtype=np.uint8)
+        decoded = predict_tiled_image(
+            TinyCenterValidModel(),
+            image,
+            torch.device("cpu"),
+            {
+                "model": "unet",
+                "tiling_strategy": "center_valid",
+                "tile_output_size": 6,
+                "tile_padding_mode": "reflect",
+            },
+            tile_size=10,
+            stride=6,
+            batch_size=2,
+        )
+
+        self.assertEqual(decoded.probability_map.shape, (13, 15))
+        self.assertGreater(float(decoded.probability_map.min()), 0.99)
+
+    def test_overlap_average_tiling_preserves_existing_full_tile_behavior(self):
+        image = np.full((13, 15, 3), 255, dtype=np.uint8)
+        decoded = predict_tiled_image(
+            TinyModel(),
+            image,
+            torch.device("cpu"),
+            {
+                "model": "unet",
+                "tiling_strategy": "overlap_average",
+                "tile_output_size": 8,
+                "tile_padding_mode": "constant",
+            },
+            tile_size=8,
+            stride=4,
+            batch_size=2,
+        )
+
+        self.assertEqual(decoded.probability_map.shape, (13, 15))
+        self.assertGreater(float(decoded.probability_map.min()), 0.99)
+
+    def test_center_valid_tiling_rejects_output_gaps(self):
+        with self.assertRaisesRegex(ValueError, "avoid gaps"):
+            create_tiling_plan({
+                "tiling_strategy": "center_valid",
+                "tile_size": 10,
+                "tile_stride": 7,
+                "tile_output_size": 6,
+            })
 
     def test_stardist_model_targets_loss_and_decoder(self):
         model = create_model({
@@ -233,11 +454,12 @@ class PipelineComponentTests(unittest.TestCase):
     def test_postprocessing_registry_and_legacy_defaults(self):
         self.assertEqual(
             get_available_postprocessor_names(),
-            ["connected_components", "stardist", "watershed"],
+            ["connected_components", "hovernet", "stardist", "watershed"],
         )
         self.assertEqual(resolve_postprocessing_name({"model": "unet"}), "connected_components")
         self.assertEqual(resolve_postprocessing_name({"model": "distancemap_unet"}), "watershed")
         self.assertEqual(resolve_postprocessing_name({"model": "stardist"}), "stardist")
+        self.assertEqual(resolve_postprocessing_name({"model": "hovernet"}), "hovernet")
         self.assertEqual(
             resolve_postprocessing_name({"model": "unet", "postprocessing": "watershed"}),
             "watershed",

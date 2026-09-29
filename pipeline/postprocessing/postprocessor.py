@@ -8,6 +8,7 @@ from config.sys_config import (
 )
 from pipeline.contracts import PredictionRecord, SegmentationArtifact
 from pipeline.postprocessing.instance_extraction import probability_to_instances
+from pipeline.postprocessing.hovernet import hovernet_to_instances
 from pipeline.postprocessing.thresholding import probability_to_binary_mask
 from pipeline.postprocessing.stardist import stardist_to_instances
 
@@ -83,6 +84,25 @@ class StarDistPostprocessor(Postprocessor):
         )
 
 
+class HoVerNetPostprocessor(Postprocessor):
+    def process(self, record, threshold, config, include_instances=True):
+        if record.hover_map is None:
+            raise ValueError("HoVer-Net postprocessing requires horizontal/vertical maps.")
+        instance_mask = hovernet_to_instances(
+            record.probability_map,
+            record.hover_map,
+            probability_threshold=threshold,
+            marker_threshold=float(config.get("hovernet_marker_threshold", 0.4)),
+            min_size=int(config.get("hovernet_min_size", 10)),
+            sobel_kernel_size=int(config.get("hovernet_sobel_kernel_size", 21)),
+        )
+        semantic_mask = (instance_mask > 0).astype("uint8")
+        return PostprocessedPrediction(
+            semantic_mask,
+            instance_mask if include_instances else None,
+        )
+
+
 POSTPROCESSOR_REGISTRY = {
     "connected_components": ConnectedComponentsPostprocessor(
         name="connected_components",
@@ -95,6 +115,10 @@ POSTPROCESSOR_REGISTRY = {
     "stardist": StarDistPostprocessor(
         name="stardist",
         code=POSTPROCESSING_CODE_BY_NAME["stardist"],
+    ),
+    "hovernet": HoVerNetPostprocessor(
+        name="hovernet",
+        code=POSTPROCESSING_CODE_BY_NAME["hovernet"],
     ),
 }
 

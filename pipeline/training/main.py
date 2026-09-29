@@ -32,6 +32,9 @@ class TrainingService:
         epoch_losses = []
 
         for epoch in range(self.config["epochs"]):
+            if hasattr(model, "freeze") and self.config.get("model") == "hovernet":
+                frozen_epochs = int(self.config.get("hovernet_freeze_encoder_epochs", 0))
+                model.freeze = epoch < frozen_epochs
             if epoch > 0:
                 print()
             print("Training Started:")
@@ -54,6 +57,11 @@ class TrainingService:
                     "stardist_distance_loss_weight", 0.2
                 ),
                 stardist_background_reg=self.config.get("stardist_background_reg", 1e-4),
+                hovernet_np_ce_weight=self.config.get("hovernet_np_ce_weight", 1.0),
+                hovernet_np_dice_weight=self.config.get("hovernet_np_dice_weight", 1.0),
+                hovernet_hv_mse_weight=self.config.get("hovernet_hv_mse_weight", 1.0),
+                hovernet_hv_msge_weight=self.config.get("hovernet_hv_msge_weight", 1.0),
+                hovernet_target_min_size=self.config.get("hovernet_target_min_size", 30),
             ))
 
         print()
@@ -69,4 +77,3 @@ class TrainingService:
             epoch_losses=epoch_losses,
             loss_stats=summarize_values(epoch_losses),
         )
-

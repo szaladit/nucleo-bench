@@ -16,5 +16,10 @@ class ModelOutputAdapter:
             return prediction.get("radial_distances")
         return None
 
+    def get_hover_map(self, prediction):
+        if isinstance(prediction, dict):
+            return prediction.get("hover_map")
+        return None
+
 
 DEFAULT_OUTPUT_ADAPTER = ModelOutputAdapter()

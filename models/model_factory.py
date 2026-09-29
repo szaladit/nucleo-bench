@@ -1,6 +1,7 @@
 from dataclasses import asdict, dataclass
 
 from models.distancemap_unet import DistanceMapUNet
+from models.hovernet import HoVerNet
 from models.stardist import StarDist2D
 from models.unet import UNet
 
@@ -10,6 +11,7 @@ class ModelCapabilities:
     requires_instance_targets: bool
     provides_distance_map: bool = False
     provides_star_distances: bool = False
+    provides_hover_map: bool = False
     output_kind: str = "semantic_logits"
 
 
@@ -46,6 +48,131 @@ class ModelDefinition:
 
 
 MODEL_REGISTRY = {
+    "hovernet": ModelDefinition(
+        name="hovernet",
+        display_name="HoVer-Net",
+        model_class=HoVerNet,
+        decoder_name="hovernet",
+        target_builder_name="hovernet_np_hv",
+        loss_name="hovernet_np_ce_dice_plus_hv_mse_msge",
+        constructor_keys=(
+            "in_channels",
+            "hovernet_mode",
+            "hovernet_freeze_encoder",
+        ),
+        config_fields=(
+            ModelConfigField(
+                key="in_channels",
+                label="Input channels",
+                value_type="integer",
+                default=3,
+                minimum=3,
+                maximum=3,
+                step=1,
+                description="The official HoVer-Net checkpoints use RGB input.",
+            ),
+            ModelConfigField(
+                key="hovernet_mode",
+                label="HoVer-Net geometry",
+                value_type="choice",
+                default="fast",
+                options=("fast", "original"),
+                description="Official fast mode uses 256→164; original mode uses 270→80.",
+            ),
+            ModelConfigField(
+                key="hovernet_freeze_encoder",
+                label="Freeze encoder",
+                value_type="boolean",
+                default=False,
+                description="Matches the first official training phase when enabled.",
+            ),
+            ModelConfigField(
+                key="hovernet_freeze_encoder_epochs",
+                label="Frozen encoder epochs",
+                value_type="integer",
+                default=0,
+                minimum=0,
+                maximum=10000,
+                step=1,
+                description="Switches the HoVer-Net encoder to trainable after this epoch.",
+            ),
+            ModelConfigField(
+                key="hovernet_np_ce_weight",
+                label="NP cross-entropy weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="hovernet_np_dice_weight",
+                label="NP Dice-loss weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="hovernet_hv_mse_weight",
+                label="HV MSE-loss weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="hovernet_hv_msge_weight",
+                label="HV gradient-loss weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="hovernet_target_min_size",
+                label="Minimum target size",
+                value_type="integer",
+                default=30,
+                minimum=0,
+                maximum=10000,
+                step=1,
+                description="Official target generation removes crop fragments below 30 pixels.",
+            ),
+            ModelConfigField(
+                key="hovernet_marker_threshold",
+                label="HV marker threshold",
+                value_type="float",
+                default=0.4,
+                minimum=0.0,
+                maximum=1.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="hovernet_min_size",
+                label="Minimum predicted instance size",
+                value_type="integer",
+                default=10,
+                minimum=0,
+                maximum=10000,
+                step=1,
+            ),
+            ModelConfigField(
+                key="hovernet_sobel_kernel_size",
+                label="HV Sobel kernel size",
+                value_type="integer",
+                default=21,
+                minimum=3,
+                maximum=31,
+                step=2,
+                description="Official HoVer-Net postprocessing uses an odd 21x21 kernel.",
+            ),
+        ),
+        capabilities=ModelCapabilities(
+            requires_instance_targets=True,
+            provides_hover_map=True,
+            output_kind="nuclei_class_logits_and_horizontal_vertical_maps",
+        ),
+    ),
     "stardist": ModelDefinition(
         name="stardist",
         display_name="StarDist 2D",
@@ -237,10 +364,27 @@ def get_model_config_schema(model_or_config):
     return [field.as_gui_dict() for field in definition.config_fields]
 
 
-def apply_model_defaults(config):
+def apply_model_defaults(config, source_config=None):
     definition = get_model_definition(config)
     for field in definition.config_fields:
         config.setdefault(field.key, field.default)
+
+    def apply_tiling_default(key, value):
+        if source_config is not None and key not in source_config:
+            config[key] = value
+        else:
+            config.setdefault(key, value)
+
+    if definition.name == "hovernet":
+        output_size = 80 if config.get("hovernet_mode") == "original" else 164
+        apply_tiling_default("tiling_strategy", "center_valid")
+        apply_tiling_default("tile_output_size", output_size)
+        apply_tiling_default("tile_padding_mode", "reflect")
+    else:
+        apply_tiling_default("tiling_strategy", "overlap_average")
+        if "tile_size" in config:
+            apply_tiling_default("tile_output_size", int(config["tile_size"]))
+        apply_tiling_default("tile_padding_mode", "constant")
     return config
 
 
@@ -268,6 +412,30 @@ def validate_model_config(config):
             raise ValueError(f"Model setting '{field.key}' must be at least {field.minimum}.")
         if field.maximum is not None and value > field.maximum:
             raise ValueError(f"Model setting '{field.key}' must be at most {field.maximum}.")
+    if definition.name == "hovernet":
+        mode = config["hovernet_mode"]
+        expected_tile_size, output_size = (
+            (270, 80) if mode == "original" else (256, 164)
+        )
+        if "use_tiling" in config and not bool(config["use_tiling"]):
+            raise ValueError("HoVer-Net requires tiled input with its model-native geometry.")
+        if "tile_size" in config and int(config["tile_size"]) != expected_tile_size:
+            raise ValueError(
+                f"HoVer-Net {mode} mode requires tile_size={expected_tile_size}."
+            )
+        if "tile_stride" in config and int(config["tile_stride"]) > output_size:
+            raise ValueError(
+                f"HoVer-Net {mode} mode requires tile_stride <= {output_size}."
+            )
+        if config.get("tiling_strategy") != "center_valid":
+            raise ValueError("HoVer-Net requires tiling_strategy='center_valid'.")
+        if int(config.get("tile_output_size", output_size)) != output_size:
+            raise ValueError(
+                f"HoVer-Net {mode} mode requires tile_output_size={output_size}."
+            )
+        sobel_size = int(config["hovernet_sobel_kernel_size"])
+        if sobel_size % 2 == 0:
+            raise ValueError("hovernet_sobel_kernel_size must be odd.")
     return config
 
 

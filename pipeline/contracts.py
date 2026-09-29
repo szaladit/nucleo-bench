@@ -21,6 +21,7 @@ class DecodedPredictionArtifact:
     probability_map: np.ndarray
     distance_map: Optional[np.ndarray] = None
     star_distances: Optional[np.ndarray] = None
+    hover_map: Optional[np.ndarray] = None
     metadata: Dict[str, Any] = field(default_factory=dict)
 
 
@@ -43,6 +44,7 @@ class PredictionRecord:
     instance_target: Optional[np.ndarray] = None
     distance_map: Optional[np.ndarray] = None
     star_distances: Optional[np.ndarray] = None
+    hover_map: Optional[np.ndarray] = None
 
 
 @dataclass

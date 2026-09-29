@@ -27,23 +27,27 @@ PIPELINE_TYPE_BY_MODEL = {
     "unet": "S",
     "distancemap_unet": "D",
     "stardist": "I",
+    "hovernet": "I",
     "cellvit": "I",
 }
 MODEL_CODE_BY_MODEL = {
     "unet": "U",
     "distancemap_unet": "D",
     "stardist": "S",
+    "hovernet": "H",
     "cellvit": "C",
 }
 POSTPROCESSING_CODE_BY_NAME = {
     "connected_components": "C",
     "watershed": "W",
     "stardist": "S",
+    "hovernet": "H",
 }
 DEFAULT_POSTPROCESSING_BY_MODEL = {
     "unet": "connected_components",
     "distancemap_unet": "watershed",
     "stardist": "stardist",
+    "hovernet": "hovernet",
     "cellvit": "connected_components",
 }
 

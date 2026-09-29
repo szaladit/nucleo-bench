@@ -57,6 +57,28 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(controller.currentConfig["epochs"], 3)
         self.assertEqual(controller.count, 2)
 
+    def test_hovernet_selection_applies_native_fast_geometry(self):
+        controller = ConfigController()
+        controller.setStringValue("model", "hovernet")
+
+        self.assertEqual(controller.currentConfig["postprocessing"], "hovernet")
+        self.assertEqual(controller.currentConfig["hovernet_mode"], "fast")
+        self.assertTrue(controller.currentConfig["use_tiling"])
+        self.assertEqual(controller.currentConfig["tiling_strategy"], "center_valid")
+        self.assertEqual(controller.currentConfig["tile_size"], 256)
+        self.assertLessEqual(controller.currentConfig["tile_stride"], 164)
+        self.assertEqual(controller.currentConfig["tile_output_size"], 164)
+        self.assertEqual(controller.currentConfig["tile_padding_mode"], "reflect")
+        self.assertIn("hovernet", controller.availablePostprocessors)
+
+        controller.setStringValue("model", "unet")
+        self.assertEqual(controller.currentConfig["tiling_strategy"], "overlap_average")
+        self.assertEqual(
+            controller.currentConfig["tile_output_size"],
+            controller.currentConfig["tile_size"],
+        )
+        self.assertEqual(controller.currentConfig["tile_padding_mode"], "constant")
+
     def test_sleep_policy_guard_restores_original_ac_and_dc_timeouts(self):
         scheme_guid = "381b4222-f694-41f0-9685-ff5bb260df2e"
         commands = []

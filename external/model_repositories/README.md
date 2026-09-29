@@ -9,7 +9,7 @@ external/model_repositories/
 ├── unet/
 ├── distancemap_unet/
 ├── stardist/
-├── hovernet/
+├── hover_net/
 ├── cellpose/
 └── cellvit/
 ```

@@ -47,6 +47,10 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
     radial_distances = None
     if radial_output is not None:
         radial_distances = radial_output.detach().cpu().numpy()
+    hover_output = output_adapter.get_hover_map(model_output)
+    hover_maps = None
+    if hover_output is not None:
+        hover_maps = hover_output.detach().cpu().numpy()
 
     if indices is None:
         indices = range(len(nuclei))
@@ -57,6 +61,8 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
             outputs["distance_logits"] = np.asarray(distances[batch_index])
         if radial_distances is not None:
             outputs["radial_distances"] = np.asarray(radial_distances[batch_index])
+        if hover_maps is not None:
+            outputs["hover_map"] = np.asarray(hover_maps[batch_index])
         artifacts.append(RawPredictionArtifact(index=int(index), outputs=outputs))
     return artifacts
 
@@ -107,9 +113,15 @@ def decode_dataset_predictions(raw_artifacts, dataset, model_or_config):
         decoded = decoder.decode(artifact)
         image, target = dataset[artifact.index]
         _, target = DEFAULT_INPUT_ADAPTER.prepare_sample(image, target)
+        target = _center_crop_tensor(target, decoded.probability_map.shape)
         instance_target = None
         if hasattr(dataset, "load_instance_mask"):
             instance_target = dataset.load_instance_mask(artifact.index)
+            if instance_target is not None:
+                instance_target = _center_crop_array(
+                    instance_target,
+                    decoded.probability_map.shape,
+                )
         records.append(
             PredictionRecord(
                 index=decoded.index,
@@ -118,6 +130,32 @@ def decode_dataset_predictions(raw_artifacts, dataset, model_or_config):
                 instance_target=instance_target,
                 distance_map=decoded.distance_map,
                 star_distances=decoded.star_distances,
+                hover_map=decoded.hover_map,
             )
         )
     return records
+
+
+def _center_crop_array(array, output_shape):
+    array = np.asarray(array)
+    output_height, output_width = map(int, output_shape)
+    height, width = array.shape[-2:]
+    if (height, width) == (output_height, output_width):
+        return array
+    if output_height > height or output_width > width:
+        raise ValueError(
+            f"Prediction shape {(output_height, output_width)} exceeds target shape {(height, width)}."
+        )
+    top = (height - output_height) // 2
+    left = (width - output_width) // 2
+    return array[..., top : top + output_height, left : left + output_width]
+
+
+def _center_crop_tensor(tensor, output_shape):
+    output_height, output_width = map(int, output_shape)
+    height, width = tensor.shape[-2:]
+    if (height, width) == (output_height, output_width):
+        return tensor
+    top = (height - output_height) // 2
+    left = (width - output_width) // 2
+    return tensor[..., top : top + output_height, left : left + output_width]

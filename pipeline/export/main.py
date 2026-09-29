@@ -28,6 +28,9 @@ def save_prediction_outputs(output_dir, stem, image, decoded, segmentation, meta
     }
     if decoded.distance_map is not None:
         output_paths["distance_map"] = output_dir / "distance_maps" / f"{stem}.png"
+    if decoded.hover_map is not None:
+        output_paths["horizontal_map"] = output_dir / "horizontal_maps" / f"{stem}.png"
+        output_paths["vertical_map"] = output_dir / "vertical_maps" / f"{stem}.png"
     for path in output_paths.values():
         os.makedirs(path.parent, exist_ok=True)
 
@@ -38,6 +41,15 @@ def save_prediction_outputs(output_dir, stem, image, decoded, segmentation, meta
     save_scalar_map(decoded.probability_map, output_paths["probability_map"])
     if decoded.distance_map is not None:
         save_scalar_map(decoded.distance_map, output_paths["distance_map"])
+    if decoded.hover_map is not None:
+        save_scalar_map(
+            (decoded.hover_map[..., 0] + 1.0) / 2.0,
+            output_paths["horizontal_map"],
+        )
+        save_scalar_map(
+            (decoded.hover_map[..., 1] + 1.0) / 2.0,
+            output_paths["vertical_map"],
+        )
     Image.fromarray(colorize_instance_mask(segmentation.instance_mask)).save(output_paths["instance_preview"])
 
     output_metadata = dict(metadata)
@@ -46,4 +58,3 @@ def save_prediction_outputs(output_dir, stem, image, decoded, segmentation, meta
     }
     save_json(output_metadata, output_paths["metadata"])
     return output_paths
-

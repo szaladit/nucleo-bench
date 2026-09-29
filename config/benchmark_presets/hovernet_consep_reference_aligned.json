@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "nucleobench-hovernet-consep-reference-aligned-v1",
+  "display_name": "NucleoBench HoVer-Net CoNSeP reference-aligned",
+  "model": "hovernet",
+  "fidelity": "reference_aligned",
+  "reference": {
+    "paper": "HoVer-Net: Simultaneous Segmentation and Classification of Nuclei in Multi-Tissue Histology Images",
+    "repository": "https://github.com/vqdang/hover_net",
+    "release": "commit 67e2ce5e3f1a64a2ece77ad1c24233653a9e0901",
+    "license": "MIT",
+    "official_framework": "PyTorch",
+    "reported_result": "CoNSeP segmentation: Dice 0.8504, PQ 0.5464, AJI 0.6009 in the official PyTorch repository.",
+    "notes": "Preserves the official original 270→80 model geometry, NP/HV targets, NP cross-entropy plus Dice loss, HV MSE plus MSGE loss, and Sobel-marker watershed reconstruction. NucleoBench data extraction, augmentation and pretrained-weight handling are not yet native-reproduction equivalent."
+  },
+  "config": {
+    "model": "hovernet",
+    "in_channels": 3,
+    "hovernet_mode": "original",
+    "hovernet_freeze_encoder": true,
+    "hovernet_freeze_encoder_epochs": 50,
+    "hovernet_np_ce_weight": 1.0,
+    "hovernet_np_dice_weight": 1.0,
+    "hovernet_hv_mse_weight": 1.0,
+    "hovernet_hv_msge_weight": 1.0,
+    "hovernet_target_min_size": 30,
+    "hovernet_marker_threshold": 0.4,
+    "hovernet_min_size": 10,
+    "tiling_strategy": "center_valid",
+    "tile_size": 270,
+    "tile_stride": 80,
+    "tile_output_size": 80,
+    "tile_padding_mode": "reflect",
+    "epochs": 100,
+    "train_batch_size": 4,
+    "learning_rate": 0.0001,
+    "postprocessing": "hovernet"
+  }
+}

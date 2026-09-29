@@ -18,7 +18,7 @@ from config.sys_config import (
     RUNS_ROOT,
     SUMMARY_FILENAME,
 )
-from models.model_factory import create_model
+from models.model_factory import apply_model_defaults, create_model
 from pipeline.export.metadata import save_json
 from pipeline.export.main import count_instances, save_prediction_outputs
 from pipeline.inference.image import predict_image_artifact
@@ -67,6 +67,7 @@ def load_run_config(run_dir):
     saved_config = read_json_if_exists(run_dir / CONFIG_SNAPSHOT_FILENAME)
     config = dict(CONFIG)
     config.update(saved_config)
+    apply_model_defaults(config, source_config=saved_config)
     config["postprocessing"] = resolve_postprocessing_name(saved_config)
     return config
 
@@ -142,8 +143,11 @@ class PredictionUseCase:
             "threshold": threshold,
             "threshold_overridden": threshold_override is not None,
             "use_tiling": use_tiling,
+            "tiling_strategy": config.get("tiling_strategy") if use_tiling else None,
             "tile_size": config.get("tile_size") if use_tiling else None,
             "tile_stride": config.get("tile_stride") if use_tiling else None,
+            "tile_output_size": config.get("tile_output_size") if use_tiling else None,
+            "tile_padding_mode": config.get("tile_padding_mode") if use_tiling else None,
             "postprocessing": postprocessing_name,
             "device": str(device),
         }

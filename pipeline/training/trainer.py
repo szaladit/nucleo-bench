@@ -4,9 +4,11 @@ import cv2
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
+from pipeline.training.hovernet_targets import build_hovernet_targets
 from pipeline.training.stardist_targets import build_stardist_targets
 from utils.csv_logging import append_train_metric_rows
 from utils.progress import format_elapsed, print_progress
@@ -70,6 +72,84 @@ def build_distance_targets(masks, instance_masks=None):
     )
 
 
+def _hovernet_dice_loss(class_probabilities, target_classes, smooth=1e-3):
+    target_one_hot = F.one_hot(target_classes, num_classes=2)
+    target_one_hot = target_one_hot.permute(0, 3, 1, 2).to(class_probabilities.dtype)
+    intersection = torch.sum(class_probabilities * target_one_hot, dim=(0, 2, 3))
+    prediction_sum = torch.sum(class_probabilities, dim=(0, 2, 3))
+    target_sum = torch.sum(target_one_hot, dim=(0, 2, 3))
+    return torch.sum(
+        1.0 - (2.0 * intersection + smooth) / (
+            prediction_sum + target_sum + smooth
+        )
+    )
+
+
+def _hovernet_gradient_loss(prediction, target, nuclei_target):
+    coordinates = torch.arange(
+        -2,
+        3,
+        dtype=prediction.dtype,
+        device=prediction.device,
+    )
+    horizontal, vertical = torch.meshgrid(coordinates, coordinates, indexing="ij")
+    denominator = horizontal.square() + vertical.square() + 1e-15
+    horizontal_kernel = (horizontal / denominator).reshape(1, 1, 5, 5)
+    vertical_kernel = (vertical / denominator).reshape(1, 1, 5, 5)
+
+    def gradients(values):
+        horizontal_gradient = F.conv2d(
+            values[:, 0:1],
+            horizontal_kernel,
+            padding=2,
+        )
+        vertical_gradient = F.conv2d(
+            values[:, 1:2],
+            vertical_kernel,
+            padding=2,
+        )
+        return torch.cat([horizontal_gradient, vertical_gradient], dim=1)
+
+    focus = (nuclei_target > 0).to(prediction.dtype).unsqueeze(1).expand(-1, 2, -1, -1)
+    squared_error = (gradients(prediction) - gradients(target)).square() * focus
+    return squared_error.sum() / focus.sum().clamp_min(1e-8)
+
+
+def _compute_hovernet_loss(
+    prediction,
+    target,
+    instance_masks,
+    np_ce_weight,
+    np_dice_weight,
+    hv_mse_weight,
+    hv_msge_weight,
+    target_min_size,
+):
+    class_logits = prediction["nuclei_class_logits"]
+    hover_prediction = prediction["hover_map"]
+    nuclei_target, hover_target = build_hovernet_targets(
+        target,
+        instance_masks,
+        hover_prediction.shape[-2:],
+        min_size=target_min_size,
+    )
+    class_probabilities = torch.softmax(class_logits, dim=1)
+    nuclei_cross_entropy = F.cross_entropy(class_logits, nuclei_target)
+    nuclei_dice = _hovernet_dice_loss(class_probabilities, nuclei_target)
+    hover_mse = F.mse_loss(hover_prediction, hover_target)
+    hover_msge = _hovernet_gradient_loss(
+        hover_prediction,
+        hover_target,
+        nuclei_target,
+    )
+    return (
+        np_ce_weight * nuclei_cross_entropy
+        + np_dice_weight * nuclei_dice
+        + hv_mse_weight * hover_mse
+        + hv_msge_weight * hover_msge
+    )
+
+
 def compute_loss(
     pred,
     target,
@@ -78,9 +158,25 @@ def compute_loss(
     stardist_probability_loss_weight=1.0,
     stardist_distance_loss_weight=0.2,
     stardist_background_reg=1e-4,
+    hovernet_np_ce_weight=1.0,
+    hovernet_np_dice_weight=1.0,
+    hovernet_hv_mse_weight=1.0,
+    hovernet_hv_msge_weight=1.0,
+    hovernet_target_min_size=30,
 ):
     if isinstance(pred, dict):
         nuclei_logits = pred["nuclei_logits"]
+        if "hover_map" in pred:
+            return _compute_hovernet_loss(
+                pred,
+                target,
+                instance_masks,
+                hovernet_np_ce_weight,
+                hovernet_np_dice_weight,
+                hovernet_hv_mse_weight,
+                hovernet_hv_msge_weight,
+                hovernet_target_min_size,
+            )
         if "radial_distances" in pred:
             radial_predictions = pred["radial_distances"]
             probability_target, radial_target = build_stardist_targets(
@@ -175,6 +271,11 @@ def train_one_epoch(
     stardist_probability_loss_weight=1.0,
     stardist_distance_loss_weight=0.2,
     stardist_background_reg=1e-4,
+    hovernet_np_ce_weight=1.0,
+    hovernet_np_dice_weight=1.0,
+    hovernet_hv_mse_weight=1.0,
+    hovernet_hv_msge_weight=1.0,
+    hovernet_target_min_size=30,
 ):
     model.train()
 
@@ -211,6 +312,11 @@ def train_one_epoch(
             stardist_probability_loss_weight=stardist_probability_loss_weight,
             stardist_distance_loss_weight=stardist_distance_loss_weight,
             stardist_background_reg=stardist_background_reg,
+            hovernet_np_ce_weight=hovernet_np_ce_weight,
+            hovernet_np_dice_weight=hovernet_np_dice_weight,
+            hovernet_hv_mse_weight=hovernet_hv_mse_weight,
+            hovernet_hv_msge_weight=hovernet_hv_msge_weight,
+            hovernet_target_min_size=hovernet_target_min_size,
         )
 
         optimizer.zero_grad()
@@ -253,6 +359,16 @@ def load_checkpoint(model, path, device, optimizer=None):
         model.load_state_dict(checkpoint["model_state"])
         if optimizer is not None and "optimizer_state" in checkpoint:
             optimizer.load_state_dict(checkpoint["optimizer_state"])
+        return checkpoint.get("epoch")
+
+    if isinstance(checkpoint, dict) and "desc" in checkpoint:
+        state_dict = checkpoint["desc"]
+        if state_dict and all(key.startswith("module.") for key in state_dict):
+            state_dict = {
+                key.removeprefix("module."): value
+                for key, value in state_dict.items()
+            }
+        model.load_state_dict(state_dict)
         return checkpoint.get("epoch")
 
     model.load_state_dict(checkpoint)

@@ -189,8 +189,20 @@ def build_preprocess_fingerprint(config, dataset_name, split, role, variants, so
         "split": split,
         "role": role,
         "use_tiling": bool(config["use_tiling"]),
+        "tiling_strategy": (
+            str(config.get("tiling_strategy", "overlap_average"))
+            if config["use_tiling"] else None
+        ),
         "tile_size": int(config["tile_size"]) if config["use_tiling"] else None,
         "tile_stride": int(config["tile_stride"]) if config["use_tiling"] else None,
+        "tile_output_size": (
+            int(config.get("tile_output_size", config["tile_size"]))
+            if config["use_tiling"] else None
+        ),
+        "tile_padding_mode": (
+            str(config.get("tile_padding_mode", "constant"))
+            if config["use_tiling"] else None
+        ),
         "variants": list(variants),
         "split_strategy": config.get("split_strategy", "official"),
         "split_ratios": config.get("split_ratios", GENERATED_SPLIT_RATIOS),

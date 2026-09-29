@@ -10,7 +10,7 @@ Item {
     property var cfg: configController.currentConfig
     property var datasetOptions: ["all_dataset", "consep", "monuseg", "monusac", "cpm17", "pannuke", "lizard", "nuinsseg"]
     property var modelOptions: configController.availableModels
-    property var postprocessingOptions: ["connected_components", "watershed", "stardist"]
+    property var postprocessingOptions: configController.availablePostprocessors
     property var configuredModes: page.cfg.mode || []
     property string decoderName: configController.currentDecoderName
 
@@ -251,12 +251,38 @@ Item {
                                 Switch { checked: Boolean(page.cfg.use_tiling); onClicked: configController.setBoolValue("use_tiling", checked) }
                             }
                             ConfigRow {
+                                label: "Tiling strategy"
+                                description: "Blend full outputs or stitch only each tile's valid center"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    Layout.fillWidth: true
+                                    model: configController.availableTilingStrategies
+                                    currentIndex: Math.max(0, model.indexOf(page.cfg.tiling_strategy))
+                                    onActivated: configController.setStringValue("tiling_strategy", currentText)
+                                }
+                            }
+                            ConfigRow {
                                 label: "Tile size"
                                 FormSpinBox { Layout.fillWidth: true; from: 32; to: 2048; stepSize: 32; value: Number(page.cfg.tile_size || 256); onValueModified: configController.setIntValue("tile_size", value) }
                             }
                             ConfigRow {
                                 label: "Tile stride"
                                 FormSpinBox { Layout.fillWidth: true; from: 16; to: 2048; stepSize: 16; value: Number(page.cfg.tile_stride || 192); onValueModified: configController.setIntValue("tile_stride", value) }
+                            }
+                            ConfigRow {
+                                label: "Tile output size"
+                                description: "Valid decoded region; normally equal to tile size"
+                                FormSpinBox { Layout.fillWidth: true; from: 1; to: 2048; stepSize: 1; value: Number(page.cfg.tile_output_size || page.cfg.tile_size || 256); onValueModified: configController.setIntValue("tile_output_size", value) }
+                            }
+                            ConfigRow {
+                                label: "Border padding"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    Layout.fillWidth: true
+                                    model: ["constant", "reflect", "edge", "symmetric"]
+                                    currentIndex: Math.max(0, model.indexOf(page.cfg.tile_padding_mode))
+                                    onActivated: configController.setStringValue("tile_padding_mode", currentText)
+                                }
                             }
                             ConfigSubsection { title: "Augmentation" }
                             ConfigRow {

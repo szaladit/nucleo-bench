@@ -19,7 +19,11 @@ from config.sys_config import (
     QUEUE_CONFIGS_ROOT,
     RUNS_ROOT,
 )
-from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
+from pipeline.postprocessing.postprocessor import (
+    get_available_postprocessor_names,
+    resolve_postprocessing_name,
+)
+from pipeline.tiling import get_available_tiling_strategy_names
 from models.model_factory import (
     apply_model_defaults,
     get_available_model_names,
@@ -109,6 +113,14 @@ class ConfigController(QObject):
     @Property("QVariantList", constant=True)
     def availableModels(self):
         return get_available_model_names()
+
+    @Property("QVariantList", constant=True)
+    def availablePostprocessors(self):
+        return get_available_postprocessor_names()
+
+    @Property("QVariantList", constant=True)
+    def availableTilingStrategies(self):
+        return get_available_tiling_strategy_names()
 
     @Property(str, constant=True)
     def benchmarkPresetFolderUrl(self):
@@ -278,6 +290,37 @@ class ConfigController(QObject):
                 tab["config"]["postprocessing"] = DEFAULT_POSTPROCESSING_BY_MODEL.get(
                     str(value).lower(), "connected_components"
                 )
+                if str(value).lower() != "hovernet":
+                    tab["config"]["tiling_strategy"] = "overlap_average"
+                    tab["config"]["tile_output_size"] = int(tab["config"]["tile_size"])
+                    tab["config"]["tile_padding_mode"] = "constant"
+            if (
+                key == "tile_size"
+                and tab["config"].get("tiling_strategy", "overlap_average")
+                == "overlap_average"
+            ):
+                tab["config"]["tile_output_size"] = int(value)
+            if key == "tiling_strategy":
+                if value == "overlap_average":
+                    tab["config"]["tile_output_size"] = int(tab["config"]["tile_size"])
+                    tab["config"]["tile_padding_mode"] = "constant"
+                elif value == "center_valid":
+                    tab["config"]["tile_padding_mode"] = "reflect"
+            if (
+                key in {"model", "hovernet_mode"}
+                and str(tab["config"].get("model", "")).lower() == "hovernet"
+            ):
+                mode = str(tab["config"].get("hovernet_mode", "fast")).lower()
+                tile_size, output_size = (270, 80) if mode == "original" else (256, 164)
+                tab["config"]["use_tiling"] = True
+                tab["config"]["tiling_strategy"] = "center_valid"
+                tab["config"]["tile_size"] = tile_size
+                tab["config"]["tile_stride"] = min(
+                    int(tab["config"].get("tile_stride", output_size)),
+                    output_size,
+                )
+                tab["config"]["tile_output_size"] = output_size
+                tab["config"]["tile_padding_mode"] = "reflect"
             self._refresh_preset_modified(tab)
             self.tabsChanged.emit()
             self.currentConfigChanged.emit()
@@ -436,6 +479,7 @@ class ConfigController(QObject):
                     raise TypeError(f"Run config must be a JSON object: {config_path}")
                 complete_config = deepcopy(base_config)
                 complete_config.update(saved_config)
+                apply_model_defaults(complete_config, source_config=saved_config)
                 complete_config["postprocessing"] = resolve_postprocessing_name(saved_config)
                 imported_tabs.append({
                     "id": uuid4().hex[:10],

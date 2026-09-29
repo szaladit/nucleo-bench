@@ -182,7 +182,9 @@ class TestController(ToolProcessController):
         tiling = "Disabled"
         if use_tiling:
             tiling = (
-                f"{config.get('tile_size', '?')} px / "
+                f"{config.get('tiling_strategy', 'overlap_average')} / "
+                f"{config.get('tile_size', '?')} px input / "
+                f"{config.get('tile_output_size', config.get('tile_size', '?'))} px output / "
                 f"{config.get('tile_stride', '?')} px stride"
             )
 

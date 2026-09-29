@@ -18,6 +18,7 @@ from pipeline.preprocessing.main import (
 from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 from pipeline.training.main import TrainingService
 from pipeline.training.trainer import load_checkpoint
+from pipeline.tiling import validate_tiling_config
 from utils.run_paths import (
     CHECKPOINT_FILENAME,
     RUNS_ROOT,
@@ -159,6 +160,7 @@ class PipelineRunner:
     def __init__(self, config, output_paths=None, resource_monitor_cls=ResourceMonitor):
         self.config = dict(config)
         apply_model_defaults(self.config)
+        validate_tiling_config(self.config)
         self.config.setdefault("split_ratios", dict(GENERATED_SPLIT_RATIOS))
         self.config.setdefault("split_seed", GENERATED_SPLIT_SEED)
         self.output_paths = output_paths or create_run_paths(self.config)

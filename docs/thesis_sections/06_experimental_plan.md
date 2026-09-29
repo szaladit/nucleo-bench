@@ -1,0 +1,79 @@
+# Kísérleti terv és tesztelési módszertan
+
+> Készültség: Első kidolgozott változat; az eredménytáblák a végleges futásokra várnak
+
+> Forrásállapot: a DOCX 2026. szeptember 29-i címszerkezete alapján, a jelenlegi benchmark-szerződéssel kiegészítve; az eredeti DOCX változatlan.
+
+A kísérleti terv célja, hogy az eltérő sejtmag-szegmentációs eljárások összehasonlítása ne különböző publikációkból átvett számértékek, hanem közös adatokon, közös metrikaimplementációval és dokumentált futtatási feltételek mellett történjen. A vizsgálat három szintet különít el: a referenciaillesztett modellek fő összehasonlítását, az egyes komponensek kontrollált ablation vizsgálatát és a benchmarkeredményekből levezetett feladatspecifikus pipeline- és release-profilok kiválasztását.
+
+## A felhasznált adathalmazok
+
+A tervezett benchmarkkészlet a CoNSeP, CPM17, PanNuke, MoNuSAC, MoNuSeg, NuInsSeg és Lizard adathalmazokból áll. Ezek eltérő szövettípusokat, képméreteket, annotációs formátumokat és részben eltérő sejtmag-osztályozási taxonómiákat képviselnek. Az összehasonlítás előtt minden adathalmazhoz inventory készül, amely rögzíti a képek számát, a szövettípusokat, az annotáció jellegét, a natív splitet, a pixelméretet vagy MPP-t, a képdimenziókat, az elérési és licencfeltételeket, valamint az instance- és osztályinformáció formátumát.
+
+Nem minden kísérletnek kell minden adathalmazt használnia. A fő táblákban pontosan meg kell adni, hogy egy modell mely dataseten, mely annotációs nézetben és mely splitstratégiával futott. Az osztálytudatos értékelés csak kompatibilis annotációval rendelkező adathalmazokra terjedhet ki.
+
+## Tanító-, validációs és teszthalmazok kialakítása
+
+Az official splitstratégia megőrzi az adathalmaz eredeti teszt- vagy foldszerepeit, ahol ezek értelmezhetők. A PanNuke fold1, fold2 és fold3 részei rendre train, eval és test szerepet kapnak. A CoNSeP és CPM17 natív tesztmappája test marad, a natív tanítóanyag pedig determinisztikusan train és eval részre oszlik. Natív szerepek hiányában csoportszintű generált felosztás alkalmazandó.
+
+A generated stratégia a rendelkezésre álló mintákat újraegyesíti, majd rögzített, 42-es seed mellett 70/15/15 arányú train, eval és test halmazt készít. A csoportazonosítók nem fedhetnek át a szerepek között, így az ugyanazon forrásképhez vagy beteghez tartozó patch-ek nem okozhatnak adatszivárgást. Az eval halmaz szolgál a thresholdok, postprocessing-paraméterek és checkpointok kiválasztására. A test halmaz csak a teljes konfiguráció rögzítése után használható egyszer, végső értékelési céllal.
+
+## Baseline eljárások
+
+A célkészlet hat eltérő modellcsaládot tartalmaz. A U-Net egyszerű szemantikus CNN-baseline. A Distance-map U-Net szemantikus maszkot és tanult geometriai információt kapcsol össze watershed rekonstrukcióval. A StarDist csillagkonvex polygonreprezentációt, a HoVer-Net horizontális és vertikális térképeket, a Cellpose tanult vektormezőt, a CellViT pedig transzformer-alapú instance- és típuskimenetet használ.
+
+A jelenlegi közös PyTorch-útvonalon a U-Net, a Distance-map U-Net, a StarDist és a HoVer-Net érhető el. A HoVer-Net első változata referenciaillesztett, és a fő benchmark előtt még az official CoNSeP-checkpointtal vagy illesztett tréninggel végzett reprodukciós validációt igényel. A Cellpose és CellViT csak a teljes target–loss–output–decoder lánc elkészítése és tesztelése után kerülhet a fő benchmarkba. Minden futás fidelity címkét kap: a projekten belüli baseline `internal_baseline`, az upstream módszerhez igazított port `reference_aligned`, teljes natív reprodukció pedig csak külön, erre irányuló validáció után állítható.
+
+## A fő összehasonlító kísérletek
+
+Az első kísérleti szint az egyes modellek in-domain szemantikus és instance-teljesítményét méri azonos dataset- és splitpolicy mellett. A szemantikus összevetés Dice és IoU metrikákat, az instance-összevetés AJI, PQ, SQ, DQ, TP, FP és FN értékeket tartalmaz. Instance-modell esetén külön eredményként kell kezelni a natív szemantikus ágat és a végső instance-maszkból származtatott bináris maszkot.
+
+A pontossági méréshez forward-, dekódolási/postprocessing- és end-to-end idő, maximális GPU-memóriaigény, paraméterszám és modellméret társul. A cél nem egyetlen összesített rangsor, hanem annak meghatározása, hogy mely modellek alkotnak Pareto-határt a pontosság, a robusztusság és az erőforrásigény különböző kombinációiban.
+
+## Ablation vizsgálatok
+
+Ablation vizsgálat csak előre megfogalmazott kérdéshez kapcsolódhat, és egyszerre egy tényezőt változtathat. Lehetséges vizsgálat a nyers RGB és a stain normalization összevetése, az augmentáció alkalmazása vagy elhagyása, a threshold- és postprocessing-beállítások hatása, a patchméret vagy overlap módosítása, valamint a kompatibilis lossvariánsok összehasonlítása. Külön vizsgálható az is, hogy egy modell saját szemantikus ága és az instance-rekonstrukcióból képzett szemantikus maszk között milyen eltérés jelenik meg.
+
+Az ablation eredménye nem általánosítható automatikusan más modellcsaládra. Ha például egy normalizációs eljárás javítja az egyik U-Net-változat eredményét, abból nem következik, hogy ugyanaz a StarDist vagy CellViT esetében is előnyös. Emiatt az eredményt mindig az adott modell, dataset és futási konfiguráció mellett kell közölni.
+
+## Robusztussági vizsgálatok
+
+A robusztusság elsődleges vizsgálata a cross-dataset értékelés: egy adathalmazon tanított vagy kiválasztott konfigurációt változatlanul kell másik adathalmazon futtatni. Ez a festési, szövettípusbeli és annotációs különbségekkel szembeni érzékenységet mutatja. Amennyiben az adatok lehetővé teszik, a hibák sejtsűrűség, objektumméret, szövettípus vagy képminőség szerint is rétegezhetők.
+
+Több random seed használata a tanítási variancia becslésére szolgál, de a végleges seedek száma a rendelkezésre álló számítási kerettől függ. Ha csak egy seed futtatható, ezt korlátként kell rögzíteni, és a mintaszintű eloszlások nem helyettesíthetik a független újratanítások közötti varianciát.
+
+## Futási idő és erőforrásigény mérése
+
+Az időméréseket azonos hardveren, azonos device policy mellett és dokumentált warm-up után kell végrehajtani. Külön mérendő a modell forward ideje, a decoder és postprocessing ideje, valamint a teljes feldolgozási út. A throughput patch/sec vagy image/sec formában, a teljes feldolgozási idő pedig datasetenként közölhető. Egyértelműen jelezni kell, hogy az adott mérés tartalmazza-e a fájl-I/O-t, a preprocessinget és az exportot.
+
+A memóriaeredményeknél legalább a maximális GPU VRAM mérendő; lehetőség szerint a rendszer RAM-használata is rögzítendő. A batchméretet, az inputméretet, a numerikus pontosságot és a mérés közben futó más folyamatokat dokumentálni kell, mert ezek közvetlenül befolyásolják a sebességet és a memóriaigényt.
+
+## Statisztikai kiértékelés
+
+A fő metrikákat nemcsak összesített átlagként, hanem mintaszintű eloszlással, szórással és indokolt esetben konfidenciaintervallummal kell bemutatni. Azonos mintákon futtatott modelleknél páros összehasonlítás alkalmazható. A statisztikai próba kiválasztása előtt ellenőrizni kell annak feltételeit, több összehasonlítás esetén pedig kezelni kell a megnövekedett hibavalószínűséget.
+
+A p-érték mellett a hatásméretet és a gyakorlati jelentőséget is értelmezni kell. Egy kis, statisztikailag kimutatható pontosságkülönbség nem feltétlenül indokol nagyobb memória- vagy időigényt, míg egy mérsékelten gyengébb modell megfelelő választás lehet szigorú késleltetési korlát mellett.
+
+## A kísérletek reprodukálhatósága
+
+Minden publikált eredményhez meg kell őrizni a benchmark presetet, a tényleges futási konfigurációt, a dataset manifestet, a checkpointot, az összesített eredményt és a futásazonosítót. A provenance része a projekt Git commitja, az upstream repository és commit vagy release, a random seed, a hardver, valamint a fő függőségek verziója. A teszteredmény csak akkor tekinthető érvényesnek, ha a hozzá tartozó kiválasztási és threshold-paraméterek az eval fázisból származnak.
+
+## Feladatspecifikus release-kiválasztás
+
+A végső profilok kiválasztása követelményszerződéssel kezdődik. Ebben szerepel a célfeladat, a szükséges szemantikus, instance- vagy osztálykimenet, a céladatok köre, a késleltetési és memóriafeltétel, valamint a kizárási kritérium. A feltételeknek megfelelő jelölteket a releváns benchmarkdimenziók mentén, Pareto-szemléletben kell összevetni.
+
+A kiválasztott profilhoz hozzá kell rendelni a checkpointot, a preprocessinget, a decodert, a postprocessinget, a thresholdokat, a tilingbeállítást, a támogató runokat és az ismert korlátokat. Nem szükséges minden tervezett profilcsaládot megtartani: release csak akkor készül, ha a profil különálló felhasználási igényt képvisel és elegendő validációs evidencia áll rendelkezésre.
+
+## Eredménytáblák helyei
+
+- [KITÖLTENDŐ] Datasetenkénti szemantikus eredmények.
+- [KITÖLTENDŐ] Datasetenkénti instance-eredmények.
+- [KITÖLTENDŐ] Erőforrás- és futásidőeredmények.
+- [KITÖLTENDŐ] Cross-dataset eredmények.
+- [KITÖLTENDŐ] Ablation eredmények.
+- [KITÖLTENDŐ] Feladatprofilonkénti döntési táblák.
+
+## Kapcsolódó belső források
+
+- [Benchmark contract](../research/benchmark_contract.md)
+- [Feladatspecifikus profilokról szóló döntés](../decisions/0003-task-specific-pipeline-profiles.md)

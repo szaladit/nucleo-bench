@@ -1,6 +1,6 @@
 # Pipeline Architecture
 
-This document is a living map of the project. Its goal is to keep the codebase understandable while the system grows from a single segmentation model into an experiment framework for comparing and combining multiple models.
+This document is a living map of the project. Its goal is to keep the codebase understandable while the system grows from a single segmentation model into an experiment framework for comparing multiple models and producing task-specific pipeline releases.
 
 For the experiment-framework view, see [highlevel_architecture.md](highlevel_architecture.md).
 For module details, see [main.md](main.md), [datasets.md](datasets.md), [preprocessing.md](preprocessing.md), [training.md](training.md), [evaluation.md](evaluation.md), [postprocessing.md](postprocessing.md), and [inference.md](inference.md).
@@ -137,6 +137,7 @@ graph TB
     main --> sys_config["config/sys_config.py"]
     main --> loader["datasets/dataset_loader.py"]
     main --> tiled["pipeline/preprocessing/tiling.py"]
+    tiled --> tilingRegistry["pipeline/tiling.py strategy registry"]
     main --> preprocess_mod["pipeline/preprocessing/preprocess_dataset.py"]
     main --> preflight["pipeline/training/preflight.py"]
     main --> trainer["pipeline/training/trainer.py"]
@@ -167,16 +168,16 @@ graph TB
 
 ## Target Direction
 
-The long-term thesis goal is to compare 4-5 segmentation models and then create a better pipeline from selected strengths of those models. For that, the model should become a replaceable component, and the run should become the basic comparison unit.
+The thesis goal is to compare the six selected segmentation model families and use the evidence to select validated pipelines for distinct task profiles. NucleoBench is the independently designed system; it does not need to force model-native components into one hybrid pipeline. The model should remain replaceable, the run should remain the basic comparison unit, and a task profile should connect requirements to a selected run and release.
 
 ```mermaid
 graph LR
     config["Experiment Config"] --> registry["Model Registry"]
 
     registry --> m1["U-Net"]
-    registry --> m2["Model 2"]
-    registry --> m3["Model 3"]
-    registry --> m4["Model 4"]
+    registry --> m2["Distance-map U-Net"]
+    registry --> m3["StarDist / HoVer-Net / Cellpose"]
+    registry --> m4["CellViT"]
 
     m1 --> r1["Run A"]
     m2 --> r2["Run B"]
@@ -188,9 +189,16 @@ graph LR
     r3 --> compare
     r4 --> compare
 
-    compare --> ranking["Metrics Ranking"]
+    compare --> pareto["Metrics and Pareto Analysis"]
     compare --> plots["Comparison Plots"]
-    compare --> candidates["Candidate Ensemble / Hybrid Pipeline"]
+    requirements["Task Requirements"] --> selector["Profile Selection"]
+    pareto --> selector
+    selector --> semantic["Fast Semantic Profile"]
+    selector --> instance["Instance Profile"]
+    selector --> other["Typed or Generalist Profile"]
+    semantic --> releases["Validated Releases"]
+    instance --> releases
+    other --> releases
 ```
 
 ## Proposed Future Blocks
@@ -204,12 +212,12 @@ graph LR
     eval_py --> run_outputs["Metrics / Visuals / Summary"]
 
     checkpoint --> predict_py["predict.py"]
-    predict_py --> predictions["Prediction Masks"]
-    predictions --> ensemble["Ensemble / Hybrid"]
-    ensemble --> eval_ensemble["Evaluate Ensemble"]
+    predict_py --> semantic_predictions["Semantic Output"]
+    predict_py --> instance_predictions["Instance Output"]
 
     run_outputs --> compare_py["tools/compare_runs.py"]
-    eval_ensemble --> compare_py
+    compare_py --> profile_selector["Task Profile Selection"]
+    profile_selector --> release_export["Release Export"]
 ```
 
 ## Design Principles
@@ -218,5 +226,9 @@ graph LR
 - The interface between blocks should be explicit artifacts: datasets, checkpoints, metrics, summaries, and visual outputs.
 - Dataset cache reuse should be controlled by manifests rather than by implicit folder state.
 - Model architecture and postprocessing strategy should be selected independently through configuration, not hard-coded into training, evaluation, or prediction.
+- Model-native targets, losses, output representations, and required decoders must remain coupled where they define the method.
+- Semantic output must identify whether it comes from a native semantic branch or from the final instance mask.
+- Pipeline selection should be driven by explicit task requirements and Pareto-style evidence rather than one global weighted score.
+- A release should record its intended task, output contract, supporting benchmark evidence, and known limitations.
 - A run directory should contain enough information to understand and compare the experiment later.
 - Utility scripts belong in `tools/`; reusable pipeline logic belongs in package modules.

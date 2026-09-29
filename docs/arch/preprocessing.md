@@ -48,12 +48,13 @@ graph TB
 
 ## Component Responsibilities
 
-- `tiling.py`: calculates tile coordinates, extracts image and mask tiles, and pads boundary tiles when needed.
+- `pipeline/tiling.py`: owns reusable coordinate extraction and the registered inference stitching strategies.
+- `pipeline/preprocessing/tiling.py`: applies the shared coordinate and extraction utilities to dataset images and masks.
 - `augmentation.py`: applies configured deterministic flips and rotations to image and mask together.
 - `preprocess_dataset.py`: writes standardized files, removes empty-mask pairs, tracks progress, validates file sets, and counts final samples.
 - `utils/dataset_manifest.py`: fingerprints preprocessing settings and source-file metadata so compatible cached splits can be reused.
 
-Tiling and augmentation belong only to preprocessing. Training and evaluation never modify dataset geometry or create additional samples.
+Dataset tiling and augmentation belong to preprocessing. Training does not create additional samples. Whole-image evaluation and release prediction may use the same tiling registry to reconstruct an output map without changing the cached dataset.
 During sequential preprocessing, tiling caches the current raw image and mask so multiple patches do not repeatedly parse the same source files.
 
 ## Split Rules
@@ -80,7 +81,7 @@ Each manifest split stores a fingerprint hash based on:
 - role (`train`, `eval`, or `test`);
 - split strategy, ratios, and seed;
 - selected sample count and stable sample-ID hash;
-- tiling settings;
+- tiling strategy, input/output geometry, stride, and padding settings;
 - offline variants;
 - source file count;
 - source file path, size, and modification-time metadata.

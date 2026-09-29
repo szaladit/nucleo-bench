@@ -4,7 +4,7 @@ This document defines the working contract for the thesis benchmark framework. I
 
 ## Thesis Goal
 
-The thesis compares multiple nuclei segmentation pipelines on digitized H&E pathology images under controlled conditions. The goal is not to find a single universally best model, but to understand the accuracy, robustness, runtime, memory, and integration trade-offs between different segmentation approaches. The final goal is to design a custom segmentation pipeline for a specific, well-reasoned use case, and to justify that design with controlled benchmark evidence.
+The thesis compares multiple nuclei segmentation pipelines on digitized H&E pathology images under controlled conditions. The goal is not to find a single universally best model, but to understand the accuracy, robustness, runtime, memory, and integration trade-offs between different segmentation approaches. The independently designed system is NucleoBench itself: a modular framework that trains, evaluates, compares, and releases segmentation pipelines. Its final design outcome is a set of task-specific pipeline profiles selected and justified by controlled benchmark evidence rather than one artificially universal custom pipeline.
 
 The expected research arc is:
 
@@ -15,8 +15,9 @@ literature review
   -> shared benchmark framework
   -> baseline pipeline comparison
   -> weakness and trade-off analysis
-  -> custom modification or component combination
-  -> controlled re-evaluation
+  -> task and deployment requirement definition
+  -> task-specific pipeline selection or compatible modification
+  -> controlled re-evaluation and release
 ```
 
 ## Baseline Models
@@ -40,6 +41,8 @@ Initial target baselines:
 4. HoVer-Net
    - Instance segmentation with horizontal/vertical maps.
    - Classification may be considered if the selected datasets support it.
+   - A segmentation-only reference-aligned PyTorch integration is available with official `original` and `fast` tensor geometry, NP/HV targets and losses, and HoVer-style watershed reconstruction.
+   - The first reproduction target is the official PyTorch CoNSeP result: Dice `0.8504`, PQ `0.5464`, and AJI `0.6009` under matched conditions.
 
 5. Cellpose
    - Generalist cell segmentation baseline.
@@ -155,6 +158,24 @@ Question:
 Which component actually causes the performance difference?
 ```
 
+### 3. Task-Oriented Pipeline and Release Study
+
+Benchmark results are interpreted against explicit task requirements instead of being collapsed into one global ranking. Candidate profiles include:
+
+- fast semantic segmentation when a binary nuclei foreground mask is sufficient;
+- balanced instance segmentation for counting and morphology under moderate resource limits;
+- accuracy-oriented instance segmentation for dense or touching nuclei;
+- typed-nuclei segmentation when compatible class annotations are available;
+- generalist or cross-dataset segmentation when robustness is more important than in-domain peak accuracy.
+
+Each selected profile must define its required output, target dataset or domain, resource constraints, complete preprocessing and postprocessing path, checkpoint, decision thresholds, measured evidence, and known limitations. A profile is a reproducible configuration of NucleoBench, not a claim that its selected model is universally best.
+
+Question:
+
+```text
+Which validated pipeline best satisfies the requirements of each defined task profile?
+```
+
 ## Common Internal Output Format
 
 Every pipeline should eventually be convertible into a common internal result object:
@@ -175,7 +196,12 @@ Minimum meanings:
 
 Semantic-only models can produce `semantic_mask` first and derive `instance_mask` through postprocessing if that is part of the tested pipeline.
 
-Instance models should expose their native instance output, then derive semantic masks from `instance_mask > 0` when semantic metrics are needed.
+Instance models should expose their native instance output, then derive semantic masks from `instance_mask > 0` when semantic metrics are needed. When a model also has a native nuclei-probability or binary branch, the framework should distinguish:
+
+- `native_semantic_mask`: thresholded directly from the model's semantic branch;
+- `instance_derived_semantic_mask`: derived from the final instance result as `instance_mask > 0`.
+
+These views may differ because instance reconstruction can remove candidates, split objects, or alter boundaries. They must not be mixed silently in evaluation or release metadata. Adding a new semantic-only head to an instance model is a separate model variant and requires its own training and benchmark evidence; it is not required merely to expose a common semantic result.
 
 ## Metrics
 
@@ -198,7 +224,9 @@ Detection / object level:
 
 Computational performance:
 
-- inference time
+- model forward time
+- decoding and postprocessing time
+- end-to-end inference time
 - patch/sec or images/sec
 - full dataset processing time
 - peak GPU VRAM
@@ -224,7 +252,7 @@ Current implementation status:
 - old runs may need reevaluation before instance metrics appear in their `summary.json` files;
 - comparison reports must respect metric direction, for example higher AJI/PQ/SQ/DQ is better, while lower FP/FN/loss is better.
 
-## Better Pipeline Definition
+## Task-Oriented Pipeline Selection
 
 Avoid a hand-made weighted score such as:
 
@@ -242,7 +270,9 @@ Possible outcomes:
 - another generalizes better,
 - another is easier to integrate.
 
-The thesis should be able to conclude that different pipelines are preferable in different deployment situations.
+The thesis should conclude which pipelines are preferable for the explicitly defined task profiles and why. More than one selected pipeline is expected when output requirements or resource constraints differ. Multiple profiles are useful only when each has a distinct requirement contract and benchmark-supported selection; duplicating configurations without a task distinction does not strengthen the result.
+
+The final contribution is therefore not required to be a novel neural architecture. It consists of the independently designed NucleoBench system, the controlled comparison method, and the reproducible task-specific pipeline and release profiles derived from its evidence. Compatible component modifications or ablations remain valuable when they answer a concrete profile requirement, but novelty must not be manufactured by combining model-native components that do not form a valid method.
 
 ## Physical Scale
 
@@ -309,6 +339,16 @@ Model-specific parts should remain swappable:
 - prediction output representation,
 - postprocessing.
 
+The release layer should bind a validated run to a task profile. At minimum it should preserve:
+
+- task and required output contract;
+- model identity and checkpoint;
+- preprocessing and input constraints;
+- decoder, postprocessing, and thresholds;
+- selected tiling strategy, input/output geometry, padding, and resource-relevant inference settings;
+- supporting benchmark results and provenance;
+- known limitations and unsupported uses.
+
 ## Next Decisions
 
 1. Create a dataset inventory table for CoNSeP, CPM17, PanNuke, MoNuSeg, MoNuSAC, Lizard, and NuInsSeg.
@@ -317,6 +357,10 @@ Model-specific parts should remain swappable:
 4. Add derived detection precision, recall, and F1 if they are useful for interpretation.
 5. Keep U-Net and DistanceMap U-Net as the first controlled comparison pair.
 6. Integrate CellViT in PyTorch while preserving its model-native dependencies; keep a native-release reproduction as future work.
-7. Continue the official-checkout analysis for HoVer-Net and Cellpose; StarDist now has a documented reference-aligned PyTorch integration.
+7. Close the documented HoVer-Net reproduction gaps, then continue the official-checkout analysis for Cellpose; StarDist and HoVer-Net now have documented reference-aligned PyTorch integrations.
 8. Define the common result object in code once at least two native instance pipelines have been examined.
 9. Extend resource summaries if runtime, RAM, and GPU measurements are stable enough for thesis-level comparison.
+10. Define the initial task-profile requirement contracts and the evidence required to select a pipeline for each profile.
+11. Distinguish native semantic output from instance-derived semantic output in artifacts, metrics, and release metadata.
+12. Extend release export so a release records its intended task, output contract, supporting benchmark evidence, and limitations.
+13. When a newly integrated model introduces a reusable inference operation, add it to the relevant component registry instead of retaining a model-name branch; `center_valid` tiling is the first concrete example.

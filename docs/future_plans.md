@@ -41,28 +41,46 @@ The thesis must include the tests and experiments needed to make the comparison 
 - multiple random seeds where the available compute budget makes this realistic;
 - documentation of deviations from reference-aligned configurations.
 
-The benchmark should answer five main questions:
+The benchmark should answer six main questions:
 
 1. How do the model families perform under a shared protocol?
 2. How stable are they across datasets and repeated runs?
 3. How sensitive are they to compatible pipeline components and configuration choices?
 4. Which components can be combined meaningfully without breaking model-native assumptions?
 5. What accuracy, resource, and implementation-complexity trade-offs do they offer?
+6. Which validated pipeline best satisfies each explicitly defined task profile?
 
-### Custom pipeline
+### Task-specific pipelines and releases
 
-The six-model study must lead to a custom pipeline rather than ending with a ranking table. The design should be derived from measured strengths and weaknesses and may combine compatible preprocessing, model, loss, decoder, or postprocessing ideas. It must be implemented, tested, and reevaluated under the same benchmark contract so that improvements and regressions can be attributed to documented changes.
+The six-model study must lead to benchmark-supported task-specific pipeline profiles rather than ending with a global ranking table or forcing one artificial universal pipeline. NucleoBench is the independently designed image-processing system; its model integrations and configurable components allow the system to select, validate, and release different pipelines for different requirements.
+
+At minimum, the final study should consider profiles for fast semantic segmentation and instance segmentation. Additional profiles such as accuracy-oriented dense-nuclei segmentation, typed-nuclei segmentation, or cross-dataset generalization should be included only when the available datasets, annotations, compute budget, and evidence make them defensible.
+
+Each retained profile must define:
+
+- the intended task and required semantic, instance, or class-aware output;
+- target data or domain assumptions;
+- accuracy and resource priorities or constraints;
+- the complete selected pipeline configuration;
+- the runs and metrics supporting the selection;
+- known limitations and cases where the profile should not be used;
+- a reproducible inference release.
+
+Compatible preprocessing, model, loss, decoder, or postprocessing modifications may be introduced when they address a concrete profile requirement. Any modified pipeline must be tested and reevaluated under the same benchmark contract. A novel neural architecture or arbitrary hybrid is not mandatory.
 
 ### Supporting work required before the final benchmark
 
 - Complete the dataset inventory for CoNSeP, CPM17, PanNuke, MoNuSeg, MoNuSAC, Lizard, and NuInsSeg, including annotations, splits, physical scale, classes, licenses, and access methods.
 - Define and enforce the common result contract for semantic masks, instance masks, optional class maps, and metadata.
+- Distinguish native semantic predictions from semantic masks derived after instance reconstruction.
 - Support dictionary or branch-based outputs, model-specific training targets, and branch-specific losses where required.
 - Establish a postprocessing and parameter-tuning policy that avoids test-set leakage.
 - Add derived detection precision, recall, and F1 if required by the final analyses.
 - Reevaluate relevant older runs when their artifacts lack the current metric set.
 - Record MPP or magnification differences and decide whether physical-scale normalization is needed.
 - Preserve sufficient configuration, manifest, version, checkpoint, metric, resource, and comparison metadata for later interpretation.
+- Define task-profile manifests and extend release metadata with intended use, output contract, supporting evidence, and limitations.
+- Measure model-forward, postprocessing, and end-to-end inference time separately where the pipeline permits it.
 
 ## Deferred research extensions
 
@@ -104,7 +122,7 @@ Additional studies may include:
 - broader cross-dataset training and external validation;
 - systematic framework-sensitivity experiments;
 - larger multi-seed studies with confidence intervals;
-- stain-normalization, augmentation, loss, resolution, tiling, and postprocessing ablations beyond those needed for the custom pipeline;
+- stain-normalization, augmentation, loss, resolution, tiling, and postprocessing ablations beyond those needed for the selected task profiles;
 - ensemble or hybrid inference using multiple models;
 - nucleus classification when dataset labels are sufficiently compatible;
 - WSI-scale inference, stitching, border handling, throughput, and end-to-end latency;
@@ -156,4 +174,4 @@ The final thesis section should be derived from the deferred research and produc
 3. the expected scientific or practical value;
 4. the main implementation or validation risk.
 
-The mandatory six-model benchmark, its tests, and the custom pipeline belong in the methodology, implementation, and results chapters. They must not be presented as future work merely because they were unfinished at an intermediate development stage.
+The mandatory six-model benchmark, its tests, and the benchmark-supported task-specific pipeline and release profiles belong in the methodology, implementation, and results chapters. They must not be presented as future work merely because they were unfinished at an intermediate development stage.

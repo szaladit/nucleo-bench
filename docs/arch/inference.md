@@ -43,7 +43,12 @@ The tool loads the saved run config and checkpoint, then uses the run `summary.j
 
 The input image is converted to RGB and normalized with the same model input adapter used by training and evaluation.
 
-If the saved run config has tiling enabled, inference uses tiled prediction with the saved `tile_size` and `tile_stride`. Overlapping tile probabilities are averaged back into one full-size probability map. If tiling is disabled, the image is padded to the model downsampling factor and cropped back after prediction.
+If the saved run config has tiling enabled, inference resolves the saved `tiling_strategy` through the shared registry in `pipeline/tiling.py`. The initial strategies are:
+
+- `overlap_average`: the established path for models whose decoded output has the same spatial size as the input tile; overlapping complete outputs are averaged;
+- `center_valid`: reflect-pads the source image to a regular stride-aligned output grid, runs a larger input tile and stitches only the smaller valid decoded center described by `tile_output_size`; the assembled map is cropped back to the source image size.
+
+Both strategies use the saved `tile_size`, `tile_stride`, and `tile_padding_mode`. The registry validates output geometry and rejects strides that would leave gaps. `center_valid` deliberately keeps only the official-style `pad_to_stride` grid policy; it does not move the last tile to the image edge. The strategy is independent of model names, so another cropped-output architecture can reuse it by declaring compatible geometry in its configuration. If tiling is disabled, the image is padded to the model downsampling factor and cropped back after prediction. Disabling tiling is rejected for `center_valid`, because one decoded tile does not cover the complete input boundary.
 
 ## Postprocessing
 
@@ -120,6 +125,20 @@ Without an explicit output directory, release predictions are stored under
 `generated_files/predictions/Prediction_<timestamp>` inside the release folder.
 
 This is lighter than Docker, but it still requires a compatible Python environment and PyTorch installation on the target machine.
+
+## Task-Oriented Release Direction
+
+The current exporter packages a selected saved run. The target design extends this with an explicit task-profile manifest so releases are identified by intended use rather than model name alone. Planned profile metadata includes:
+
+- profile ID and intended segmentation task;
+- required semantic, instance, and optional class-aware outputs;
+- model and run provenance;
+- target-domain assumptions and input constraints;
+- selected decoding and postprocessing path;
+- accuracy and resource evidence supporting the selection;
+- known limitations and unsupported uses.
+
+For models with both a nuclei-probability branch and native instance reconstruction, a semantic release may omit instance postprocessing. This can reduce end-to-end latency, but the release metadata must not claim reduced model-forward cost unless the exported model itself has been changed and separately benchmarked. Semantic masks derived directly from a native branch and masks derived as `instance_mask > 0` must be labeled separately.
 
 ## Related Documents
 

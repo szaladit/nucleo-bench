@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "nucleobench-cellpose-v3-reference-aligned-v1",
+  "display_name": "NucleoBench Cellpose v3 reference-aligned",
+  "model": "cellpose",
+  "fidelity": "reference_aligned",
+  "reference": {
+    "paper": "Cellpose: a generalist algorithm for cellular segmentation",
+    "repository": "https://github.com/MouseLand/cellpose",
+    "release": "v3.1.1.3 (commit e6eec1537501436c48a2c75d23f2aa61f8d715fd)",
+    "license": "BSD-3-Clause",
+    "official_framework": "PyTorch",
+    "notes": "Preserves classic CPnet, diffusion-flow targets, scaled flow MSE, cell-probability BCE and flow-dynamics reconstruction. This preset trains directly on three-channel RGB histology images; official pretrained CPnet models normally require a two-channel Cellpose input adapter. NucleoBench optimization, augmentation, diameter rescaling and checkpoint parity remain to be validated."
+  },
+  "config": {
+    "model": "cellpose",
+    "in_channels": 3,
+    "cellpose_base_channels": 32,
+    "cellpose_style_enabled": true,
+    "cellpose_mean_diameter": 30.0,
+    "cellpose_flow_loss_weight": 0.5,
+    "cellpose_probability_loss_weight": 1.0,
+    "cellpose_flow_threshold": 0.4,
+    "cellpose_dynamics_iterations": 200,
+    "cellpose_min_size": 15,
+    "cellpose_max_size_fraction": 0.4,
+    "epochs": 100,
+    "train_batch_size": 8,
+    "learning_rate": 0.001,
+    "use_tiling": true,
+    "tiling_strategy": "overlap_average",
+    "tile_size": 256,
+    "tile_stride": 224,
+    "tile_output_size": 256,
+    "tile_padding_mode": "constant",
+    "postprocessing": "cellpose"
+  }
+}

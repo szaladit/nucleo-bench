@@ -56,6 +56,10 @@ def predict_full_image(model, image, device, model_or_config):
             decoded.hover_map[:height, :width]
             if decoded.hover_map is not None else None
         ),
+        flow_map=(
+            decoded.flow_map[:height, :width]
+            if decoded.flow_map is not None else None
+        ),
         metadata=dict(decoded.metadata),
     )
 
@@ -70,6 +74,7 @@ def predict_tiled_image(model, image, device, model_or_config, tile_size, stride
     distance_sum = None
     radial_sum = None
     hover_sum = None
+    flow_sum = None
     coords = plan.coordinates(working_image.shape)
     for start in range(0, len(coords), batch_size):
         batch_coords = coords[start:start + batch_size]
@@ -91,6 +96,8 @@ def predict_tiled_image(model, image, device, model_or_config, tile_size, stride
             )
         if decoded_batch[0].hover_map is not None and hover_sum is None:
             hover_sum = np.zeros((height, width, 2), dtype=np.float32)
+        if decoded_batch[0].flow_map is not None and flow_sum is None:
+            flow_sum = np.zeros((height, width, 2), dtype=np.float32)
         for batch_index, coord in enumerate(batch_coords):
             y, x, tile_height, tile_width = coord
             decoded_height, decoded_width = decoded_batch[batch_index].probability_map.shape
@@ -114,6 +121,10 @@ def predict_tiled_image(model, image, device, model_or_config, tile_size, stride
                 hover_sum[y:y + target_height, x:x + target_width] += (
                     decoded_batch[batch_index].hover_map[:target_height, :target_width]
                 )
+            if flow_sum is not None:
+                flow_sum[y:y + target_height, x:x + target_width] += (
+                    decoded_batch[batch_index].flow_map[:target_height, :target_width]
+                )
     weight_sum = np.maximum(weight_sum, 1.0)
     return DecodedPredictionArtifact(
         index=0,
@@ -124,6 +135,9 @@ def predict_tiled_image(model, image, device, model_or_config, tile_size, stride
         ),
         hover_map=(
             hover_sum / weight_sum[..., None] if hover_sum is not None else None
+        ),
+        flow_map=(
+            flow_sum / weight_sum[..., None] if flow_sum is not None else None
         ),
     )
 

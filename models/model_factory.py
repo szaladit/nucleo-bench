@@ -1,6 +1,7 @@
 from dataclasses import asdict, dataclass
 
 from models.distancemap_unet import DistanceMapUNet
+from models.cellpose import CellposeCPNet
 from models.hovernet import HoVerNet
 from models.stardist import StarDist2D
 from models.unet import UNet
@@ -12,6 +13,7 @@ class ModelCapabilities:
     provides_distance_map: bool = False
     provides_star_distances: bool = False
     provides_hover_map: bool = False
+    provides_flow_map: bool = False
     output_kind: str = "semantic_logits"
 
 
@@ -48,6 +50,116 @@ class ModelDefinition:
 
 
 MODEL_REGISTRY = {
+    "cellpose": ModelDefinition(
+        name="cellpose",
+        display_name="Cellpose v3 CPnet",
+        model_class=CellposeCPNet,
+        decoder_name="cellpose",
+        target_builder_name="cellpose_diffusion_flows",
+        loss_name="cellpose_scaled_flow_mse_plus_cellprob_bce",
+        constructor_keys=(
+            "in_channels",
+            "cellpose_base_channels",
+            "cellpose_style_enabled",
+            "cellpose_mean_diameter",
+        ),
+        config_fields=(
+            ModelConfigField(
+                key="in_channels",
+                label="Input channels",
+                value_type="integer",
+                default=3,
+                minimum=1,
+                maximum=3,
+                step=1,
+                description="Official pretrained CPnet checkpoints normally use two selected channels; the NucleoBench RGB training preset uses three.",
+            ),
+            ModelConfigField(
+                key="cellpose_base_channels",
+                label="CPnet base channels",
+                value_type="integer",
+                default=32,
+                minimum=8,
+                maximum=128,
+                step=8,
+                description="Official CPnet uses 32, 64, 128 and 256 feature channels.",
+            ),
+            ModelConfigField(
+                key="cellpose_style_enabled",
+                label="Use style vector",
+                value_type="boolean",
+                default=True,
+                description="Inject the normalized global CPnet style vector into decoder blocks.",
+            ),
+            ModelConfigField(
+                key="cellpose_mean_diameter",
+                label="Mean object diameter",
+                value_type="float",
+                default=30.0,
+                minimum=1.0,
+                maximum=1000.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellpose_flow_loss_weight",
+                label="Flow MSE weight",
+                value_type="float",
+                default=0.5,
+                minimum=0.0,
+                align_editor_left=True,
+                description="Official loss divides the MSE of 5x-scaled flows by two.",
+            ),
+            ModelConfigField(
+                key="cellpose_probability_loss_weight",
+                label="Cell probability BCE weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellpose_flow_threshold",
+                label="Flow consistency threshold",
+                value_type="float",
+                default=0.4,
+                minimum=0.0,
+                maximum=10.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellpose_dynamics_iterations",
+                label="Flow dynamics iterations",
+                value_type="integer",
+                default=200,
+                minimum=1,
+                maximum=5000,
+                step=10,
+            ),
+            ModelConfigField(
+                key="cellpose_min_size",
+                label="Minimum predicted instance size",
+                value_type="integer",
+                default=15,
+                minimum=0,
+                maximum=100000,
+                step=1,
+            ),
+            ModelConfigField(
+                key="cellpose_max_size_fraction",
+                label="Maximum instance fraction",
+                value_type="float",
+                default=0.4,
+                minimum=0.0,
+                maximum=1.0,
+                align_editor_left=True,
+            ),
+        ),
+        capabilities=ModelCapabilities(
+            requires_instance_targets=True,
+            provides_flow_map=True,
+            output_kind="cell_probability_logits_and_yx_flow_map",
+        ),
+    ),
     "hovernet": ModelDefinition(
         name="hovernet",
         display_name="HoVer-Net",

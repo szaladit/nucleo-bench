@@ -357,7 +357,7 @@ The release layer should bind a validated run to a task profile. At minimum it s
 4. Add derived detection precision, recall, and F1 if they are useful for interpretation.
 5. Keep U-Net and DistanceMap U-Net as the first controlled comparison pair.
 6. Integrate CellViT in PyTorch while preserving its model-native dependencies; keep a native-release reproduction as future work.
-7. Close the documented HoVer-Net reproduction gaps, then continue the official-checkout analysis for Cellpose; StarDist and HoVer-Net now have documented reference-aligned PyTorch integrations.
+7. Close the documented HoVer-Net and Cellpose v3 reproduction gaps after the six-model integration phase; StarDist, HoVer-Net and Cellpose now have documented reference-aligned PyTorch integrations.
 8. Define the common result object in code once at least two native instance pipelines have been examined.
 9. Extend resource summaries if runtime, RAM, and GPU measurements are stable enough for thesis-level comparison.
 10. Define the initial task-profile requirement contracts and the evidence required to select a pipeline for each profile.

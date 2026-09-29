@@ -31,6 +31,9 @@ def save_prediction_outputs(output_dir, stem, image, decoded, segmentation, meta
     if decoded.hover_map is not None:
         output_paths["horizontal_map"] = output_dir / "horizontal_maps" / f"{stem}.png"
         output_paths["vertical_map"] = output_dir / "vertical_maps" / f"{stem}.png"
+    if decoded.flow_map is not None:
+        output_paths["flow_y_map"] = output_dir / "flow_y_maps" / f"{stem}.png"
+        output_paths["flow_x_map"] = output_dir / "flow_x_maps" / f"{stem}.png"
     for path in output_paths.values():
         os.makedirs(path.parent, exist_ok=True)
 
@@ -49,6 +52,15 @@ def save_prediction_outputs(output_dir, stem, image, decoded, segmentation, meta
         save_scalar_map(
             (decoded.hover_map[..., 1] + 1.0) / 2.0,
             output_paths["vertical_map"],
+        )
+    if decoded.flow_map is not None:
+        save_scalar_map(
+            np.clip(decoded.flow_map[..., 0] / 10.0 + 0.5, 0.0, 1.0),
+            output_paths["flow_y_map"],
+        )
+        save_scalar_map(
+            np.clip(decoded.flow_map[..., 1] / 10.0 + 0.5, 0.0, 1.0),
+            output_paths["flow_x_map"],
         )
     Image.fromarray(colorize_instance_mask(segmentation.instance_mask)).save(output_paths["instance_preview"])
 

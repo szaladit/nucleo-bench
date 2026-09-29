@@ -62,6 +62,12 @@ class TrainingService:
                 hovernet_hv_mse_weight=self.config.get("hovernet_hv_mse_weight", 1.0),
                 hovernet_hv_msge_weight=self.config.get("hovernet_hv_msge_weight", 1.0),
                 hovernet_target_min_size=self.config.get("hovernet_target_min_size", 30),
+                cellpose_flow_loss_weight=self.config.get(
+                    "cellpose_flow_loss_weight", 0.5
+                ),
+                cellpose_probability_loss_weight=self.config.get(
+                    "cellpose_probability_loss_weight", 1.0
+                ),
             ))
 
         print()

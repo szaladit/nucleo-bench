@@ -129,8 +129,8 @@ ScrollView {
             type: "Generalist cell and nucleus segmentation",
             framework: "PyTorch upstream implementation",
             color: Theme.red,
-            description: "Cellpose is an actively evolving generalist segmentation project with model-specific flow representations and instance reconstruction. The current upstream repository also contains newer Cellpose-SAM-era functionality, so the thesis integration must pin and document the exact release that represents the selected Cellpose baseline.",
-            thesisRole: "Extract the selected release's flow targets, loss, reconstruction algorithm, normalization, and inference configuration without silently mixing model generations.",
+            description: "The benchmark pins Cellpose v3.1.1.3 as the classic CPnet generation: a residual encoder-decoder predicts cell probability and a learned Y/X vector field, which flow dynamics converts into instances. Newer Cellpose-SAM models remain a separate future subject.",
+            thesisRole: "Represent learned vector-field instance segmentation while preserving the selected release's flow targets, loss and reconstruction without mixing model generations.",
             sourceLayout: "external/model_repositories/cellpose",
             links: [{ label: "Open official Cellpose repository", url: "https://github.com/MouseLand/cellpose" }]
         },

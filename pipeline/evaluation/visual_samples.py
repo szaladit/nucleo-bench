@@ -78,6 +78,9 @@ def save_selected_visuals(
             hover_map = output_adapter.get_hover_map(model_output)
             if hover_map is not None:
                 outputs["hover_map"] = hover_map.cpu().numpy()[0]
+            flow_map = output_adapter.get_flow_map(model_output)
+            if flow_map is not None:
+                outputs["flow_map"] = flow_map.cpu().numpy()[0]
             decoded = create_decoder(config).decode(
                 RawPredictionArtifact(index=selection["index"], outputs=outputs)
             )

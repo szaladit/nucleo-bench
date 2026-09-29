@@ -18,7 +18,7 @@ CONFIG = {
 
     # training settings
     # model
-    "model": "distancemap_unet",  # Selects the model architecture. Available: distancemap_unet, hovernet, stardist, unet.
+    "model": "distancemap_unet",  # Selects the model architecture. Available: cellpose, distancemap_unet, hovernet, stardist, unet.
     "in_channels": 3,  # Number of input image channels. RGB histology images use 3 channels.
     "out_channels": 1,  # Number of output channels produced by the model. A single channel is used for binary nucleus segmentation.
     "distance_loss_weight": 1.0,  # Weight of the auxiliary distance-map MSE loss used by distancemap_unet.

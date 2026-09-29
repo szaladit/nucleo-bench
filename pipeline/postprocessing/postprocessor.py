@@ -9,6 +9,7 @@ from config.sys_config import (
 from pipeline.contracts import PredictionRecord, SegmentationArtifact
 from pipeline.postprocessing.instance_extraction import probability_to_instances
 from pipeline.postprocessing.hovernet import hovernet_to_instances
+from pipeline.postprocessing.cellpose import cellpose_to_instances
 from pipeline.postprocessing.thresholding import probability_to_binary_mask
 from pipeline.postprocessing.stardist import stardist_to_instances
 
@@ -103,6 +104,26 @@ class HoVerNetPostprocessor(Postprocessor):
         )
 
 
+class CellposePostprocessor(Postprocessor):
+    def process(self, record, threshold, config, include_instances=True):
+        if record.flow_map is None:
+            raise ValueError("Cellpose postprocessing requires Y/X flow predictions.")
+        instance_mask = cellpose_to_instances(
+            record.probability_map,
+            record.flow_map,
+            cell_probability_threshold=threshold,
+            flow_threshold=float(config.get("cellpose_flow_threshold", 0.4)),
+            iterations=int(config.get("cellpose_dynamics_iterations", 200)),
+            min_size=int(config.get("cellpose_min_size", 15)),
+            max_size_fraction=float(config.get("cellpose_max_size_fraction", 0.4)),
+        )
+        semantic_mask = (instance_mask > 0).astype("uint8")
+        return PostprocessedPrediction(
+            semantic_mask,
+            instance_mask if include_instances else None,
+        )
+
+
 POSTPROCESSOR_REGISTRY = {
     "connected_components": ConnectedComponentsPostprocessor(
         name="connected_components",
@@ -119,6 +140,10 @@ POSTPROCESSOR_REGISTRY = {
     "hovernet": HoVerNetPostprocessor(
         name="hovernet",
         code=POSTPROCESSING_CODE_BY_NAME["hovernet"],
+    ),
+    "cellpose": CellposePostprocessor(
+        name="cellpose",
+        code=POSTPROCESSING_CODE_BY_NAME["cellpose"],
     ),
 }
 

@@ -9,6 +9,7 @@ from torch.utils.data import DataLoader
 
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from pipeline.training.hovernet_targets import build_hovernet_targets
+from pipeline.training.cellpose_targets import build_cellpose_targets
 from pipeline.training.stardist_targets import build_stardist_targets
 from utils.csv_logging import append_train_metric_rows
 from utils.progress import format_elapsed, print_progress
@@ -150,6 +151,22 @@ def _compute_hovernet_loss(
     )
 
 
+def _compute_cellpose_loss(
+    prediction,
+    target,
+    instance_masks,
+    flow_loss_weight,
+    probability_loss_weight,
+):
+    probability_target, flow_target = build_cellpose_targets(target, instance_masks)
+    flow_loss = F.mse_loss(prediction["flow_map"], 5.0 * flow_target)
+    probability_loss = F.binary_cross_entropy_with_logits(
+        prediction["nuclei_logits"],
+        probability_target,
+    )
+    return flow_loss_weight * flow_loss + probability_loss_weight * probability_loss
+
+
 def compute_loss(
     pred,
     target,
@@ -163,6 +180,8 @@ def compute_loss(
     hovernet_hv_mse_weight=1.0,
     hovernet_hv_msge_weight=1.0,
     hovernet_target_min_size=30,
+    cellpose_flow_loss_weight=0.5,
+    cellpose_probability_loss_weight=1.0,
 ):
     if isinstance(pred, dict):
         nuclei_logits = pred["nuclei_logits"]
@@ -176,6 +195,14 @@ def compute_loss(
                 hovernet_hv_mse_weight,
                 hovernet_hv_msge_weight,
                 hovernet_target_min_size,
+            )
+        if "flow_map" in pred:
+            return _compute_cellpose_loss(
+                pred,
+                target,
+                instance_masks,
+                cellpose_flow_loss_weight,
+                cellpose_probability_loss_weight,
             )
         if "radial_distances" in pred:
             radial_predictions = pred["radial_distances"]
@@ -276,6 +303,8 @@ def train_one_epoch(
     hovernet_hv_mse_weight=1.0,
     hovernet_hv_msge_weight=1.0,
     hovernet_target_min_size=30,
+    cellpose_flow_loss_weight=0.5,
+    cellpose_probability_loss_weight=1.0,
 ):
     model.train()
 
@@ -317,6 +346,8 @@ def train_one_epoch(
             hovernet_hv_mse_weight=hovernet_hv_mse_weight,
             hovernet_hv_msge_weight=hovernet_hv_msge_weight,
             hovernet_target_min_size=hovernet_target_min_size,
+            cellpose_flow_loss_weight=cellpose_flow_loss_weight,
+            cellpose_probability_loss_weight=cellpose_probability_loss_weight,
         )
 
         optimizer.zero_grad()

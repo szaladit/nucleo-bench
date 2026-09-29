@@ -79,6 +79,17 @@ class GuiTests(unittest.TestCase):
         )
         self.assertEqual(controller.currentConfig["tile_padding_mode"], "constant")
 
+    def test_cellpose_selection_exposes_flow_configuration(self):
+        controller = ConfigController()
+        controller.setStringValue("model", "cellpose")
+
+        self.assertEqual(controller.currentConfig["postprocessing"], "cellpose")
+        self.assertIn("cellpose", controller.availableModels)
+        self.assertIn("cellpose", controller.availablePostprocessors)
+        keys = {field["key"] for field in controller.currentModelFields}
+        self.assertIn("cellpose_flow_threshold", keys)
+        self.assertIn("cellpose_dynamics_iterations", keys)
+
     def test_sleep_policy_guard_restores_original_ac_and_dc_timeouts(self):
         scheme_guid = "381b4222-f694-41f0-9685-ff5bb260df2e"
         commands = []

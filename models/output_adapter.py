@@ -21,5 +21,10 @@ class ModelOutputAdapter:
             return prediction.get("hover_map")
         return None
 
+    def get_flow_map(self, prediction):
+        if isinstance(prediction, dict):
+            return prediction.get("flow_map")
+        return None
+
 
 DEFAULT_OUTPUT_ADAPTER = ModelOutputAdapter()

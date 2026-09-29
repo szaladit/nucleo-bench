@@ -51,6 +51,10 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
     hover_maps = None
     if hover_output is not None:
         hover_maps = hover_output.detach().cpu().numpy()
+    flow_output = output_adapter.get_flow_map(model_output)
+    flow_maps = None
+    if flow_output is not None:
+        flow_maps = flow_output.detach().cpu().numpy()
 
     if indices is None:
         indices = range(len(nuclei))
@@ -63,6 +67,8 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
             outputs["radial_distances"] = np.asarray(radial_distances[batch_index])
         if hover_maps is not None:
             outputs["hover_map"] = np.asarray(hover_maps[batch_index])
+        if flow_maps is not None:
+            outputs["flow_map"] = np.asarray(flow_maps[batch_index])
         artifacts.append(RawPredictionArtifact(index=int(index), outputs=outputs))
     return artifacts
 
@@ -131,6 +137,7 @@ def decode_dataset_predictions(raw_artifacts, dataset, model_or_config):
                 distance_map=decoded.distance_map,
                 star_distances=decoded.star_distances,
                 hover_map=decoded.hover_map,
+                flow_map=decoded.flow_map,
             )
         )
     return records

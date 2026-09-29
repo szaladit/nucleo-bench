@@ -26,8 +26,10 @@ from pipeline.postprocessing.postprocessor import (
     resolve_postprocessing_name,
 )
 from pipeline.postprocessing.hovernet import hovernet_to_instances
+from pipeline.postprocessing.cellpose import cellpose_to_instances
 from pipeline.postprocessing.stardist import stardist_to_instances
 from pipeline.training.hovernet_targets import build_hovernet_targets
+from pipeline.training.cellpose_targets import build_cellpose_targets
 from pipeline.training.stardist_targets import build_stardist_targets
 from pipeline.training.trainer import compute_loss
 from pipeline.runner import PipelineRunner
@@ -107,6 +109,24 @@ class TinyHoVerModel(torch.nn.Module):
         }
 
 
+class TinyCellposeModel(torch.nn.Module):
+    def forward(self, images):
+        batch_size, _, height, width = images.shape
+        flows = torch.empty(
+            (batch_size, 2, height, width),
+            device=images.device,
+        )
+        flows[:, 0] = 5.0
+        flows[:, 1] = -5.0
+        return {
+            "nuclei_logits": torch.zeros(
+                (batch_size, 1, height, width),
+                device=images.device,
+            ),
+            "flow_map": flows,
+        }
+
+
 class TinyCenterValidModel(torch.nn.Module):
     def forward(self, images):
         batch_size = images.shape[0]
@@ -146,6 +166,20 @@ def build_config(model="unet"):
 
 
 class PipelineComponentTests(unittest.TestCase):
+    def test_cellpose_reference_preset_pins_classic_cpnet(self):
+        preset_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "config",
+            "benchmark_presets",
+            "cellpose_v3_reference_aligned.json",
+        )
+        preset = load_benchmark_preset(preset_path)
+
+        self.assertEqual(preset.model, "cellpose")
+        self.assertEqual(preset.config["cellpose_base_channels"], 32)
+        self.assertEqual(preset.config["cellpose_flow_loss_weight"], 0.5)
+        self.assertEqual(preset.config["postprocessing"], "cellpose")
+
     def test_stardist_reference_preset_uses_reference_training_schedule(self):
         preset_path = os.path.join(
             os.path.dirname(os.path.dirname(__file__)),
@@ -199,6 +233,11 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertTrue(hovernet.capabilities.provides_hover_map)
         self.assertEqual(hovernet.decoder_name, "hovernet")
         self.assertEqual(hovernet.target_builder_name, "hovernet_np_hv")
+        cellpose = get_model_definition("cellpose")
+        self.assertTrue(cellpose.capabilities.requires_instance_targets)
+        self.assertTrue(cellpose.capabilities.provides_flow_map)
+        self.assertEqual(cellpose.decoder_name, "cellpose")
+        self.assertEqual(cellpose.target_builder_name, "cellpose_diffusion_flows")
 
     def test_model_definition_declares_native_bundle_and_gui_schema(self):
         definition = get_model_definition("distancemap_unet")
@@ -216,6 +255,73 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertEqual(create_decoder("distancemap_unet").name, "distance_unet")
         self.assertEqual(create_decoder("stardist").name, "stardist")
         self.assertEqual(create_decoder("hovernet").name, "hovernet")
+        self.assertEqual(create_decoder("cellpose").name, "cellpose")
+
+    def test_cellpose_model_targets_loss_decoder_and_dynamics(self):
+        model = create_model({
+            "model": "cellpose",
+            "cellpose_base_channels": 8,
+        })
+        images = torch.randn(1, 3, 32, 32)
+        instances = torch.zeros(1, 1, 32, 32)
+        instances[:, :, 4:12, 4:12] = 1
+        instances[:, :, 19:28, 19:28] = 2
+        target = (instances > 0).float()
+        probability_target, flow_target = build_cellpose_targets(target, instances)
+        prediction = model(images)
+
+        self.assertEqual(tuple(prediction["nuclei_logits"].shape), (1, 1, 32, 32))
+        self.assertEqual(tuple(prediction["flow_map"].shape), (1, 2, 32, 32))
+        self.assertEqual(tuple(probability_target.shape), (1, 1, 32, 32))
+        self.assertEqual(tuple(flow_target.shape), (1, 2, 32, 32))
+        self.assertLessEqual(float(flow_target.abs().max()), 1.0)
+        loss = compute_loss(prediction, target, instance_masks=instances)
+        self.assertTrue(torch.isfinite(loss))
+        loss.backward()
+
+        artifact = RawPredictionArtifact(
+            index=0,
+            outputs={
+                "nuclei_logits": np.where(
+                    probability_target[0, 0].numpy() > 0,
+                    10.0,
+                    -10.0,
+                ),
+                "flow_map": (5.0 * flow_target[0]).numpy(),
+            },
+        )
+        decoded = create_decoder("cellpose").decode(artifact)
+        self.assertEqual(decoded.flow_map.shape, (32, 32, 2))
+        labels = cellpose_to_instances(
+            decoded.probability_map,
+            decoded.flow_map,
+            cell_probability_threshold=0.5,
+            flow_threshold=0.0,
+            iterations=100,
+            min_size=4,
+        )
+        self.assertEqual(int(labels.max()), 2)
+
+    def test_cellpose_flow_survives_tiled_inference(self):
+        image = np.zeros((9, 11, 3), dtype=np.uint8)
+        decoded = predict_tiled_image(
+            TinyCellposeModel(),
+            image,
+            torch.device("cpu"),
+            {
+                "model": "cellpose",
+                "tiling_strategy": "overlap_average",
+            },
+            tile_size=8,
+            stride=6,
+            batch_size=2,
+        )
+
+        self.assertEqual(decoded.probability_map.shape, (9, 11))
+        self.assertEqual(decoded.flow_map.shape, (9, 11, 2))
+        np.testing.assert_allclose(decoded.probability_map, 0.5)
+        np.testing.assert_allclose(decoded.flow_map[..., 0], 5.0)
+        np.testing.assert_allclose(decoded.flow_map[..., 1], -5.0)
 
     def test_hovernet_model_preserves_official_fast_output_geometry(self):
         model = create_model({
@@ -454,12 +560,13 @@ class PipelineComponentTests(unittest.TestCase):
     def test_postprocessing_registry_and_legacy_defaults(self):
         self.assertEqual(
             get_available_postprocessor_names(),
-            ["connected_components", "hovernet", "stardist", "watershed"],
+            ["cellpose", "connected_components", "hovernet", "stardist", "watershed"],
         )
         self.assertEqual(resolve_postprocessing_name({"model": "unet"}), "connected_components")
         self.assertEqual(resolve_postprocessing_name({"model": "distancemap_unet"}), "watershed")
         self.assertEqual(resolve_postprocessing_name({"model": "stardist"}), "stardist")
         self.assertEqual(resolve_postprocessing_name({"model": "hovernet"}), "hovernet")
+        self.assertEqual(resolve_postprocessing_name({"model": "cellpose"}), "cellpose")
         self.assertEqual(
             resolve_postprocessing_name({"model": "unet", "postprocessing": "watershed"}),
             "watershed",

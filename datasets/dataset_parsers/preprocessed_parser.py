@@ -10,6 +10,7 @@ class PreprocessedParser:
         self.image_dir = os.path.join(root, "images")
         self.mask_dir = os.path.join(root, "masks")
         self.instance_mask_dir = os.path.join(root, "instance_masks")
+        self.type_mask_dir = os.path.join(root, "type_masks")
 
         if not os.path.isdir(self.image_dir) or not os.path.isdir(self.mask_dir):
             raise FileNotFoundError(f"Preprocessed dataset not found: {root}")
@@ -66,6 +67,14 @@ class PreprocessedParser:
 
         return np.array(Image.open(mask_path), dtype=np.uint16)
 
+    def load_type_mask(self, idx):
+        if not os.path.isdir(self.type_mask_dir):
+            return None
+        mask_path = os.path.join(self.type_mask_dir, self.images[idx])
+        if not os.path.exists(mask_path):
+            return None
+        return np.array(Image.open(mask_path), dtype=np.uint8)
+
     def get_sample_id(self, idx):
         return os.path.splitext(self.images[idx])[0]
 
@@ -85,5 +94,11 @@ class PreprocessedParser:
                 os.path.join(self.instance_mask_dir, name)
                 for name in self.images
                 if os.path.exists(os.path.join(self.instance_mask_dir, name))
+            )
+        if os.path.isdir(self.type_mask_dir):
+            paths.extend(
+                os.path.join(self.type_mask_dir, name)
+                for name in self.images
+                if os.path.exists(os.path.join(self.type_mask_dir, name))
             )
         return paths

@@ -26,5 +26,10 @@ class ModelOutputAdapter:
             return prediction.get("flow_map")
         return None
 
+    def get_nuclei_type_logits(self, prediction):
+        if isinstance(prediction, dict):
+            return prediction.get("nuclei_type_logits")
+        return None
+
 
 DEFAULT_OUTPUT_ADAPTER = ModelOutputAdapter()

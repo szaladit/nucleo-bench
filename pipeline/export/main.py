@@ -34,6 +34,8 @@ def save_prediction_outputs(output_dir, stem, image, decoded, segmentation, meta
     if decoded.flow_map is not None:
         output_paths["flow_y_map"] = output_dir / "flow_y_maps" / f"{stem}.png"
         output_paths["flow_x_map"] = output_dir / "flow_x_maps" / f"{stem}.png"
+    if decoded.nuclei_type_map is not None:
+        output_paths["nuclei_type_map"] = output_dir / "nuclei_type_maps" / f"{stem}.png"
     for path in output_paths.values():
         os.makedirs(path.parent, exist_ok=True)
 
@@ -62,6 +64,9 @@ def save_prediction_outputs(output_dir, stem, image, decoded, segmentation, meta
             np.clip(decoded.flow_map[..., 1] / 10.0 + 0.5, 0.0, 1.0),
             output_paths["flow_x_map"],
         )
+    if decoded.nuclei_type_map is not None:
+        type_ids = np.argmax(decoded.nuclei_type_map, axis=-1).astype(np.uint8)
+        Image.fromarray(type_ids).save(output_paths["nuclei_type_map"])
     Image.fromarray(colorize_instance_mask(segmentation.instance_mask)).save(output_paths["instance_preview"])
 
     output_metadata = dict(metadata)

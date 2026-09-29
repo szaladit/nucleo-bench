@@ -55,6 +55,10 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
     flow_maps = None
     if flow_output is not None:
         flow_maps = flow_output.detach().cpu().numpy()
+    type_output = output_adapter.get_nuclei_type_logits(model_output)
+    type_logits = None
+    if type_output is not None:
+        type_logits = type_output.detach().cpu().numpy()
 
     if indices is None:
         indices = range(len(nuclei))
@@ -69,6 +73,8 @@ def run_batch_inference(model, images, device, indices=None, output_adapter=DEFA
             outputs["hover_map"] = np.asarray(hover_maps[batch_index])
         if flow_maps is not None:
             outputs["flow_map"] = np.asarray(flow_maps[batch_index])
+        if type_logits is not None:
+            outputs["nuclei_type_logits"] = np.asarray(type_logits[batch_index])
         artifacts.append(RawPredictionArtifact(index=int(index), outputs=outputs))
     return artifacts
 
@@ -138,6 +144,7 @@ def decode_dataset_predictions(raw_artifacts, dataset, model_or_config):
                 star_distances=decoded.star_distances,
                 hover_map=decoded.hover_map,
                 flow_map=decoded.flow_map,
+                nuclei_type_map=decoded.nuclei_type_map,
             )
         )
     return records

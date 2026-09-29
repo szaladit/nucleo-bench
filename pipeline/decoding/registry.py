@@ -1,5 +1,6 @@
 from pipeline.decoding.distance_unet import DistanceUNetDecoder
 from pipeline.decoding.cellpose import CellposeDecoder
+from pipeline.decoding.cellvit import CellViTDecoder
 from pipeline.decoding.hovernet import HoVerNetDecoder
 from pipeline.decoding.stardist import StarDistDecoder
 from pipeline.decoding.unet import UNetDecoder
@@ -8,6 +9,7 @@ from pipeline.decoding.unet import UNetDecoder
 DECODER_REGISTRY = {
     "unet": UNetDecoder,
     "cellpose": CellposeDecoder,
+    "cellvit": CellViTDecoder,
     "distance_unet": DistanceUNetDecoder,
     "hovernet": HoVerNetDecoder,
     "stardist": StarDistDecoder,

@@ -15,7 +15,7 @@ Complete the integration of all six selected model families in the shared PyTorc
 3. StarDist (reference-aligned PyTorch integration implemented; native TensorFlow reproduction remains optional);
 4. HoVer-Net (reference-aligned PyTorch integration implemented; reproduction validation remains);
 5. Cellpose v3 (reference-aligned PyTorch integration implemented; native-pipeline validation remains);
-6. CellViT.
+6. CellViT-256 HV (reference-aligned PyTorch integration implemented; typed-label and checkpoint validation remain).
 
 Each integration must preserve the model-native bundle where it defines the method:
 

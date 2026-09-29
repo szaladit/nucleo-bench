@@ -124,6 +124,25 @@ class CellposePostprocessor(Postprocessor):
         )
 
 
+class CellViTPostprocessor(Postprocessor):
+    def process(self, record, threshold, config, include_instances=True):
+        if record.hover_map is None:
+            raise ValueError("CellViT postprocessing requires horizontal/vertical maps.")
+        instance_mask = hovernet_to_instances(
+            record.probability_map,
+            record.hover_map,
+            probability_threshold=threshold,
+            marker_threshold=float(config.get("cellvit_marker_threshold", 0.4)),
+            min_size=int(config.get("cellvit_min_size", 10)),
+            sobel_kernel_size=int(config.get("cellvit_sobel_kernel_size", 21)),
+        )
+        semantic_mask = (instance_mask > 0).astype("uint8")
+        return PostprocessedPrediction(
+            semantic_mask,
+            instance_mask if include_instances else None,
+        )
+
+
 POSTPROCESSOR_REGISTRY = {
     "connected_components": ConnectedComponentsPostprocessor(
         name="connected_components",
@@ -144,6 +163,10 @@ POSTPROCESSOR_REGISTRY = {
     "cellpose": CellposePostprocessor(
         name="cellpose",
         code=POSTPROCESSING_CODE_BY_NAME["cellpose"],
+    ),
+    "cellvit": CellViTPostprocessor(
+        name="cellvit",
+        code=POSTPROCESSING_CODE_BY_NAME["cellvit"],
     ),
 }
 

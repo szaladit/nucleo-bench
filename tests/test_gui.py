@@ -90,6 +90,18 @@ class GuiTests(unittest.TestCase):
         self.assertIn("cellpose_flow_threshold", keys)
         self.assertIn("cellpose_dynamics_iterations", keys)
 
+    def test_cellvit_selection_exposes_transformer_and_hv_configuration(self):
+        controller = ConfigController()
+        controller.setStringValue("model", "cellvit")
+
+        self.assertEqual(controller.currentConfig["postprocessing"], "cellvit")
+        self.assertIn("cellvit", controller.availableModels)
+        self.assertIn("cellvit", controller.availablePostprocessors)
+        keys = {field["key"] for field in controller.currentModelFields}
+        self.assertIn("cellvit_embed_dim", keys)
+        self.assertIn("cellvit_depth", keys)
+        self.assertIn("cellvit_marker_threshold", keys)
+
     def test_sleep_policy_guard_restores_original_ac_and_dc_timeouts(self):
         scheme_guid = "381b4222-f694-41f0-9685-ff5bb260df2e"
         commands = []

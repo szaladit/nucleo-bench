@@ -97,13 +97,14 @@ graph TB
 
 ## Current Baseline Level
 
-The current framework supports five local model baselines:
+The current framework supports six local model baselines:
 
 - `unet`: semantic U-Net, typically paired with connected-component instance extraction;
 - `distancemap_unet`: U-Net-style model with semantic and distance-map branches, typically paired with watershed;
 - `stardist`: instance-aware U-Net with object-probability and radial-distance branches, paired with polygon NMS;
 - `hovernet`: reference-aligned NP/HV model, paired with HV-guided watershed and center-valid tiling;
-- `cellpose`: reference-aligned classic CPnet with cell-probability and Y/X flow branches, paired with flow-dynamics instance reconstruction.
+- `cellpose`: reference-aligned classic CPnet with cell-probability and Y/X flow branches, paired with flow-dynamics instance reconstruction;
+- `cellvit`: reference-aligned CellViT-256 with a transformer encoder, shared decoder, binary nuclei, HV and optional type heads, paired with HV-guided watershed.
 
 These are defaults rather than hard-coded pairs: postprocessing and tiling strategy are independent saved pipeline components. Models may still declare geometry constraints that reject incompatible combinations.
 

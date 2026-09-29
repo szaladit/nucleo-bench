@@ -32,6 +32,13 @@ def _save_instance_mask(path, mask):
     Image.fromarray(mask.astype(np.uint16)).save(path)
 
 
+def _save_type_mask(path, mask):
+    mask = np.asarray(mask)
+    if np.max(mask) > np.iinfo(np.uint8).max:
+        raise ValueError(f"Type mask has labels larger than uint8 can store: {path}")
+    Image.fromarray(mask.astype(np.uint8)).save(path)
+
+
 def _clear_png_files(*directories):
     for directory in directories:
         if not os.path.isdir(directory):
@@ -51,6 +58,7 @@ def remove_empty_annotation_samples(output_dir):
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
     instance_mask_dir = os.path.join(output_dir, "instance_masks")
+    type_mask_dir = os.path.join(output_dir, "type_masks")
 
     if not os.path.isdir(image_dir) or not os.path.isdir(mask_dir):
         return 0
@@ -89,6 +97,9 @@ def remove_empty_annotation_samples(output_dir):
         instance_mask_path = os.path.join(instance_mask_dir, filename)
         if os.path.exists(instance_mask_path):
             os.remove(instance_mask_path)
+        type_mask_path = os.path.join(type_mask_dir, filename)
+        if os.path.exists(type_mask_path):
+            os.remove(type_mask_path)
         removed_count += 1
         print_progress(
             index,
@@ -136,10 +147,22 @@ def dataset_has_instance_masks(dataset):
     return False
 
 
-def validate_preprocessed_file_sets(output_dir, expect_instance_masks=False):
+def dataset_has_type_masks(dataset):
+    if len(dataset) == 0 or not hasattr(dataset, "load_type_mask"):
+        return False
+    sample_count = min(len(dataset), 16)
+    return any(dataset.load_type_mask(index) is not None for index in range(sample_count))
+
+
+def validate_preprocessed_file_sets(
+    output_dir,
+    expect_instance_masks=False,
+    expect_type_masks=False,
+):
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
     instance_mask_dir = os.path.join(output_dir, "instance_masks")
+    type_mask_dir = os.path.join(output_dir, "type_masks")
 
     if not os.path.isdir(image_dir) or not os.path.isdir(mask_dir):
         raise FileNotFoundError(f"Preprocessed image/mask directories are missing in: {output_dir}")
@@ -193,6 +216,21 @@ def validate_preprocessed_file_sets(output_dir, expect_instance_masks=False):
                 + "; ".join(details)
             )
 
+    if expect_type_masks:
+        if not os.path.isdir(type_mask_dir):
+            raise FileNotFoundError(f"Preprocessed type-mask directory is missing in: {output_dir}")
+        type_mask_names = {
+            filename
+            for filename in os.listdir(type_mask_dir)
+            if filename.endswith(".png")
+        }
+        missing_type_masks = sorted(image_names - type_mask_names)
+        orphan_type_masks = sorted(type_mask_names - image_names)
+        if missing_type_masks or orphan_type_masks:
+            raise FileNotFoundError(
+                f"Preprocessed image/type-mask pairs are inconsistent in {output_dir}."
+            )
+
     return len(image_names)
 
 
@@ -211,6 +249,7 @@ def validate_preprocessed_sample_sizes(output_dir):
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
     instance_mask_dir = os.path.join(output_dir, "instance_masks")
+    type_mask_dir = os.path.join(output_dir, "type_masks")
 
     image_names = sorted([
         filename
@@ -262,6 +301,16 @@ def validate_preprocessed_sample_sizes(output_dir):
                     f"but its instance mask is {_format_image_size(instance_mask_size)}."
                 )
 
+        type_mask_path = os.path.join(type_mask_dir, filename)
+        if os.path.exists(type_mask_path):
+            type_mask_size = _read_png_size(type_mask_dir, filename)
+            if type_mask_size != image_size:
+                raise ValueError(
+                    "Preprocessed image and type-mask sizes do not match in "
+                    f"{output_dir}. {filename} image is {_format_image_size(image_size)}, "
+                    f"but its type mask is {_format_image_size(type_mask_size)}."
+                )
+
         print_progress(
             index,
             total_count,
@@ -284,13 +333,17 @@ def preprocess_dataset(
     image_dir = os.path.join(output_dir, "images")
     mask_dir = os.path.join(output_dir, "masks")
     instance_mask_dir = os.path.join(output_dir, "instance_masks")
+    type_mask_dir = os.path.join(output_dir, "type_masks")
     has_instance_masks = dataset_has_instance_masks(dataset)
+    has_type_masks = dataset_has_type_masks(dataset)
 
     os.makedirs(image_dir, exist_ok=True)
     os.makedirs(mask_dir, exist_ok=True)
     if has_instance_masks:
         os.makedirs(instance_mask_dir, exist_ok=True)
-    _clear_png_files(image_dir, mask_dir, instance_mask_dir)
+    if has_type_masks:
+        os.makedirs(type_mask_dir, exist_ok=True)
+    _clear_png_files(image_dir, mask_dir, instance_mask_dir, type_mask_dir)
 
     total_count = len(dataset) * len(variants)
     processed_count = 0
@@ -302,11 +355,18 @@ def preprocess_dataset(
     for index in range(len(dataset)):
         image, mask = dataset[index]
         instance_mask = None
+        type_mask = None
         if has_instance_masks:
             instance_mask = dataset.load_instance_mask(index)
             if instance_mask is None:
                 raise ValueError(
                     f"Dataset declares instance masks, but sample {index} has no instance annotation."
+                )
+        if has_type_masks:
+            type_mask = dataset.load_type_mask(index)
+            if type_mask is None:
+                raise ValueError(
+                    f"Dataset declares type masks, but sample {index} has no type annotation."
                 )
 
         for variant in variants:
@@ -324,6 +384,10 @@ def preprocess_dataset(
                 instance_mask_path = os.path.join(instance_mask_dir, filename)
                 aug_instance_mask = apply_spatial_variant(instance_mask, variant)
                 _save_instance_mask(instance_mask_path, np.ascontiguousarray(aug_instance_mask))
+            if type_mask is not None:
+                type_mask_path = os.path.join(type_mask_dir, filename)
+                aug_type_mask = apply_spatial_variant(type_mask, variant)
+                _save_type_mask(type_mask_path, np.ascontiguousarray(aug_type_mask))
 
             processed_count += 1
             if resource_monitor is not None:
@@ -344,6 +408,7 @@ def preprocess_dataset(
     sample_count = validate_preprocessed_file_sets(
         output_dir,
         expect_instance_masks=has_instance_masks,
+        expect_type_masks=has_type_masks,
     )
     print(f"Validated preprocessed file pairs: {sample_count}")
     if STRICT_PREPROCESSED_SIZE_VALIDATION:

@@ -28,10 +28,12 @@ from pipeline.postprocessing.postprocessor import (
 from pipeline.postprocessing.hovernet import hovernet_to_instances
 from pipeline.postprocessing.cellpose import cellpose_to_instances
 from pipeline.postprocessing.stardist import stardist_to_instances
+from pipeline.preprocessing.preprocess_dataset import preprocess_dataset
 from pipeline.training.hovernet_targets import build_hovernet_targets
 from pipeline.training.cellpose_targets import build_cellpose_targets
 from pipeline.training.stardist_targets import build_stardist_targets
 from pipeline.training.trainer import compute_loss
+from datasets.dataset_parsers.preprocessed_parser import PreprocessedParser
 from pipeline.runner import PipelineRunner
 from pipeline.tiling import (
     create_tiling_plan,
@@ -82,6 +84,32 @@ class TinyDataset:
 class TinyModel(torch.nn.Module):
     def forward(self, images):
         return (images[:, :1] - 0.5) * 20.0
+
+
+class TinyTypedDataset:
+    has_instance_masks = True
+
+    def __len__(self):
+        return 1
+
+    def __getitem__(self, index):
+        image = np.zeros((16, 16, 3), dtype=np.uint8)
+        mask = np.zeros((16, 16), dtype=np.uint8)
+        mask[2:7, 2:7] = 1
+        mask[9:14, 9:14] = 1
+        return image, mask
+
+    def load_instance_mask(self, index):
+        instances = np.zeros((16, 16), dtype=np.uint16)
+        instances[2:7, 2:7] = 1
+        instances[9:14, 9:14] = 2
+        return instances
+
+    def load_type_mask(self, index):
+        types = np.zeros((16, 16), dtype=np.uint8)
+        types[2:7, 2:7] = 1
+        types[9:14, 9:14] = 2
+        return types
 
 
 class TinyTrainModel(torch.nn.Module):
@@ -166,6 +194,21 @@ def build_config(model="unet"):
 
 
 class PipelineComponentTests(unittest.TestCase):
+    def test_cellvit_reference_preset_pins_vit256_binary_hv_profile(self):
+        preset_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "config",
+            "benchmark_presets",
+            "cellvit_vit256_binary_hv_reference_aligned.json",
+        )
+        preset = load_benchmark_preset(preset_path)
+
+        self.assertEqual(preset.model, "cellvit")
+        self.assertEqual(preset.config["cellvit_embed_dim"], 384)
+        self.assertEqual(preset.config["cellvit_depth"], 12)
+        self.assertEqual(preset.config["cellvit_num_heads"], 6)
+        self.assertEqual(preset.config["postprocessing"], "cellvit")
+
     def test_cellpose_reference_preset_pins_classic_cpnet(self):
         preset_path = os.path.join(
             os.path.dirname(os.path.dirname(__file__)),
@@ -238,6 +281,12 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertTrue(cellpose.capabilities.provides_flow_map)
         self.assertEqual(cellpose.decoder_name, "cellpose")
         self.assertEqual(cellpose.target_builder_name, "cellpose_diffusion_flows")
+        cellvit = get_model_definition("cellvit")
+        self.assertTrue(cellvit.capabilities.requires_instance_targets)
+        self.assertTrue(cellvit.capabilities.provides_hover_map)
+        self.assertTrue(cellvit.capabilities.provides_nuclei_types)
+        self.assertEqual(cellvit.decoder_name, "cellvit")
+        self.assertEqual(cellvit.target_builder_name, "cellvit_instance_hv")
 
     def test_model_definition_declares_native_bundle_and_gui_schema(self):
         definition = get_model_definition("distancemap_unet")
@@ -256,6 +305,123 @@ class PipelineComponentTests(unittest.TestCase):
         self.assertEqual(create_decoder("stardist").name, "stardist")
         self.assertEqual(create_decoder("hovernet").name, "hovernet")
         self.assertEqual(create_decoder("cellpose").name, "cellpose")
+        self.assertEqual(create_decoder("cellvit").name, "cellvit")
+
+    def test_cellvit_model_loss_decoder_and_postprocessing(self):
+        model = create_model({
+            "model": "cellvit",
+            "cellvit_embed_dim": 32,
+            "cellvit_depth": 4,
+            "cellvit_num_heads": 4,
+            "cellvit_num_nuclei_classes": 3,
+            "cellvit_decoder_scale": 0.125,
+            "cellvit_attention_drop_rate": 0.0,
+            "cellvit_drop_path_rate": 0.0,
+        })
+        images = torch.randn(1, 3, 32, 32)
+        instances = torch.zeros(1, 1, 32, 32)
+        instances[:, :, 4:13, 4:13] = 1
+        instances[:, :, 19:28, 19:28] = 2
+        target = (instances > 0).float()
+        prediction = model(images)
+
+        self.assertEqual(tuple(prediction["cellvit_binary_logits"].shape), (1, 2, 32, 32))
+        self.assertEqual(tuple(prediction["nuclei_logits"].shape), (1, 1, 32, 32))
+        self.assertEqual(tuple(prediction["hover_map"].shape), (1, 2, 32, 32))
+        self.assertEqual(tuple(prediction["nuclei_type_logits"].shape), (1, 3, 32, 32))
+        self.assertEqual(tuple(prediction["tissue_logits"].shape), (1, 1))
+        type_masks = torch.zeros(1, 1, 32, 32)
+        type_masks[:, :, 4:13, 4:13] = 1
+        type_masks[:, :, 19:28, 19:28] = 2
+        loss = compute_loss(
+            prediction,
+            target,
+            instance_masks=instances,
+            type_masks=type_masks,
+            cellvit_type_ce_weight=0.5,
+            cellvit_type_dice_weight=0.2,
+        )
+        self.assertTrue(torch.isfinite(loss))
+        loss.backward()
+
+        nuclei_target, hover_target = build_hovernet_targets(
+            target,
+            instances,
+            (32, 32),
+            min_size=0,
+        )
+        foreground = nuclei_target[0].numpy().astype(bool)
+        binary_logits = np.stack([
+            np.where(foreground, -10.0, 10.0),
+            np.where(foreground, 10.0, -10.0),
+        ])
+        type_labels = type_masks[0, 0].numpy().astype(np.int64)
+        type_logits = np.stack([
+            np.where(type_labels == class_id, 10.0, -10.0)
+            for class_id in range(3)
+        ])
+        artifact = RawPredictionArtifact(
+            index=0,
+            outputs={
+                "nuclei_logits": binary_logits[1] - binary_logits[0],
+                "hover_map": hover_target[0].numpy(),
+                "nuclei_type_logits": type_logits,
+            },
+        )
+        decoded = create_decoder("cellvit").decode(artifact)
+        self.assertEqual(decoded.nuclei_type_map.shape, (32, 32, 3))
+        processed = get_postprocessor("cellvit").process(
+            decoded,
+            0.5,
+            {
+                "cellvit_marker_threshold": 0.4,
+                "cellvit_min_size": 3,
+                "cellvit_sobel_kernel_size": 11,
+            },
+        )
+        self.assertEqual(processed.semantic_mask.shape, (32, 32))
+        self.assertGreaterEqual(int(processed.instance_mask.max()), 2)
+
+    def test_cellvit_configuration_rejects_incompatible_transformer_geometry(self):
+        config = {
+            "model": "cellvit",
+            "cellvit_embed_dim": 30,
+            "cellvit_num_heads": 8,
+        }
+        with self.assertRaisesRegex(ValueError, "divisible"):
+            create_model(config)
+
+        config = {
+            "model": "cellvit",
+            "cellvit_depth": 6,
+        }
+        with self.assertRaisesRegex(ValueError, "four skip levels"):
+            create_model(config)
+
+        config = {
+            "model": "cellvit",
+            "tile_size": 250,
+        }
+        with self.assertRaisesRegex(ValueError, "divisible by 16"):
+            create_model(config)
+
+    def test_preprocessing_preserves_optional_nuclei_type_masks(self):
+        with tempfile.TemporaryDirectory() as output_dir:
+            preprocess_dataset(
+                TinyTypedDataset(),
+                output_dir,
+                variants=["original"],
+                show_progress=False,
+            )
+            dataset = PreprocessedParser(output_dir)
+
+            type_mask = dataset.load_type_mask(0)
+            self.assertIsNotNone(type_mask)
+            self.assertEqual(set(np.unique(type_mask)), {0, 1, 2})
+            np.testing.assert_array_equal(
+                type_mask,
+                TinyTypedDataset().load_type_mask(0),
+            )
 
     def test_cellpose_model_targets_loss_decoder_and_dynamics(self):
         model = create_model({
@@ -560,13 +726,14 @@ class PipelineComponentTests(unittest.TestCase):
     def test_postprocessing_registry_and_legacy_defaults(self):
         self.assertEqual(
             get_available_postprocessor_names(),
-            ["cellpose", "connected_components", "hovernet", "stardist", "watershed"],
+            ["cellpose", "cellvit", "connected_components", "hovernet", "stardist", "watershed"],
         )
         self.assertEqual(resolve_postprocessing_name({"model": "unet"}), "connected_components")
         self.assertEqual(resolve_postprocessing_name({"model": "distancemap_unet"}), "watershed")
         self.assertEqual(resolve_postprocessing_name({"model": "stardist"}), "stardist")
         self.assertEqual(resolve_postprocessing_name({"model": "hovernet"}), "hovernet")
         self.assertEqual(resolve_postprocessing_name({"model": "cellpose"}), "cellpose")
+        self.assertEqual(resolve_postprocessing_name({"model": "cellvit"}), "cellvit")
         self.assertEqual(
             resolve_postprocessing_name({"model": "unet", "postprocessing": "watershed"}),
             "watershed",

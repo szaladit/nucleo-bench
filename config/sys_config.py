@@ -45,6 +45,7 @@ POSTPROCESSING_CODE_BY_NAME = {
     "stardist": "S",
     "hovernet": "H",
     "cellpose": "P",
+    "cellvit": "V",
 }
 DEFAULT_POSTPROCESSING_BY_MODEL = {
     "unet": "connected_components",
@@ -52,7 +53,7 @@ DEFAULT_POSTPROCESSING_BY_MODEL = {
     "stardist": "stardist",
     "hovernet": "hovernet",
     "cellpose": "cellpose",
-    "cellvit": "connected_components",
+    "cellvit": "cellvit",
 }
 
 # Root directories used by the pipeline. These are system-level locations, not

@@ -18,7 +18,10 @@ def check_cuda_training_memory(model_factory, loader, learning_rate, device):
     except StopIteration as error:
         raise ValueError("Cannot train on an empty dataset.") from error
 
-    if len(batch) == 3:
+    type_masks = None
+    if len(batch) == 4:
+        images, masks, instance_masks, type_masks = batch
+    elif len(batch) == 3:
         images, masks, instance_masks = batch
     else:
         images, masks = batch
@@ -38,9 +41,16 @@ def check_cuda_training_memory(model_factory, loader, learning_rate, device):
         masks = masks.to(device)
         if instance_masks is not None:
             instance_masks = instance_masks.to(device)
+        if type_masks is not None:
+            type_masks = type_masks.to(device)
 
         predictions = model(images)
-        loss = compute_loss(predictions, masks, instance_masks=instance_masks)
+        loss = compute_loss(
+            predictions,
+            masks,
+            instance_masks=instance_masks,
+            type_masks=type_masks,
+        )
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
@@ -61,6 +71,6 @@ def check_cuda_training_memory(model_factory, loader, learning_rate, device):
             "No training state or checkpoint was modified."
         ) from None
     finally:
-        del loss, predictions, optimizer, model, masks, images, instance_masks
+        del loss, predictions, optimizer, model, masks, images, instance_masks, type_masks
         gc.collect()
         torch.cuda.empty_cache()

@@ -11,7 +11,24 @@ Local reference checkout:
 - branch at the time of this note: `main`;
 - pinned commit for the current analysis: `05097e18e3d194a65121042f631b5753069f5ee3`.
 
-Verify and update the pinned commit before producing the final benchmark preset or thesis results.
+The checkout and pin were verified before creating the first benchmark preset. The selected architectural reference is `CellViTHV/ViT256/Best-Setting` with shared skip connections.
+
+## Implemented NucleoBench Profile
+
+The first native profile is `CellViT-256 binary HV`, with fidelity label `reference_aligned`. It includes:
+
+- the official ViT-256 encoder dimensions: patch size 16, embedding dimension 384, depth 12, six attention heads and skip layers 3, 6, 9 and 12;
+- the official shared CellViT decoder topology;
+- binary nuclei, horizontal/vertical, nuclei-type and tissue output heads;
+- binary cross-entropy/Dice and HV MSE/MSGE training losses;
+- HV-guided instance reconstruction;
+- AdamW hyperparameters and the 25-epoch encoder-freeze option from the selected paper configuration;
+- raw and tiled propagation of binary, HV and nuclei-type outputs;
+- GUI configuration, artifact export and a versioned benchmark preset.
+
+The reference architecture has 297 state-dictionary entries and 33,151,895 parameters for the two-class/one-tissue NucleoBench profile. Its keys and tensor shapes match an official `CellViT256Shared` instantiated with the same head sizes. After strict state-dictionary transfer, the tissue, binary, HV and type outputs matched exactly in the tested CPU forward pass.
+
+The full PanNuke configuration uses six nuclei classes and nineteen tissue classes. NucleoBench defaults to two nuclei classes and one placeholder tissue class in the cross-dataset preset. PanNuke nuclei-type masks are now preserved through tiling and preprocessing and can enable the type CE/Dice losses in a dedicated six-class run. Tissue labels are not yet carried through the preprocessed training batches, so the tissue head remains structurally present but untrained in the current native route.
 
 CellViT is not only a model definition. It is a full experiment framework with:
 
@@ -70,7 +87,7 @@ The model then derives instance predictions through `calculate_instance_map()`, 
 
 ## Dataset Contract
 
-CellViT training expects richer labels than the current semantic-mask pipeline.
+CellViT training expects richer labels than a purely semantic-mask pipeline. NucleoBench now preserves instance IDs and optional nuclei-type masks through preprocessing; sample-level tissue labels are not yet part of the shared contract.
 
 PanNuke samples return:
 
@@ -103,7 +120,7 @@ CellViT uses branch-specific loss dictionaries. Defaults include:
 
 The trainer unpacks predictions and masks into a `DataclassHVStorage` object, computes losses per branch, and logs binary Dice/Jaccard, tissue accuracy, bPQ, and mPQ.
 
-This differs from the thesis framework, where training currently assumes:
+The original thesis baseline assumed:
 
 ```text
 model(images) -> single binary mask logit
@@ -127,7 +144,7 @@ CellViT evaluates both semantic and instance behavior:
 
 The instance metrics require contiguous instance IDs and postprocessed instance maps, not just thresholded probability masks.
 
-The current thesis evaluator assumes:
+The original semantic-only evaluator assumed:
 
 ```text
 model(images)
@@ -136,7 +153,7 @@ model(images)
   -> semantic metrics
 ```
 
-Therefore, CellViT cannot be compared fairly to the current U-Net only with the existing evaluator if the thesis question is instance segmentation.
+The shared evaluator now accepts reconstructed instance maps and computes the common semantic and instance metrics. CellViT can therefore be compared under the same benchmark contract, while type-aware and tissue-aware metrics remain a separate extension.
 
 ## Preprocessing And Data Layout
 
@@ -169,25 +186,37 @@ testing/labels/*.npy
 
 Use the pinned repository checkout to identify the architecture, target generation, branch-specific losses, postprocessing, official experiment configurations, checkpoints, and metric definitions. Record which settings can be transferred exactly and which require adaptation to the shared framework.
 
-### Phase 2: Native NucleoBench Integration
+### Phase 2: Native NucleoBench Integration — implemented
 
-Implement CellViT as a native PyTorch model family while preserving its model-defining dependencies:
+The implemented binary-HV profile preserves the model-defining dependencies needed for common instance segmentation:
 
 - model output contract can return dict outputs.
-- datasets can expose instance maps and HV maps.
+- datasets expose instance maps from which HV maps are generated.
 - training loss can be branch-specific.
 - postprocessing can produce instance maps.
-- evaluator can compute PQ/AJI/detection F1.
+- the shared evaluator can compute semantic and instance metrics from the reconstructed instance map.
 
 This is a real framework extension, not a small model swap.
 
-### Phase 3: Verification And Benchmarking
+### Phase 3: Reproduction Validation And Benchmarking — next
 
-- add unit, integration, and smoke tests;
-- create a versioned `reference_aligned` benchmark preset;
-- verify output shapes, losses, decoding, training, evaluation, test, and prediction;
+- validate the corrected official checkpoint against the implemented architecture;
+- run a short end-to-end GPU smoke training and inference experiment;
 - benchmark CellViT under the same dataset, metric, artifact, and resource-reporting contract as the other model families;
 - document every deviation from the pinned upstream configuration.
+
+## Current Fidelity Gaps
+
+The integration must not yet be described as a native CellViT reproduction. Remaining gaps are:
+
+1. Download and validate the corrected official CellViT-256 checkpoint end to end.
+2. Validate the newly preserved PanNuke nuclei-type masks and add sample-level tissue labels before enabling the complete published type and tissue loss bundle.
+3. Add the official `(0.5, 0.5, 0.5)` image normalization as a selectable preprocessing component.
+4. Reproduce the complete augmentation and cell/tissue weighted-sampling policy.
+5. Add the exponential learning-rate scheduler and confirm the frozen-encoder transition against the official trainer.
+6. Compare the NucleoBench HV reconstruction numerically with the upstream scikit-image implementation.
+7. Validate full-image tiling, overlap handling and 20x/40x postprocessing settings on representative datasets.
+8. Measure the full-width model on the available 8 GB GPU and reduce batch size or use mixed precision without silently changing the reference architecture.
 
 Running the complete CellViT release pipeline in its own environment and building an external runner adapter are not part of the mandatory implementation. They remain possible future work for native-pipeline and framework-sensitivity studies.
 
@@ -214,7 +243,7 @@ CellViT is useful for the thesis because it teaches these design ideas:
 
 ## Open Questions
 
-- Which CellViT checkpoint is most realistic on 8 GB VRAM?
+- Is the corrected CellViT-256 checkpoint practical on 8 GB VRAM with batch size one and mixed precision?
 - Can MoNuSeg inference run locally with 256 patches and batch size 1?
-- Which CellViT classification outputs can be compared fairly across the selected datasets?
+- Which datasets provide compatible nuclei-type labels, and which experiments must remain binary-only?
 - Which upstream settings must be adapted for the shared `256 x 256` benchmark protocol?

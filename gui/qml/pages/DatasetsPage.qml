@@ -139,9 +139,9 @@ ScrollView {
             type: "Transformer-based nuclei segmentation",
             framework: "PyTorch upstream implementation",
             color: Theme.accentBright,
-            description: "CellViT combines a ViT or SAM-style encoder with branch-specific decoders for binary nuclei segmentation, horizontal/vertical maps, nucleus types, and tissue information. The checkout is used as the reference for the original CellViT integration even though the upstream project now points users toward newer successor implementations.",
-            thesisRole: "Guide the native NucleoBench model, multi-branch targets and losses, instance postprocessing, reference-aligned preset, and resource-aware configuration.",
-            sourceLayout: "external/model_repositories/CellViT",
+            description: "The benchmark pins the original CellViT repository at commit 05097e18 and implements its CellViT-256 shared-decoder architecture with binary nuclei, horizontal/vertical, nuclei-type, and tissue heads. The current common benchmark trains the binary and HV branches; typed PanNuke training remains a separate dataset-contract extension.",
+            thesisRole: "Represent transformer-based nuclei instance segmentation with model-native HV reconstruction and an explicit path toward typed nuclei evaluation.",
+            sourceLayout: "external/model_repositories/cellvit",
             links: [{ label: "Open official CellViT repository", url: "https://github.com/TIO-IKIM/CellViT" }]
         }
     ]

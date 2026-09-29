@@ -2,6 +2,7 @@ from dataclasses import asdict, dataclass
 
 from models.distancemap_unet import DistanceMapUNet
 from models.cellpose import CellposeCPNet
+from models.cellvit import CellViT
 from models.hovernet import HoVerNet
 from models.stardist import StarDist2D
 from models.unet import UNet
@@ -14,6 +15,7 @@ class ModelCapabilities:
     provides_star_distances: bool = False
     provides_hover_map: bool = False
     provides_flow_map: bool = False
+    provides_nuclei_types: bool = False
     output_kind: str = "semantic_logits"
 
 
@@ -50,6 +52,251 @@ class ModelDefinition:
 
 
 MODEL_REGISTRY = {
+    "cellvit": ModelDefinition(
+        name="cellvit",
+        display_name="CellViT-HV ViT-256",
+        model_class=CellViT,
+        decoder_name="cellvit",
+        target_builder_name="cellvit_instance_hv",
+        loss_name="cellvit_binary_ce_dice_plus_hv_mse_msge",
+        constructor_keys=(
+            "in_channels",
+            "cellvit_embed_dim",
+            "cellvit_depth",
+            "cellvit_num_heads",
+            "cellvit_num_nuclei_classes",
+            "cellvit_num_tissue_classes",
+            "cellvit_mlp_ratio",
+            "cellvit_drop_rate",
+            "cellvit_attention_drop_rate",
+            "cellvit_drop_path_rate",
+            "cellvit_decoder_scale",
+        ),
+        config_fields=(
+            ModelConfigField(
+                key="in_channels",
+                label="Input channels",
+                value_type="integer",
+                default=3,
+                minimum=3,
+                maximum=3,
+                step=1,
+            ),
+            ModelConfigField(
+                key="cellvit_embed_dim",
+                label="Transformer embedding dimension",
+                value_type="integer",
+                default=384,
+                minimum=16,
+                maximum=1280,
+                step=16,
+                description="The official CellViT-256 encoder uses 384 dimensions.",
+            ),
+            ModelConfigField(
+                key="cellvit_depth",
+                label="Transformer depth",
+                value_type="integer",
+                default=12,
+                minimum=4,
+                maximum=32,
+                step=4,
+            ),
+            ModelConfigField(
+                key="cellvit_num_heads",
+                label="Attention heads",
+                value_type="integer",
+                default=6,
+                minimum=1,
+                maximum=32,
+                step=1,
+            ),
+            ModelConfigField(
+                key="cellvit_num_nuclei_classes",
+                label="Nuclei classes including background",
+                value_type="integer",
+                default=2,
+                minimum=2,
+                maximum=64,
+                step=1,
+                description="Use 6 for the full PanNuke type head; shared binary datasets use 2.",
+            ),
+            ModelConfigField(
+                key="cellvit_num_tissue_classes",
+                label="Tissue classes",
+                value_type="integer",
+                default=1,
+                minimum=1,
+                maximum=64,
+                step=1,
+                description="The PanNuke reference uses 19; the shared dataset contract currently has no tissue labels.",
+            ),
+            ModelConfigField(
+                key="cellvit_mlp_ratio",
+                label="Transformer MLP ratio",
+                value_type="float",
+                default=4.0,
+                minimum=1.0,
+                maximum=8.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_drop_rate",
+                label="Dropout",
+                value_type="float",
+                default=0.0,
+                minimum=0.0,
+                maximum=1.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_attention_drop_rate",
+                label="Attention dropout",
+                value_type="float",
+                default=0.1,
+                minimum=0.0,
+                maximum=1.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_drop_path_rate",
+                label="Drop-path rate",
+                value_type="float",
+                default=0.1,
+                minimum=0.0,
+                maximum=1.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_decoder_scale",
+                label="Decoder width scale",
+                value_type="float",
+                default=1.0,
+                minimum=0.125,
+                maximum=2.0,
+                align_editor_left=True,
+                description="Use 1.0 for the reference architecture; smaller values are development-only variants.",
+            ),
+            ModelConfigField(
+                key="cellvit_freeze_encoder_epochs",
+                label="Frozen encoder epochs",
+                value_type="integer",
+                default=0,
+                minimum=0,
+                maximum=10000,
+                step=1,
+                description="The published CellViT-256 configuration unfreezes its pretrained encoder at epoch 25.",
+            ),
+            ModelConfigField(
+                key="cellvit_weight_decay",
+                label="AdamW weight decay",
+                value_type="float",
+                default=0.0001,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_adam_beta1",
+                label="AdamW beta 1",
+                value_type="float",
+                default=0.85,
+                minimum=0.0,
+                maximum=0.999999,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_adam_beta2",
+                label="AdamW beta 2",
+                value_type="float",
+                default=0.95,
+                minimum=0.0,
+                maximum=0.999999,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_binary_ce_weight",
+                label="Binary cross-entropy weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_binary_dice_weight",
+                label="Binary Dice-loss weight",
+                value_type="float",
+                default=1.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_hv_mse_weight",
+                label="HV MSE-loss weight",
+                value_type="float",
+                default=2.5,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_hv_msge_weight",
+                label="HV MSGE-loss weight",
+                value_type="float",
+                default=8.0,
+                minimum=0.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_type_ce_weight",
+                label="Nuclei-type cross-entropy weight",
+                value_type="float",
+                default=0.0,
+                minimum=0.0,
+                align_editor_left=True,
+                description="Enable only for datasets with stored nuclei type masks, such as PanNuke.",
+            ),
+            ModelConfigField(
+                key="cellvit_type_dice_weight",
+                label="Nuclei-type Dice-loss weight",
+                value_type="float",
+                default=0.0,
+                minimum=0.0,
+                align_editor_left=True,
+                description="Enable only for datasets with stored nuclei type masks, such as PanNuke.",
+            ),
+            ModelConfigField(
+                key="cellvit_marker_threshold",
+                label="HV marker threshold",
+                value_type="float",
+                default=0.4,
+                minimum=0.0,
+                maximum=1.0,
+                align_editor_left=True,
+            ),
+            ModelConfigField(
+                key="cellvit_min_size",
+                label="Minimum predicted instance size",
+                value_type="integer",
+                default=10,
+                minimum=0,
+                maximum=10000,
+                step=1,
+            ),
+            ModelConfigField(
+                key="cellvit_sobel_kernel_size",
+                label="HV Sobel kernel size",
+                value_type="integer",
+                default=21,
+                minimum=3,
+                maximum=31,
+                step=2,
+            ),
+        ),
+        capabilities=ModelCapabilities(
+            requires_instance_targets=True,
+            provides_hover_map=True,
+            provides_nuclei_types=True,
+            output_kind="binary_nuclei_logits_hv_maps_and_optional_type_logits",
+        ),
+    ),
     "cellpose": ModelDefinition(
         name="cellpose",
         display_name="Cellpose v3 CPnet",
@@ -548,6 +795,18 @@ def validate_model_config(config):
         sobel_size = int(config["hovernet_sobel_kernel_size"])
         if sobel_size % 2 == 0:
             raise ValueError("hovernet_sobel_kernel_size must be odd.")
+    if definition.name == "cellvit":
+        embed_dim = int(config["cellvit_embed_dim"])
+        num_heads = int(config["cellvit_num_heads"])
+        if embed_dim % num_heads != 0:
+            raise ValueError("cellvit_embed_dim must be divisible by cellvit_num_heads.")
+        if int(config["cellvit_depth"]) % 4 != 0:
+            raise ValueError("cellvit_depth must be divisible by 4 for the four skip levels.")
+        if "tile_size" in config and int(config["tile_size"]) % 16 != 0:
+            raise ValueError("CellViT requires tile_size to be divisible by 16.")
+        sobel_size = int(config["cellvit_sobel_kernel_size"])
+        if sobel_size % 2 == 0:
+            raise ValueError("cellvit_sobel_kernel_size must be odd.")
     return config
 
 

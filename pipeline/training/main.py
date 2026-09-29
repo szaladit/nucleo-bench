@@ -20,6 +20,13 @@ class TrainingService:
             batch_size=self.config["train_batch_size"],
             shuffle=True,
             include_instance_masks=capabilities.requires_instance_targets,
+            include_type_masks=(
+                self.config.get("model") == "cellvit"
+                and (
+                    float(self.config.get("cellvit_type_ce_weight", 0.0)) > 0
+                    or float(self.config.get("cellvit_type_dice_weight", 0.0)) > 0
+                )
+            ),
         )
         check_cuda_training_memory(
             model_factory,
@@ -28,13 +35,30 @@ class TrainingService:
             self.device,
         )
         model = model.to(self.device)
-        optimizer = torch.optim.Adam(model.parameters(), lr=self.config["learning_rate"])
+        if self.config.get("model") == "cellvit":
+            optimizer = torch.optim.AdamW(
+                model.parameters(),
+                lr=self.config["learning_rate"],
+                betas=(
+                    float(self.config.get("cellvit_adam_beta1", 0.85)),
+                    float(self.config.get("cellvit_adam_beta2", 0.95)),
+                ),
+                weight_decay=float(self.config.get("cellvit_weight_decay", 1e-4)),
+            )
+        else:
+            optimizer = torch.optim.Adam(
+                model.parameters(),
+                lr=self.config["learning_rate"],
+            )
         epoch_losses = []
 
         for epoch in range(self.config["epochs"]):
             if hasattr(model, "freeze") and self.config.get("model") == "hovernet":
                 frozen_epochs = int(self.config.get("hovernet_freeze_encoder_epochs", 0))
                 model.freeze = epoch < frozen_epochs
+            if hasattr(model, "set_encoder_frozen") and self.config.get("model") == "cellvit":
+                frozen_epochs = int(self.config.get("cellvit_freeze_encoder_epochs", 0))
+                model.set_encoder_frozen(epoch < frozen_epochs)
             if epoch > 0:
                 print()
             print("Training Started:")
@@ -67,6 +91,18 @@ class TrainingService:
                 ),
                 cellpose_probability_loss_weight=self.config.get(
                     "cellpose_probability_loss_weight", 1.0
+                ),
+                cellvit_binary_ce_weight=self.config.get(
+                    "cellvit_binary_ce_weight", 1.0
+                ),
+                cellvit_binary_dice_weight=self.config.get(
+                    "cellvit_binary_dice_weight", 1.0
+                ),
+                cellvit_hv_mse_weight=self.config.get("cellvit_hv_mse_weight", 2.5),
+                cellvit_hv_msge_weight=self.config.get("cellvit_hv_msge_weight", 8.0),
+                cellvit_type_ce_weight=self.config.get("cellvit_type_ce_weight", 0.0),
+                cellvit_type_dice_weight=self.config.get(
+                    "cellvit_type_dice_weight", 0.0
                 ),
             ))
 

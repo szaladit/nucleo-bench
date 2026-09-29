@@ -81,6 +81,9 @@ def save_selected_visuals(
             flow_map = output_adapter.get_flow_map(model_output)
             if flow_map is not None:
                 outputs["flow_map"] = flow_map.cpu().numpy()[0]
+            nuclei_type_logits = output_adapter.get_nuclei_type_logits(model_output)
+            if nuclei_type_logits is not None:
+                outputs["nuclei_type_logits"] = nuclei_type_logits.cpu().numpy()[0]
             decoded = create_decoder(config).decode(
                 RawPredictionArtifact(index=selection["index"], outputs=outputs)
             )

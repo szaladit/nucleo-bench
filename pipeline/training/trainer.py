@@ -74,7 +74,10 @@ def build_distance_targets(masks, instance_masks=None):
 
 
 def _hovernet_dice_loss(class_probabilities, target_classes, smooth=1e-3):
-    target_one_hot = F.one_hot(target_classes, num_classes=2)
+    target_one_hot = F.one_hot(
+        target_classes,
+        num_classes=class_probabilities.shape[1],
+    )
     target_one_hot = target_one_hot.permute(0, 3, 1, 2).to(class_probabilities.dtype)
     intersection = torch.sum(class_probabilities * target_one_hot, dim=(0, 2, 3))
     prediction_sum = torch.sum(class_probabilities, dim=(0, 2, 3))
@@ -167,6 +170,71 @@ def _compute_cellpose_loss(
     return flow_loss_weight * flow_loss + probability_loss_weight * probability_loss
 
 
+def _compute_cellvit_loss(
+    prediction,
+    target,
+    instance_masks,
+    binary_ce_weight,
+    binary_dice_weight,
+    hv_mse_weight,
+    hv_msge_weight,
+    type_ce_weight,
+    type_dice_weight,
+    type_masks,
+):
+    binary_logits = prediction["cellvit_binary_logits"]
+    hover_prediction = prediction["hover_map"]
+    nuclei_target, hover_target = build_hovernet_targets(
+        target,
+        instance_masks,
+        hover_prediction.shape[-2:],
+        min_size=0,
+    )
+    binary_probabilities = torch.softmax(binary_logits, dim=1)
+    total = (
+        binary_ce_weight * F.cross_entropy(binary_logits, nuclei_target)
+        + binary_dice_weight * _hovernet_dice_loss(
+            binary_probabilities,
+            nuclei_target,
+        )
+        + hv_mse_weight * F.mse_loss(hover_prediction, hover_target)
+        + hv_msge_weight * _hovernet_gradient_loss(
+            hover_prediction,
+            hover_target,
+            nuclei_target,
+        )
+    )
+    if type_ce_weight > 0 or type_dice_weight > 0:
+        type_logits = prediction["nuclei_type_logits"]
+        if type_masks is None:
+            raise ValueError(
+                "Typed CellViT loss requires dataset-provided nuclei type masks."
+            )
+        type_target = type_masks[:, 0].to(dtype=torch.long)
+        target_height, target_width = type_logits.shape[-2:]
+        height, width = type_target.shape[-2:]
+        top = (height - target_height) // 2
+        left = (width - target_width) // 2
+        type_target = type_target[
+            ...,
+            top : top + target_height,
+            left : left + target_width,
+        ]
+        if int(type_target.max()) >= type_logits.shape[1]:
+            raise ValueError(
+                "CellViT nuclei type target contains a class outside the configured type head."
+            )
+        type_probabilities = torch.softmax(type_logits, dim=1)
+        total = total + type_ce_weight * F.cross_entropy(
+            type_logits,
+            type_target,
+        ) + type_dice_weight * _hovernet_dice_loss(
+            type_probabilities,
+            type_target,
+        )
+    return total
+
+
 def compute_loss(
     pred,
     target,
@@ -182,9 +250,29 @@ def compute_loss(
     hovernet_target_min_size=30,
     cellpose_flow_loss_weight=0.5,
     cellpose_probability_loss_weight=1.0,
+    cellvit_binary_ce_weight=1.0,
+    cellvit_binary_dice_weight=1.0,
+    cellvit_hv_mse_weight=2.5,
+    cellvit_hv_msge_weight=8.0,
+    cellvit_type_ce_weight=0.0,
+    cellvit_type_dice_weight=0.0,
+    type_masks=None,
 ):
     if isinstance(pred, dict):
         nuclei_logits = pred["nuclei_logits"]
+        if "cellvit_binary_logits" in pred:
+            return _compute_cellvit_loss(
+                pred,
+                target,
+                instance_masks,
+                cellvit_binary_ce_weight,
+                cellvit_binary_dice_weight,
+                cellvit_hv_mse_weight,
+                cellvit_hv_msge_weight,
+                cellvit_type_ce_weight,
+                cellvit_type_dice_weight,
+                type_masks,
+            )
         if "hover_map" in pred:
             return _compute_hovernet_loss(
                 pred,
@@ -240,8 +328,9 @@ DISTANCE_LOSS = nn.MSELoss()
 
 
 class InstanceTargetDataset:
-    def __init__(self, dataset):
+    def __init__(self, dataset, include_type_masks=False):
         self.dataset = dataset
+        self.include_type_masks = bool(include_type_masks)
 
     def __len__(self):
         return len(self.dataset)
@@ -252,10 +341,31 @@ class InstanceTargetDataset:
         if instance_mask is None:
             instance_mask = mask
 
-        return image, mask, instance_mask
+        if not self.include_type_masks:
+            return image, mask, instance_mask
+        type_mask = self.dataset.load_type_mask(idx)
+        if type_mask is None:
+            raise ValueError(
+                "Typed CellViT training requires a type mask for every sample."
+            )
+        return image, mask, instance_mask, type_mask
 
 
 def collate_samples(batch):
+    if len(batch[0]) == 4:
+        images, masks, instance_masks, type_masks = zip(*batch)
+        return (
+            torch.stack([DEFAULT_INPUT_ADAPTER.prepare_image(image) for image in images]),
+            torch.stack([DEFAULT_INPUT_ADAPTER.prepare_mask(mask) for mask in masks]),
+            torch.stack([
+                DEFAULT_INPUT_ADAPTER.prepare_mask(instance_mask)
+                for instance_mask in instance_masks
+            ]),
+            torch.stack([
+                DEFAULT_INPUT_ADAPTER.prepare_mask(type_mask)
+                for type_mask in type_masks
+            ]),
+        )
     if len(batch[0]) == 3:
         images, masks, instance_masks = zip(*batch)
         images = [DEFAULT_INPUT_ADAPTER.prepare_image(image) for image in images]
@@ -273,9 +383,18 @@ def collate_samples(batch):
     return DEFAULT_INPUT_ADAPTER.prepare_batch(batch)
 
 
-def create_data_loader(dataset, batch_size, shuffle, include_instance_masks=False):
+def create_data_loader(
+    dataset,
+    batch_size,
+    shuffle,
+    include_instance_masks=False,
+    include_type_masks=False,
+):
     if include_instance_masks:
-        dataset = InstanceTargetDataset(dataset)
+        dataset = InstanceTargetDataset(
+            dataset,
+            include_type_masks=include_type_masks,
+        )
 
     return DataLoader(
         dataset,
@@ -305,6 +424,12 @@ def train_one_epoch(
     hovernet_target_min_size=30,
     cellpose_flow_loss_weight=0.5,
     cellpose_probability_loss_weight=1.0,
+    cellvit_binary_ce_weight=1.0,
+    cellvit_binary_dice_weight=1.0,
+    cellvit_hv_mse_weight=2.5,
+    cellvit_hv_msge_weight=8.0,
+    cellvit_type_ce_weight=0.0,
+    cellvit_type_dice_weight=0.0,
 ):
     model.train()
 
@@ -322,7 +447,12 @@ def train_one_epoch(
     print_progress(0, total_steps, prefix="Training batches", suffix="Elapsed Time: 0.0s")
 
     for step, batch in enumerate(loader, start=1):
-        if len(batch) == 3:
+        type_masks = None
+        if len(batch) == 4:
+            images, masks, instance_masks, type_masks = batch
+            instance_masks = instance_masks.to(device)
+            type_masks = type_masks.to(device)
+        elif len(batch) == 3:
             images, masks, instance_masks = batch
             instance_masks = instance_masks.to(device)
         else:
@@ -348,6 +478,13 @@ def train_one_epoch(
             hovernet_target_min_size=hovernet_target_min_size,
             cellpose_flow_loss_weight=cellpose_flow_loss_weight,
             cellpose_probability_loss_weight=cellpose_probability_loss_weight,
+            cellvit_binary_ce_weight=cellvit_binary_ce_weight,
+            cellvit_binary_dice_weight=cellvit_binary_dice_weight,
+            cellvit_hv_mse_weight=cellvit_hv_mse_weight,
+            cellvit_hv_msge_weight=cellvit_hv_msge_weight,
+            cellvit_type_ce_weight=cellvit_type_ce_weight,
+            cellvit_type_dice_weight=cellvit_type_dice_weight,
+            type_masks=type_masks,
         )
 
         optimizer.zero_grad()

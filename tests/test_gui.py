@@ -102,6 +102,18 @@ class GuiTests(unittest.TestCase):
         self.assertIn("cellvit_depth", keys)
         self.assertIn("cellvit_marker_threshold", keys)
 
+    def test_all_model_specific_editors_are_left_aligned(self):
+        controller = ConfigController()
+
+        for model_name in controller.availableModels:
+            controller.setStringValue("model", model_name)
+            fields = controller.currentModelFields
+            self.assertTrue(fields, model_name)
+            self.assertTrue(
+                all(field["align_editor_left"] for field in fields),
+                model_name,
+            )
+
     def test_sleep_policy_guard_restores_original_ac_and_dc_timeouts(self):
         scheme_guid = "381b4222-f694-41f0-9685-ff5bb260df2e"
         commands = []

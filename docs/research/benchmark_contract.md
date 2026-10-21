@@ -2,6 +2,8 @@
 
 This document defines the working contract for the thesis benchmark framework. It is intentionally a research and design document, not a final implementation spec.
 
+Code review baseline: 2026-10-21. Implemented mechanisms and final-study requirements are distinguished below; integration does not establish reproduction fidelity or a completed comparative benchmark.
+
 ## Thesis Goal
 
 The thesis compares multiple nuclei segmentation pipelines on digitized H&E pathology images under controlled conditions. The goal is not to find a single universally best model, but to understand the accuracy, robustness, runtime, memory, and integration trade-offs between different segmentation approaches. The independently designed system is NucleoBench itself: a modular framework that trains, evaluates, compares, and releases segmentation pipelines. Its final design outcome is a set of task-specific pipeline profiles selected and justified by controlled benchmark evidence rather than one artificially universal custom pipeline.
@@ -99,12 +101,16 @@ The benchmark should keep these shared where possible:
 - metric definitions
 - run artifact format
 - logging structure
-- patch size, initially `256 x 256`
+- compatible input/output geometry: initially `256 x 256` for full-output models, with documented model-native exceptions
 - random seed strategy
 - generated split policy
 - dataset manifest and preprocessing-cache policy
 
 The current development seed can be fixed. For final comparisons, use multiple seeds only if the compute budget makes it realistic.
+
+The fixed split seed does not establish a fixed training seed. Record initialization, data-order and backend determinism separately. The current trainer saves the final configured epoch; validation-based best-checkpoint selection must not be claimed without a separate implementation and evidence. Training budget, pretraining and checkpoint policy must be declared before the final comparison.
+
+HoVer-Net requires native cropped-output geometry: `fast` uses 256→164 and `original` uses 270→80. Its `center_valid` strategy must use a stride no larger than the valid output. Full-output models normally use `overlap_average`. Record tile size, output size, stride, padding and scored field of view together rather than requiring one invalid geometry for every model.
 
 The preprocessed dataset directory is treated as a reusable cache. Reproducibility comes from the saved run config and dataset manifests, not from storing a full private copy of every preprocessed dataset for every run. A preprocessing cache may be reused only when the stored dataset manifest matches the requested dataset, split, preprocessing, tiling, and source-file metadata.
 
@@ -252,6 +258,22 @@ Current implementation status:
 - old runs may need reevaluation before instance metrics appear in their `summary.json` files;
 - comparison reports must respect metric direction, for example higher AJI/PQ/SQ/DQ is better, while lower FP/FN/loss is better.
 
+### Measurement Unit And Metric Variant
+
+Dataset evaluation scores each loaded sample independently. With a preprocessed tile dataset, this is tile-level evaluation, including overlapping tiles; whole-image inference stitching does not make these scores whole-image results. Reports must state sample unit, count, geometry, overlap and aggregation. Do not treat overlapping tiles as independent patients or source images.
+
+`summarize_metric_scores` stores arithmetic sample means, minima and maxima. This also applies to TP/FP/FN: their means are not dataset totals. Mean PQ is not generally the product of mean SQ and mean DQ. If global counts or pooled object scores are needed, derive and label them separately from per-sample CSV records.
+
+The current PQ matcher uses greedy one-to-one matching at strictly `IoU > 0.5`. The metric stored as AJI uses greedy one-to-one positive-IoU matching and includes unmatched object areas in the denominator. Do not assume this variant equals an upstream AJI implementation or optimal-assignment AJI+. Empty reference and prediction maps receive a perfect score in the current semantic and instance metric implementations. Match these conventions before comparing published values.
+
+### Validation And Timing Boundary
+
+The automatic eval path selects the probability threshold by adaptive finite search on mean Dice. It does not automatically optimize NMS, marker thresholds or PQ; the generic parameter-search utility is not evidence that these are wired into normal eval. Test requires the frozen validation threshold. Any additional search must declare its candidates, criterion and budget and use eval data only.
+
+Suppressing instance metric output does not necessarily avoid reconstruction: native StarDist/HV/flow postprocessors derive their semantic mask from reconstructed instances. Current U-Net/watershed semantic masks instead come directly from thresholding the probability map. These are different semantic views and must be identified in comparisons.
+
+The eval resource monitor surrounds inference, threshold search, final scoring and optional visualization. Its elapsed time is not isolated model-forward latency. Separate measurement boundaries and verify warm-up, GPU synchronization and peak-memory semantics before making final runtime or VRAM comparisons.
+
 ## Task-Oriented Pipeline Selection
 
 Avoid a hand-made weighted score such as:
@@ -353,12 +375,12 @@ The release layer should bind a validated run to a task profile. At minimum it s
 
 1. Create a dataset inventory table for CoNSeP, CPM17, PanNuke, MoNuSeg, MoNuSAC, Lizard, and NuInsSeg.
 2. Reevaluate representative old runs so their summaries contain the current instance metrics.
-3. Decide how postprocessing parameters may be tuned without leaking evaluation-set information.
+3. Implement and validate any additional postprocessing search under the eval-only policy; keep test frozen and report the search budget.
 4. Add derived detection precision, recall, and F1 if they are useful for interpretation.
 5. Keep U-Net and DistanceMap U-Net as the first controlled comparison pair.
 6. Validate the reference-aligned CellViT-256 binary-HV integration against an official checkpoint or matched training run; extend the dataset contract separately before claiming typed PanNuke parity.
 7. Close the documented StarDist, HoVer-Net, Cellpose v3 and CellViT reproduction gaps now that all six model families have common PyTorch integrations.
-8. Define the common result object in code once at least two native instance pipelines have been examined.
+8. Extend the existing `RawPredictionArtifact`, `DecodedPredictionArtifact` and `SegmentationArtifact` contracts: the final artifact currently has an optional instance mask and metadata, but no dedicated class-map field or separately named native/instance-derived semantic views.
 9. Extend resource summaries if runtime, RAM, and GPU measurements are stable enough for thesis-level comparison.
 10. Define the initial task-profile requirement contracts and the evidence required to select a pipeline for each profile.
 11. Distinguish native semantic output from instance-derived semantic output in artifacts, metrics, and release metadata.

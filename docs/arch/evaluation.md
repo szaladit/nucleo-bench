@@ -12,13 +12,14 @@ graph TB
     checkpoint[Trained Model] --> inference[Inference Without Gradients]
     batches --> inference
 
-    inference --> probability[Sigmoid Probabilities]
+    inference --> decoder[Model-specific Decoder]
+    decoder --> probability[Nuclei Probabilities]
     inference --> distance[Optional Distance Map]
     threshold --> fixed[Selected Fixed Threshold]
     probability --> fixed
     fixed --> semantic[Dice and IoU]
     config[Saved Postprocessing Config] --> registry[Postprocessor Registry]
-    registry --> instances[Connected Components or Watershed]
+    registry --> instances[Configured Instance Reconstruction]
     fixed --> instances
     distance --> instances
     instances --> instance_metrics[AJI, PQ, SQ, DQ, TP, FP, FN]
@@ -60,7 +61,7 @@ The prediction threshold converts model probabilities into binary masks. Visual 
 
 ## Threshold And Instance Handling
 
-The model output is treated as a probability map after sigmoid activation. Eval performs an adaptive threshold search using mean Dice as the selection criterion. The selected threshold is then frozen for test evaluation, avoiding test-set threshold tuning. To keep search practical on large tiled datasets, it computes only semantic metrics; the full metric set is computed once at the selected threshold.
+Model-specific decoders interpret raw outputs, including sigmoid or class-softmax probabilities and optional distance, radial, HV, flow or type maps. Eval performs a finite adaptive threshold search using mean Dice as the selection criterion. The selected threshold is frozen for test evaluation. Search omits instance metric calculation; native instance reconstruction can still be required to produce the semantic view. The full metric set is computed at the selected threshold. Normal eval does not automatically search NMS, marker thresholds or a PQ objective.
 
 Instance masks are created by the explicitly configured postprocessor rather than a model-name check. Connected components consumes the thresholded semantic mask. Watershed additionally uses the predicted distance map when one exists, and otherwise falls back to a distance transform of the foreground mask. Typical default comparisons are therefore:
 
@@ -71,6 +72,16 @@ DistanceMap U-Net + optimized semantic threshold + watershed
 ```
 
 Because model and postprocessor are separate configuration dimensions, controlled combinations such as U-Net plus watershed are also supported and receive a distinct pipeline code.
+
+The registry also provides StarDist polygon/NMS, HoVer-Net HV watershed, Cellpose flow reconstruction and CellViT HV reconstruction. These consume model-native auxiliary maps; component selection is restricted by representation compatibility. Their semantic mask is derived from reconstructed instances, whereas connected components and generic watershed return the directly thresholded semantic view.
+
+## Measurement And Aggregation Contract
+
+Evaluation scores each loaded dataset sample independently. Preprocessed tile datasets therefore produce tile-level results, including any overlap; whole-image assembly in prediction does not alter this evaluation unit. Reports must state sample unit/count, geometry, overlap and mask view.
+
+The summary stores sample means, minima and maxima, including for TP/FP/FN. These are not pooled dataset counts. Mean PQ need not equal mean SQ multiplied by mean DQ. The current PQ matcher greedily matches one-to-one at strictly `IoU > 0.5`; the metric named AJI uses greedy one-to-one positive-IoU matching. Published or upstream numbers require matching these implementation conventions.
+
+The resource monitor starts before inference and stops after search, scoring, optional visuals and output writing. Its elapsed time must not be reported as isolated model-forward time. Final runtime comparisons require explicit timing boundaries and consistent warm-up/device synchronization.
 
 ## Outputs
 

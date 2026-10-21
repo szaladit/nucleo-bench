@@ -57,11 +57,17 @@ The inference tool resolves the saved run's explicit `postprocessing` selection 
 - `connected_components` extracts instances from the thresholded semantic mask;
 - `watershed` uses a predicted distance map when available and a foreground distance transform otherwise;
 - `stardist` reconstructs star-convex polygons from radial predictions and resolves overlaps with NMS;
+- `hovernet` and `cellvit` reconstruct instances from nuclei probabilities and horizontal/vertical maps;
+- `cellpose` reconstructs instances using predicted Y/X flows and flow-consistency filtering;
 - marker threshold, fallback distance ratio, and minimum instance size come from the saved run config.
 
 Older run configs without an explicit selection retain their historical model-based default. New runs always save the component selection.
 
 This keeps benchmark evaluation and release inference aligned.
+
+The model-native StarDist, HoVer-Net, Cellpose and CellViT processors derive their semantic mask from the final instance map. They still reconstruct instances when `include_instances=False`; that flag suppresses the returned instance map, not the computation. A semantic-only fast path requires a separate output-view contract and latency measurement. Connected components and generic watershed retain the directly thresholded semantic mask.
+
+Whole-image assembly here is distinct from dataset benchmark scoring. The evaluation service scores the samples provided by its dataset; preprocessed tiles are not automatically reassembled before metrics are calculated.
 
 ## Outputs
 

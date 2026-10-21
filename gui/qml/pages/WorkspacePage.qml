@@ -272,6 +272,7 @@ Item {
                             ConfigRow {
                                 label: "Tile output size"
                                 description: "Valid decoded region; normally equal to tile size"
+                                alignEditorLeft: true
                                 FormSpinBox { Layout.fillWidth: true; from: 1; to: 2048; stepSize: 1; value: Number(page.cfg.tile_output_size || page.cfg.tile_size || 256); onValueModified: configController.setIntValue("tile_output_size", value) }
                             }
                             ConfigRow {
@@ -502,7 +503,6 @@ Item {
                         Text { text: "Pipeline control"; color: Theme.textPrimary; font.pixelSize: 17; font.bold: true }
                         Text { text: "Stages for the selected configuration"; color: Theme.textSecondary; font.pixelSize: 10 }
                     }
-                    StatusBadge { text: queueController.status; tone: queueController.running ? "active" : "neutral" }
                 }
 
                         PipelineBlock { Layout.fillWidth: true; title: "Preprocessing"; subtitle: "Dataset splitting, tiling and augmentation"; modeKey: "preprocess"; accentColor: Theme.cyan }

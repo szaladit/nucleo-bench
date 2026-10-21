@@ -30,7 +30,7 @@ class ModelConfigField:
     maximum: float | None = None
     step: float | None = None
     options: tuple[str, ...] = ()
-    align_editor_left: bool = False
+    align_editor_left: bool = True
 
     def as_gui_dict(self):
         values = {key: value for key, value in asdict(self).items() if value is not None}

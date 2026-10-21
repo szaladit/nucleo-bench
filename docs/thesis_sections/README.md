@@ -51,6 +51,8 @@ A `docs/Diplomamunka_piszkozat.docx` és a hozzá tartozó PDF nem elsődleges s
 
 ## Kapcsolódó belső források
 
+- [2026. október 21-i dokumentációs felülvizsgálat és kódbeli bizonyítékok](../research/documentation_review_2026-10-21.md)
+
 - [Benchmark contract](../research/benchmark_contract.md)
 - [Jövőbeli tervek és scope-határok](../future_plans.md)
 - [Model-centred benchmark scope](../decisions/0001-model-centred-benchmark-scope.md)

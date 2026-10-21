@@ -61,6 +61,18 @@ This can split touching nuclei more effectively, but it introduces postprocessin
 
 StarDist uses its native polygon reconstruction path. Candidate centers are selected from the object-probability map, radial predictions define star-convex polygons, overlap-based NMS removes duplicates, and the surviving polygons are rasterized into the instance mask. The semantic mask is derived from the final instance labels.
 
+### HoVer-Net And CellViT HV Reconstruction
+
+The `hovernet` and `cellvit` processors use a nuclei-probability map and horizontal/vertical maps for marker formation and watershed reconstruction. Their marker threshold, Sobel kernel and minimum size are model-specific saved settings. Both derive semantic foreground from the reconstructed instance labels.
+
+### Cellpose Flow Reconstruction
+
+The `cellpose` processor reconstructs instances from nuclei probabilities and Y/X flows, with configured dynamics iterations, flow-consistency filtering and size constraints. Its semantic result is also derived from the reconstructed instances.
+
+### Semantic View And Computation
+
+Connected components and generic watershed return the directly thresholded semantic foreground. The four native instance processors return instance-derived foreground. Their current `include_instances=False` behavior suppresses the instance-map return value, but still runs reconstruction to obtain the semantic mask. Skipping instance metric calculation therefore does not establish a cheaper semantic inference path.
+
 ## Code Locations
 
 - `pipeline/postprocessing/thresholding.py`: converts probability maps into binary masks.

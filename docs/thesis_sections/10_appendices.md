@@ -2,7 +2,7 @@
 
 > Készültség: Kidolgozás alatt
 
-> Forrásállapot: a DOCX 2026. szeptember 29-i tartalma átemelve; az eredeti DOCX változatlan.
+> Forrásállapot: 2026. október 22-én nyelvileg egységesített kézirat; a javítások a DOCX munkaváltozatába is átvezetve. A mérésfüggő részek és a véglegesítéshez szükséges ellenőrzések külön jelölve maradnak.
 
 [A DOCX jelenlegi változatában ehhez a fejezethez még nincs kidolgozott törzsszöveg.]
 
@@ -12,56 +12,56 @@ Az alábbi rész az import előtt létrehozott, új NucleoBench-irányhoz igazí
 
 ### Javasolt mellékletek
 
-#### A Benchmark presetek
+#### A Összehasonlító vizsgálathoz előre összeállított konfigurációk
 
-- Modellazonosító és fidelity level.
-- Upstream repository, commit vagy release.
-- Effektív konfiguráció és dokumentált eltérések.
+- Modellazonosító és referenciahűségi szint.
+- Eredeti forráskódtár, verzióazonosító vagy kiadás.
+- Tényleges konfiguráció és dokumentált eltérések.
 
-#### B Dataset inventory
+#### B Adathalmazleltár
 
-- Képszám, szövettípus, annotáció, split, MPP, méret, osztályok és licenc.
+- Képszám, szövettípus, annotáció, adatfelosztás, MPP, méret, osztályok és licenc.
 
-#### C Kísérleti runok jegyzéke
+#### C Kísérleti futások jegyzéke
 
-- Runazonosító.
-- Modell, dataset, seed és preset.
-- Checkpoint és summary elérhetősége.
+- Futásazonosító.
+- Modell, adathalmaz, kezdőérték és előre összeállított konfiguráció.
+- Mentett modellállapot és az összesítés elérhetősége.
 - A dolgozat mely táblájához vagy ábrájához tartozik.
 
-#### D Metrikadefiníciók és matching policy
+#### D Metrikadefiníciók és párosítási szabályok
 
 - Képletek és implementációs döntések.
-- Empty-case és edge-case kezelés.
+- Üres maszkok és szélső esetek kezelése.
 
 #### E Modellintegrációs eltérések
 
-- Upstream működés.
+- Eredeti működés.
 - NucleoBench implementáció.
 - Átvett, adaptált és elhagyott komponensek.
 
-#### F Feladatspecifikus release-manifestek
+#### F Feladatspecifikus kiadási leíró állományok
 
-- Feladat és output contract.
-- Kiválasztott run és checkpoint.
-- Preprocessing, decoder, postprocessing és threshold.
+- Feladat és kimeneti szerződés.
+- Kiválasztott futás és mentett modellállapot.
+- Előfeldolgozás, dekódoló, utófeldolgozás és küszöbérték.
 - Támogató eredmények.
 - Ismert korlátok.
 
 #### G További eredménytáblák és vizualizációk
 
-- Teljes datasetenkénti táblák.
-- Több seed részletes eredményei.
-- Qualitative best/worst minták.
-- Resource usage plotok.
+- Teljes adathalmazonkénti táblák.
+- Több kezdőérték részletes eredményei.
+- A legjobb és legrosszabb eredmények szemléltető példái.
+- Erőforrás-használati diagramok.
 
 #### H Reprodukciós útmutató
 
 - Környezet létrehozása.
-- Datasetek előkészítése.
-- Preset futtatása.
-- Test és release export.
-- Artifactok ellenőrzése.
+- Adathalmazok előkészítése.
+- Előre összeállított konfiguráció futtatása.
+- Tesztelés és kiadási csomag készítése.
+- Eredményállományok ellenőrzése.
 
 ### Mellékletbe helyezés szabálya
 

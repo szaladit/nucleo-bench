@@ -2,13 +2,13 @@
 
 > Készültség: Első kidolgozott változat; a végleges eredményekre vár
 
-> Forrásállapot: a DOCX 2026. szeptember 29-i absztraktjai átemelve; az eredeti DOCX változatlan.
+> Forrásállapot: 2026. október 22-én nyelvileg egységesített kézirat; a javítások a DOCX munkaváltozatába is átvezetve. A mérésfüggő részek és a véglegesítéshez szükséges ellenőrzések külön jelölve maradnak.
 
 ## Magyar absztrakt
 
-A diplomamunka célja H&E-festett digitalizált patológiai képeken alkalmazható sejtmag-szegmentációs módszerek kontrollált vizsgálata, valamint egy moduláris képfeldolgozó és benchmarkrendszer megtervezése és megvalósítása. A létrehozott NucleoBench közös PyTorch-alapú környezetben kezeli az adatelőkészítést, a modelltréninget, az inferenciát, az utófeldolgozást, az értékelést és a reprodukálható kísérleti artifactokat. A rendszer célja nem egyetlen univerzálisan legjobb modell kijelölése, hanem az eltérő szegmentációs paradigmák pontossági, robusztussági és számítási kompromisszumainak feltárása.
+A diplomamunka célja H&E-festett digitalizált patológiai képeken alkalmazható sejtmag-szegmentációs módszerek kontrollált vizsgálata, valamint egy moduláris képfeldolgozó és összehasonlító mérőrendszer megtervezése és megvalósítása. A létrehozott NucleoBench közös PyTorch-alapú környezetben kezeli az adatelőkészítést, a modellek tanítását, az előrejelzést, az utófeldolgozást, az értékelést és a kísérletek megismétlését támogató eredményállományokat. A rendszer célja nem egyetlen univerzálisan legjobb modell kijelölése, hanem az eltérő szegmentációs paradigmák pontossági, robusztussági és számítási kompromisszumainak feltárása.
 
-A vizsgálat U-Net, Distance-map U-Net, StarDist, HoVer-Net, Cellpose és CellViT modellcsaládokra terjed ki. A modellek egységes adat- és mérési protokoll mellett futnak, miközben megmaradnak a módszert meghatározó targetek, veszteségfüggvények, kimeneti reprezentációk és instance-rekonstrukciós eljárások. A kiértékelés szemantikus, instance-szintű és erőforrás-metrikákat használ. A benchmark eredményei alapján több, konkrét feladathoz és erőforrás-követelményhez kötött pipeline- és release-profil választható ki.
+A vizsgálat U-Net, Distance-map U-Net, StarDist, HoVer-Net, Cellpose és CellViT modellcsaládokra terjed ki. A modellek egységes adat- és mérési protokoll mellett futnak, miközben megmaradnak a módszert meghatározó tanítási célértékek, veszteségfüggvények, kimeneti reprezentációk és objektumrekonstrukciós eljárások. A kiértékelés szemantikus és példányszintű mérőszámokat, valamint erőforrás-használati mutatókat használ. Az összehasonlító vizsgálat eredményei alapján több, konkrét feladathoz és erőforrás-követelményhez kötött feldolgozási és kiadási profil választható ki.
 
 [KITÖLTENDŐ A VÉGSŐ MÉRÉSEK UTÁN: a legfontosabb számszerű eredmények, a kiválasztott profilok és a fő mérnöki következtetés.]
 

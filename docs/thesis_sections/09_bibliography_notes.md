@@ -2,7 +2,7 @@
 
 > Készültség: Kidolgozás alatt
 
-> Forrásállapot: a DOCX 2026. szeptember 29-i tartalma átemelve; az eredeti DOCX változatlan.
+> Forrásállapot: 2026. október 22-én nyelvileg egységesített kézirat; a javítások a DOCX munkaváltozatába is átvezetve. A mérésfüggő részek és a véglegesítéshez szükséges ellenőrzések külön jelölve maradnak.
 
 [1] Bera, K., Schalper, K. A., Rimm, D. L., Velcheti, V., & Madabhushi, A. (2019). Artificial intelligence in digital pathology—New tools for diagnosis and precision oncology. Nature Reviews Clinical Oncology, 16, 703–715.
 https://doi.org/10.1038/s41571-019-0252-y
@@ -40,8 +40,8 @@ https://doi.org/10.1038/s41598-017-17204-5
 [12] Gurcan, M. N., Boucheron, L. E., Can, A., Madabhushi, A., Rajpoot, N. M., & Yener, B. (2009). Histopathological image analysis: A review. IEEE Reviews in Biomedical Engineering, 2, 147–171.
 https://doi.org/10.1109/RBME.2009.2034865
 
-[13] Aeffner, F., Zarella, M. D., Buchbinder, N., et al. (2017). Introduction to digital image analysis in whole-slide imaging: A white paper from the Digital Pathology Association. Journal of Pathology Informatics, 8, 9.
-https://doi.org/10.4103/2153-3539.205111
+[13] Aeffner, F., Zarella, M. D., Buchbinder, N., et al. (2019). Introduction to Digital Image Analysis in Whole-slide Imaging: A White Paper from the Digital Pathology Association. Journal of Pathology Informatics, 10, 9.
+https://doi.org/10.4103/jpi.jpi_82_18
 
 [14] Madabhushi, A., & Lee, G. (2016). Image analysis and machine learning in digital pathology: Challenges and opportunities. Medical Image Analysis, 33, 170–175.
 https://doi.org/10.1016/j.media.2016.06.037
@@ -82,22 +82,23 @@ https://doi.org/10.1093/gigascience/giac037
 [26] Mahbod, A., Polak, C., Feldmann, K., et al. (2024). NuInsSeg: A fully annotated dataset for nuclei instance segmentation in H&E-stained histological images. Scientific Data, 11.
 https://doi.org/10.1038/s41597-024-03117-2
 
-A [18]–[26] tételek a jelenlegi PDF irodalomjegyzékében is ebben a sorrendben szerepelnek.
-
 [27] Zarella, M. D., McClintock, D. S., Batra, H., et al. (2023). Artificial intelligence and digital pathology: clinical promise and deployment considerations. Journal of Medical Imaging, 10(5), 051802.
 https://doi.org/10.1117/1.JMI.10.5.051802
 
-[28] Zhang, D. Y., Venkat, A., Khasawneh, H., et al. (2024). Implementation of digital pathology and artificial intelligence in routine pathology practice. Laboratory Investigation.
-https://www.sciencedirect.com/science/article/pii/S0023683724017896
+[28] Zhang, D. Y., Venkat, A., Khasawneh, H., et al. (2024). Implementation of Digital Pathology and Artificial Intelligence in Routine Pathology Practice. Laboratory Investigation, 104(9), 102111.
+https://doi.org/10.1016/j.labinv.2024.102111
 
-[29] Moxley-Wyles, B., & Colling, R. (2024). Artificial intelligence and digital pathology: Where are we now and what are the implementation barriers? Diagnostic Histopathology.
-https://www.sciencedirect.com/science/article/pii/S1756231724001294
+[29] Moxley-Wyles, B., & Colling, R. (2024). Artificial intelligence and digital pathology: where are we now and what are the implementation barriers? Diagnostic Histopathology.
+https://doi.org/10.1016/j.mpdhp.2024.08.001
 
 [30] Zhou, Z., Rahman Siddiquee, M. M., Tajbakhsh, N., & Liang, J. (2018). UNet++: A Nested U-Net Architecture for Medical Image Segmentation. Deep Learning in Medical Image Analysis and Multimodal Learning for Clinical Decision Support, 3–11.
 https://doi.org/10.1007/978-3-030-00889-5_1
 
 [31] Verma, R., Kumar, N., Patil, A., et al. (2021). MoNuSAC2020: A Multi-Organ Nuclei Segmentation and Classification Challenge. IEEE Transactions on Medical Imaging, 40(12), 3413–3423.
 https://doi.org/10.1109/TMI.2021.3085712
+
+[32] Vu, Q. D., Graham, S., Kurc, T., et al. (2019). Methods for Segmentation and Classification of Digital Microscopy Tissue Images. Frontiers in Bioengineering and Biotechnology, 7, 53.
+https://doi.org/10.3389/fbioe.2019.00053
 
 ## Szerkesztési jegyzetek és aktualizálási terv
 
@@ -108,16 +109,16 @@ Ez a fájl a Markdown-kézirat forrásjegyzékének és hivatkozás-ellenőrzés
 ### Forráscsoportok
 
 - Digitális patológia és WSI áttekintések.
-- H&E-festés és stain variability.
+- H&E-festés és festési változatosság.
 - U-Net és orvosi képszegmentáció.
-- StarDist elsődleges publikáció és hivatalos repository.
-- HoVer-Net elsődleges publikáció és hivatalos repository.
-- Cellpose elsődleges publikáció és hivatalos repository.
-- CellViT elsődleges publikáció és hivatalos repository.
-- Dataset-publikációk: MoNuSeg, PanNuke, CoNSeP, Lizard, MoNuSAC, CPM17, NuInsSeg és esetleg NuCLS.
+- StarDist elsődleges publikáció és hivatalos forráskódtár.
+- HoVer-Net elsődleges publikáció és hivatalos forráskódtár.
+- Cellpose elsődleges publikáció és hivatalos forráskódtár.
+- CellViT elsődleges publikáció és hivatalos forráskódtár.
+- Adathalmaz-publikációk: MoNuSeg, PanNuke, CoNSeP, Lizard, MoNuSAC, CPM17, NuInsSeg és esetleg NuCLS.
 - Dice, IoU, AJI, PQ és objektummatching definíciók.
-- Színnormalizálás és augmentáció patológiai képeken.
-- Reprodukálhatóság és benchmarkmódszertan.
+- Színnormalizálás és adatbővítés patológiai képeken.
+- Reprodukálhatóság és összehasonlító vizsgálati módszertan.
 
 ### Forrásonként rögzítendő adatok
 
@@ -138,7 +139,7 @@ megjegyzés:
 ### Ellenőrzési szabályok
 
 - Modellarchitektúrához és módszertani állításhoz elsődleges publikációt kell előnyben részesíteni.
-- Repository-konfigurációhoz pinned commit vagy release szükséges.
-- Dataset számadatait az eredeti datasetforrásból kell ellenőrizni.
+- Forráskódtár-konfigurációhoz rögzített verzióazonosító vagy kiadási csomag szükséges.
+- Adathalmaz számadatait az eredeti adathalmazforrásból kell ellenőrizni.
 - Weboldal csak akkor legyen fő forrás, ha nincs megfelelő publikáció vagy hivatalos dokumentáció.
 - A végleges szöveg minden hivatkozásának szerepelnie kell az irodalomjegyzékben és fordítva.

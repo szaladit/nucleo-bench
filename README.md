@@ -1,5 +1,7 @@
 # NucleoBench
 
+A konzulensi egyeztetéshez készült [követelménydokumentáció](docs/requirements/README.md) a rendszer célját, hatókörét és a jelenlegi megvalósításból visszafejtett, azonosított követelményeket tartalmazza.
+
 A feladat:
 
 Napjainkban a szovettani kepek manualis elemzese - kulonosen a daganatos elvaltozasok eszlelese - rendkivul idoigenyes es szakertelmet igenylo folyamat. A digitalis patologia es a mesterseges intelligencia otvozese lehetoseget teremt ezen feladatok reszleges automatizalasara, amely reven gyorsabb, pontosabb es objektivebb diagnosztikai dontesek hozhatok.

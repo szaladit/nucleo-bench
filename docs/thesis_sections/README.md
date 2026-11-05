@@ -78,6 +78,10 @@ Az import során megjelölt problémák közül az igazolatlan absztraktállít�
 
 Az absztraktok, az 1–8. fejezetek, az irodalomjegyzék és a mellékletterv tartalmi és konzisztencia-ellenőrzésen estek át. Külön felhasználói kérés alapján a felülvizsgált törzsszöveg a DOCX munkaváltozatába is átkerült. A szerkesztési metaadatok és belső forráslisták nem részei a dolgozati törzsszövegnek. A végleges eredményekhez kötött jelölések megmaradnak; a DOCX-be másolás nem emeli a fejezetek státuszát véglegesre.
 
+## Követelmények a konzulensi egyeztetéshez
+
+A külön [követelménydokumentáció](../requirements/README.md) a kézirat és a jelenlegi kód alapján rögzíti a rendszer elvárt viselkedését, az elfogadási feltételeket és a megvalósítási állapotot. A konzulensi jóváhagyás után ennek azonosítóira épülhet a 4. fejezet követelményhivatkozása és a későbbi ellenőrzési terv.
+
 ## Egységes magyar szakkifejezések
 
 A 2026. október 22-i nyelvi felülvizsgálat az alábbi alakokat használja a magyar törzsszövegben. Az angol absztrakt, a forrásművek címei, a kódazonosítók, az elérési utak és a konfigurációs értékek az eredeti nyelvükön maradnak.

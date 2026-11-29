@@ -1,212 +1,606 @@
-# NucleoBench – érintetti követelmények (CSR)
+# NucleoBench – A PathoVR-projektet támogató megrendelői követelmények – CRS
 
-**Dokumentumazonosító:** NB-CSR  
-**Változat:** 0.1  
-**Dátum:** 2026. november 4.  
-**Állapot:** egyeztetési tervezet; nem jóváhagyott követelményalap
+## A VR-projekt célja és a NucleoBench feladata
 
-## 1. Cél, érintettek és források
+A kapcsolódó projekt neve PathoVR. A PathoVR egy VR-szemüveggel használható menürendszert készít, amelyben teljes tárgylemezképek (WSI-k) és szövettani metszetek tekinthetők meg 3D-s környezetben. A megtekintett metszetek sejtmagjainak szegmentációja magszám és objektumonkénti morfológiai jellemzők számítását alapozza meg. A dokumentumban a VR-projekt és a VR-alkalmazás megnevezés a PathoVR-re utal.
 
-A dokumentum a diplomamunka, a kapcsolódó VR-projekt és a NucleoBench kutató felhasználója által elvárt eredményeket rögzíti. A fogalmakat és a követelménykezelés szabályait a [README](README.md) definiálja.
+A modellek tanítása és számszerű értékelése hivatalos, bejáratott, annotált adathalmazokon történik. A laborból kapott VR-célképek jelenleg nem annotáltak. Ezeken az eredmények megtekinthetők és szakértővel felülvizsgálhatók, de referenciaannotáció nélkül a pontosság és annak javulása nem igazolható számszerűen. A célképekhez illő megoldás kialakítása tervezési feladat; a célképeken történő elfogadás bizonyítékait külön egyeztetni kell.
 
-| Forrásazonosító | Forrás | Érintett és szerep |
-| --- | --- | --- |
-| SRC-TH-01 | A [dolgozati munkapéldány](../Diplomamunka_piszkozat.docx) feladatlapjának „A feladat” és „A diplomamunkának tartalmaznia kell” részei | Feladatkiíró és konzulensek: dolgozati célok és értékelés |
-| SRC-VR-01 | A fejlesztő 2026. november 4-i igényleírása: WSI-ket VR-ben megnyitó és 3D-ben megjelenítő iskolai projekthez kapcsolható AI-szegmentáció | VR-felhasználó és VR-fejlesztő: integrációs igények; a részletes interfész még nem egyeztetett |
-| SRC-RES-01 | A fejlesztő 2026. november 4-i igényleírása és az azt követő irányegyeztetés: GUI, kísérleti keretrendszer, saját és hivatalos előtanított modellek vizsgálata | Fejlesztő mint kutató és felhasználó |
-| SRC-QA-01 | A fejlesztő által közvetített konzulensi visszajelzés: áttekinthető követelmények és unit teszt lefedettség bemutatása | Konzulens mint értékelő; számszerű célérték még nincs rögzítve |
+A NucleoBench ehhez a feladathoz készülő szoftver: modelljelölteket tanít vagy értékel, összehasonlítja őket a kijelölt képeken, és támogatja a felhasználási feltételeknek megfelelő modell kiválasztását. Az átadandó eredmény ellenőrzött, betanított ONNX-modell, a VR-fejlesztők számára szükséges felhasználási anyagokkal. A közvetlen felhasználhatóságot a fogadó célkörnyezetben kell igazolni; az ONNX-fájl önmagában nem feltétlenül tartalmaz minden elő- és utófeldolgozást.
 
-A források értelmezéséből levezetett részletek is tervezetek. A VR-kapcsolat javasolt első terjedelme kijelölt régiók 2D-s sejtmag-szegmentációja. Teljes tárgylemez interaktív feldolgozása, 3D-rekonstrukció, klinikai megfelelőség és sejttípus-osztályozás külön vállalás nélkül nem része az alapváltozatnak.
+A VR-menürendszert, a képek megjelenítését és a modell futtatásának fogadó oldali bekötését a VR-projekt valósítja meg. A magszám- és morfológiai számítások, valamint az elő- és utófeldolgozás pontos felelősségi határát az integrációhoz kell rögzíteni. A NucleoBench feladata nem egy külön szegmentációs szolgáltatás üzemeltetése. A 3D-s megtekintés nem jelent automatikusan térfogati szegmentációt.
 
-## 2. A feladatlapból származó követelmények
+A fogadó projekt szereplőivel tisztázandó háttérkérdések:
 
-### CSR-TH-001 — Szakmai háttér bemutatása
+A kérdések alatti válaszok egyeztetési jegyzetek; a követelményszövegekbe még nincsenek átvezetve.
 
-**Követelmény:** A dolgozatnak be kell mutatnia az AI-alapú képanalízis alkalmazhatóságát H&E-festett digitális patológiai mintákon.
+- Kik használják majd a VR-alkalmazást: patológusok, más orvosok, ápolók, kutatók, hallgatók vagy más felhasználók?
 
-**Forrás:** SRC-TH-01; alkalmazhatóság és az orvosi képfeldolgozás szerepe.  
-**Indoklás:** A fejlesztési feladat szakmai környezetének és céljának megértése.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Dokumentumvizsgálat.  
-**Elfogadási feltétel:** A dolgozat ismerteti a bemenetet, a sejtmag-szegmentáció feladatát, felhasználási lehetőségeit és alkalmazási korlátait.  
-**Állapot:** Tervezet.
+  - Egészségügyi dolgozók.
 
-### CSR-TH-002 — Korszerű módszerek és korlátaik áttekintése
+- Mi a használat célja: oktatás, kutatás, bemutató vagy diagnosztikai munka támogatása? Klinikai megfelelőséget a jelen követelmények nem vállalnak automatikusan.
 
-**Követelmény:** A dolgozatnak át kell tekintenie a sejtmag-szegmentációra elérhető releváns módszereket és korlátaikat, különös tekintettel a mélytanulásra.
+  - Diagnosztikai munka támogatása. A klinikai megfeleltethetőség nem tisztázott.
 
-**Forrás:** SRC-TH-01; módszerek vizsgálata és irodalmi háttér.  
-**Indoklás:** Az alkalmazott megoldások kiválasztását szakmai bizonyíték alapozza meg.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Dokumentumvizsgálat.  
-**Elfogadási feltétel:** Dátummal lezárt szakirodalmi áttekintés mutatja be a releváns megközelítéseket, köztük előtanított modern modelleket; a kiválasztás és kizárás indokai és a források visszakereshetők. Ez nem jelent általános state of the art teljesítményvállalást.  
-**Állapot:** Tervezet.
+- A felhasználók a VR-alkalmazásban milyen magszámot, morfológiai jellemzőket vagy más eredményt szeretnének látni?
 
-### CSR-TH-003 — Önállóan tervezett szegmentáló rendszer
+  - Szerintem nekünk ezt nem dolgunk kitalálni. Az átadott modell kimenete egy maszk és az objektumok száma, ha a modell tud példányszintű szegmentációt (instance segmentation), és ennyi.
 
-**Követelmény:** A hallgatónak önállóan megtervezett és megvalósított képfeldolgozó rendszert kell létrehoznia H&E-festett patológiai képek sejtmag-szegmentációjára.
+A követelmények állapota tervezet. Az egyes leírások kérdéslistái az elvárás pontosításához szükséges, még lezárandó döntéseket tartalmazzák; nem kész válaszokat vagy igazolt teljesítést.
 
-**Forrás:** SRC-TH-01; a rendszer tervezése, kivitelezése és dokumentálása.  
-**Indoklás:** A diplomamunka önálló mérnöki hozzájárulásának biztosítása.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Dokumentumvizsgálat és rendszerbemutató.  
-**Elfogadási feltétel:** Dokumentált mintabemeneten végrehajtható a szegmentáció; az eredmény megtekinthető, és a dokumentáció elkülöníti a saját tervezést, fejlesztést és a felhasznált külső komponenseket. Új neurális architektúra nem előfeltétel.  
-**Állapot:** Tervezet.
+## Tartalomjegyzék
 
-### CSR-TH-004 — Objektív teljesítményértékelés
+- [1. Sejtmag-szegmentációs kimenet](#segmentation)
+- [2. Modell-előkészítés, értékelés és kiválasztás](#research-and-use)
+- [3. Modellátadás és VR-integráció](#vr-integration)
+- [4. Ellenőrzés és minőségi bizonyítékok](#quality)
 
-**Követelmény:** A létrehozott rendszer szegmentációs teljesítményét objektív mérőszámokkal kell értékelni.
+<a id="segmentation"></a>
 
-**Forrás:** SRC-TH-01; teljesítményértékelés és mérések bemutatása.  
-**Indoklás:** A működő bemutató mellett számszerű bizonyíték is szükséges.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Mérési jegyzőkönyv vizsgálata.  
-**Elfogadási feltétel:** A közölt eredményekhez azonosítható referenciaadat, adatfelosztás, metrikadefiníció és értékelési egység tartozik; a példányszintű állításokat objektumszintű értékelés támasztja alá. A modellválasztásra használt adatok szerepe elkülönül a végső tesztétől.  
-**Állapot:** Tervezet.
+<h2 style="border-bottom: 6px solid currentColor;">1. Sejtmag-szegmentációs kimenet</h2>
 
-### CSR-TH-005 — Más eljárásokkal való összehasonlítás
+<a id="crs-th-001"></a>
 
-**Követelmény:** A dolgozatnak össze kell hasonlítania a kiválasztott szegmentációs eljárások működését és eredményeit.
+<a id="crs-th-003"></a>
 
-**Forrás:** SRC-TH-01; modellek összehasonlító elemzése és más eljárások eredményeivel való összevetés.  
-**Indoklás:** Az előnyök és hátrányok viszonyítási alap mellett értelmezhetők.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Elemzés és dokumentumvizsgálat.  
-**Elfogadási feltétel:** Legalább két különböző eljárás összevetése szerepel közös értékelési feltételekkel; az eltérő tanítási előzmények és az előtanítási adatok ismert vagy ismeretlen átfedése fel van tüntetve. Eltérő protokollú publikált eredmények külön jelölést kapnak. A végleges modellkör nyitott kérdés.  
-**Állapot:** Tervezet.
+<a id="crs-seg-001"></a>
 
-### CSR-TH-006 — Mérnöki következtetések
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-SEG-001</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Egyedi sejtmagok elkülönítése</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A szegmentáló megoldásnak a bemeneti metszetképen az egyes sejtmagokat egymástól és a háttértől elkülönítő, objektumonként egyedi azonosítót tartalmazó eredményt kell előállítania.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Milyen festésű, szövettípusú és felbontású képek tartoznak a támogatott bemenetek közé?<ul style="list-style-type: circle;"><li><p>Festés: H&amp;E. Felbontás: 35 584 × 35 840 pixel. Fájltípus: TIFF.</p></li></ul></li><li>Az egymással érintkező, de különálló sejtmagokat külön objektumként kell-e visszaadni és megszámolni?<ul style="list-style-type: circle;"><li><p>Igen. A példányszintű szegmentáció biztos elvárás: a cél a valóságban különálló sejtmagok külön objektumként történő digitális leképezése.</p></li></ul></li><li>A vizsgált képrégió külső szélén csak részben látható sejtmagok beleszámítsanak-e a közölt magszámba?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-002">SysRS-DAT-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-pre-001">SysRS-PRE-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-003">SysRS-MOD-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-001">SysRS-INF-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-002">SysRS-INF-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-003">SysRS-INF-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-004">SysRS-INF-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-005">SysRS-INF-005</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-006">SysRS-INF-006</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-007">SysRS-INF-007</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-rel-001">SysRS-REL-001</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-**Követelmény:** A dolgozatnak a kísérleti eredményekből mérnöki következtetéseket és továbbfejlesztési javaslatokat kell levezetnie.
+<a id="research-and-use"></a>
 
-**Forrás:** SRC-TH-01; mérnöki vizsgálat, tapasztalatok és következtetések.  
-**Indoklás:** A fejlesztés eredményeinek és alkalmazhatóságának értelmezése.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Dokumentumvizsgálat.  
-**Elfogadási feltétel:** A következtetések mérési vagy ellenőrzési bizonyítékokra hivatkoznak, tárgyalják a korlátokat és a pontosság–erőforrás kompromisszumokat, és elkülönítik az igazolt eredményt a további hipotézistől.  
-**Állapot:** Tervezet.
+<h2 style="border-bottom: 6px solid currentColor;">2. Modell-előkészítés, értékelés és kiválasztás</h2>
 
-## 3. A VR-projektből származó követelmények
+<a id="crs-res-001"></a>
 
-Az alábbi követelmények a javasolt integrációs cél részletezései. Az érintett VR-fejlesztővel történő egyeztetésük szükséges; nem állítják, hogy az interfész már létezik.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-RES-001</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Grafikus munkafolyamatok</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A NucleoBench-nek grafikus felületről kell elérhetővé tennie a tanítás, az értékelés, az összehasonlítás és a mintaképen végzett szegmentálás indítását, állapotát és eredményét.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Ki használja a NucleoBench felületét a modell előkészítése során?<ul style="list-style-type: circle;"><li><p>Egyelőre a fejlesztő. Megfontolandó a grafikus felület elérése a VR-menürendszer egyik menüpontjaként; ebben az esetben a VR-projekt fejlesztői is használhatják.</p></li></ul></li><li>Mely beállításokat és eredményeket kell a felületen megjeleníteni, és mely kiegészítő műveletek maradhatnak parancssoriak?<ul style="list-style-type: circle;"><li><p>Modellek tanításának és validációs értékelésének beállítása, indítása és követése.</p></li><li><p>Adathalmazok kiválasztása és a hozzájuk tartozó képek, annotációk és adatfelosztások áttekintése.</p></li><li><p>Mentett kísérletek beállításainak és eredményeinek visszakeresése.</p></li><li><p>Kísérletek beállításainak és mérési eredményeinek összehasonlítása.</p></li><li><p>Kiválasztott modell független tesztadatokon történő értékelése.</p></li><li><p>Új képek szegmentálása, a maszkok megtekintése és mentése.</p></li><li><p>A szoftver verziójának és használati információinak megtekintése.</p></li><li><p>A futtatási környezet és a munkakönyvtárak beállítása.</p></li></ul></li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-ui-001">SysRS-UI-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-ui-002">SysRS-UI-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-arc-001">SysRS-ARC-001</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-### CSR-VR-001 — Kijelölt képrégió szegmentálása
+<a id="crs-res-002"></a>
 
-**Követelmény:** A VR-alkalmazás felhasználójának képesnek kell lennie egy megnyitott WSI kijelölt képrégiójához sejtmag-szegmentációt igénybe venni.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-RES-002</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Modellek tanítása hivatalos annotált adathalmazokon</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A NucleoBench-nek lehetővé kell tennie a kiválasztott modellek tanítását vagy támogatott finomhangolását hivatalos, bejáratott, annotált adathalmazokon, valamint a betanított súlyállomány mentését. A VR-projekt jelenleg annotálatlan képei nem szolgálnak felügyelt tanítási céladatként.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely annotált adathalmazok használhatók tanításhoz?<ul style="list-style-type: circle;"><li><p>Bármely hivatalos, bejáratott, annotált adathalmaz.</p></li></ul></li><li>Mely modelleket kell a kiválasztott hivatalos adathalmazokon tanítani vagy finomhangolni?</li><li>Mekkora hardver- és időkeret áll rendelkezésre a tanításhoz?<ul style="list-style-type: circle;"><li><p>A tanítás külön gépen történik. A VR-projekt szempontjából az exportált modell futásideje és szegmentációs teljesítménye számít, nem a tanítás gépigénye vagy időtartama.</p></li></ul></li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-002">SysRS-MOD-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-trn-001">SysRS-TRN-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-trn-002">SysRS-TRN-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-ui-003">SysRS-UI-003</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-**Forrás:** SRC-VR-01; a régióra szűkítés javasolt első integrációs terjedelem.  
-**Indoklás:** Használható AI-funkció biztosítása kezelhető fejlesztési és számítási terjedelemmel.  
-**Prioritás:** Kötelező a javasolt VR-demonstrációhoz.  
-**Ellenőrzés:** Integrációs bemutató.  
-**Elfogadási feltétel:** Egy előzetesen egyeztetett WSI-régióból a NucleoBench szegmentációs eredményt állít elő, amely visszaadható a VR-alkalmazásnak. A bemeneti formátum és átadás módja OQ-01 szerint lezárandó.  
-**Állapot:** Tervezet.
+<a id="crs-res-004"></a>
 
-### CSR-VR-002 — Térben helyes megjelenítés
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-RES-004</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Kísérleti eredmények visszakereshetősége</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A NucleoBench-nek a mentett kísérleti eredményhez visszakereshetően hozzá kell rendelnie a modellt, a súlyállományt, az adatfelosztást, a tényleges beállításokat, a szoftververziót és az értékelési eljárást.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Milyen azonosítókkal és verziókkal kezeljük a képeket, annotációkat és súlyállományokat?</li><li>Mely mentett adatok szükségesek egy korábbi értékelés megismétléséhez?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-pre-003">SysRS-PRE-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-pre-004">SysRS-PRE-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-004">SysRS-MOD-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-trn-002">SysRS-TRN-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-003">SysRS-EVL-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-002">SysRS-INF-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-inf-005">SysRS-INF-005</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-res-001">SysRS-RES-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-res-002">SysRS-RES-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-stu-002">SysRS-STU-002</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-**Követelmény:** A VR-alkalmazásnak képesnek kell lennie a szegmentációs eredményt a hozzá tartozó forrásrégióra térben helyesen illeszteni.
+<a id="crs-res-005"></a>
 
-**Forrás:** SRC-VR-01; az eredmény felhasználhatóságából levezetett igény.  
-**Indoklás:** Eltérő helyre vagy léptékben vetített maszk nem értelmezhető helyesen.  
-**Prioritás:** Kötelező a javasolt VR-demonstrációhoz.  
-**Ellenőrzés:** Integrációs ellenőrzés ismert geometriájú mintával.  
-**Elfogadási feltétel:** Ismert helyzetű referenciaalakzatokkal igazolható a forrás és az eredmény illeszkedése; a koordinátarendszer és az engedett eltérés a teszt előtt OQ-01 szerint rögzített. A NucleoBench felelőssége az illesztéshez szükséges eredmény és térbeli leírás szolgáltatása.  
-**Állapot:** Tervezet.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-RES-005</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Hivatalos előtanított modell bevonása</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A NucleoBench-nek legalább egy hivatalos implementációból származó, azonosítható előtanított szegmentáló modellt kell bevonnia a jelöltek közé, a modellhez szükséges elő- és utófeldolgozás megőrzésével.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely hivatalos modellt és checkpointot használjuk referenciaként?</li><li>Megfelel-e a modell licence és hardverigénye a projektnek?</li><li>Ismert-e a tanítási előzmény és az értékelési adatokkal való előtanítási átfedés?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-005">SysRS-MOD-005</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-### CSR-VR-003 — Feldolgozási visszajelzés
+<a id="crs-th-004"></a>
 
-**Követelmény:** A VR-oldali felhasználónak meg kell tudnia különböztetni a folyamatban lévő, sikeres és sikertelen szegmentációt.
+<a id="crs-res-006"></a>
 
-**Forrás:** SRC-VR-01; az integráció használhatóságából levezetett igény.  
-**Indoklás:** A hiányzó vagy hibás eredmény ne legyen összetéveszthető a sejtmagot nem tartalmazó eredménnyel.  
-**Prioritás:** Kötelező a javasolt VR-demonstrációhoz.  
-**Ellenőrzés:** Integrációs ellenőrzés sikeres és hibás kéréssel.  
-**Elfogadási feltétel:** A NucleoBench olyan visszajelzést szolgáltat, amelyből a fogadó fél azonosíthatja a kérés állapotát és hiba esetén annak okát; a VR-megjelenítés a külső rendszer feladata.  
-**Állapot:** Tervezet.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-RES-006</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Pontosság mérése hivatalos annotált adatokon</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A NucleoBench-nek hivatalos, bejáratott, annotált adathalmazok elkülönített értékelési részén kell mérnie az egyes sejtmagok felismerésének és elkülönítésének pontosságát. A méréshez rögzíteni kell az adatfelosztást, a mérőszámot és az értékelési egységet. Az annotálatlan VR-célképeken nem közölhető referenciaalapú pontosság vagy igazolt pontosságjavulás.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely hivatalos annotált adathalmazok és felosztások szolgáljanak a modellválasztáshoz és a végső teszthez?</li><li>Mely objektumszintű mérőszámokat és magszámhibát használjuk az értékelésben?</li><li>Hogyan párosítjuk az objektumokat, és hogyan számítjuk be a kihagyott, téves, összevont vagy szétdarabolt sejtmagokat?</li><li>A célképeken elvárt minőség ellenőrzéséhez készülhet-e egy kisebb, szakértő által annotált tesztrégió-készlet? Ki biztosítaná?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-001">SysRS-DAT-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-002">SysRS-DAT-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-003">SysRS-DAT-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-004">SysRS-DAT-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-005">SysRS-DAT-005</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-006">SysRS-DAT-006</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-007">SysRS-DAT-007</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-pre-002">SysRS-PRE-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-002">SysRS-MOD-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-003">SysRS-MOD-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-trn-003">SysRS-TRN-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-001">SysRS-EVL-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-002">SysRS-EVL-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-003">SysRS-EVL-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-004">SysRS-EVL-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-005">SysRS-EVL-005</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-006">SysRS-EVL-006</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-007">SysRS-EVL-007</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-stu-004">SysRS-STU-004</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-## 4. Saját kutatási és használati követelmények
+<a id="crs-th-005"></a>
 
-### CSR-RES-001 — Grafikus munkavégzés
+<a id="crs-res-003"></a>
 
-**Követelmény:** A kutatónak grafikus felületen kell tudnia használni a NucleoBench alapvető kutatási munkafolyamatait.
+<a id="crs-res-007"></a>
 
-**Forrás:** SRC-RES-01; GUI iránti kifejezett igény.  
-**Indoklás:** A rendszer használata ne igényeljen forráskód-módosítást.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Felhasználói bemutató.  
-**Elfogadási feltétel:** Grafikus felületről beállítható és indítható egy tanítási kísérlet, egy értékelés és egy új képen végzett szegmentáció; az állapot és az eredmény elérhető.  
-**Állapot:** Tervezet.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-RES-007</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Modelljelöltek és beállítások összehasonlítása</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A NucleoBench-nek legalább két modelljelölt pontosságát azonos, hivatalos annotált értékelési adatokon, feldolgozási idejét és memóriaigényét pedig rögzített futtatási feltételekkel kell összehasonlítania. A tervezés során vizsgálható a tanítási beállítások és az elő- vagy utófeldolgozás hatása; ennek részletes kísérleti feltételei a rendszerkövetelményekben és az értékelési tervben rögzítendők. A tanítási előzmények eltéréseit és az előtanítási átfedést jelölni kell.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely modellek és tanított vagy előtanított változataik szerepeljenek az összehasonlításban?</li><li>Milyen hardveren, képmérettel és feldolgozási szakaszra mérjük az időt és a memóriát?</li><li>Milyen eredménytáblázat és hibapéldák szükségesek a modellválasztás indoklásához?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-001">SysRS-DAT-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-004">SysRS-DAT-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-005">SysRS-DAT-005</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-dat-006">SysRS-DAT-006</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-pre-001">SysRS-PRE-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-pre-002">SysRS-PRE-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-pre-003">SysRS-PRE-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-001">SysRS-MOD-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-002">SysRS-MOD-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-mod-004">SysRS-MOD-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-004">SysRS-EVL-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-005">SysRS-EVL-005</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-006">SysRS-EVL-006</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-evl-007">SysRS-EVL-007</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-res-003">SysRS-RES-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-ui-002">SysRS-UI-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-stu-001">SysRS-STU-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-stu-002">SysRS-STU-002</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-### CSR-RES-002 — Kontrollált kísérletezés
+<a id="crs-res-008"></a>
 
-**Követelmény:** A kutatónak képesnek kell lennie kompatibilis feldolgozási megoldások hatását elkülönítetten vizsgálni.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-RES-008</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Modell kiválasztása a VR-feladathoz</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Az átadandó modellt a hivatalos annotált adatokon mért pontosság, a VR-célképek jellemzői, a célhardveren mért futási igény és a fogadó integráció feltételei alapján kell kiválasztani. A tervezési döntések indokát és a rendelkezésre álló bizonyítékokat rögzíteni kell. A célképeken várható jobb eredmény tervezési cél; helyi referenciaannotáció nélkül nem tekinthető számszerűen igazoltnak. A hivatalos teszteredmény önmagában nem bizonyítja a VR-célképeken elért pontosságot.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Előre készülnek a szegmentációk, vagy használat közben, milyen célhardveren kell eredményt adni?</li><li>Milyen pontossági feltételeket várunk el a kijelölt hivatalos tesztadatokon?</li><li>Mekkora feldolgozási idő és memóriaigény engedhető meg a célkörnyezetben?</li><li>Annotált célképek hiányában milyen szakértői felülvizsgálat és integrációs próba fogadható el az átadáshoz, és milyen korlátozással?</li><li>A fogadó program StarDist-specifikus nyers kimenetet vár-e az ONNX-modelltől, vagy más modell kimenetének feldolgozása is megoldható?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-res-004">SysRS-RES-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-rel-002">SysRS-REL-002</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-stu-003">SysRS-STU-003</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-**Forrás:** SRC-RES-01; kísérleti keretrendszer iránti igény.  
-**Indoklás:** A változás hatása legyen megkülönböztethető más beállítások hatásától.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Kísérleti bemutató és eredményvizsgálat.  
-**Elfogadási feltétel:** Bemutatható két futás, amelyekben egy kijelölt kompatibilis komponens vagy paraméter változik, a többi kísérleti feltétel pedig rögzített és összevethető. Ez nem követeli minden modell belső elemeinek szabad cserélhetőségét.  
-**Állapot:** Tervezet.
+<a id="vr-integration"></a>
 
-### CSR-RES-003 — Kísérletek visszakövethetősége
+<h2 style="border-bottom: 6px solid currentColor;">3. Modellátadás és VR-integráció</h2>
 
-**Követelmény:** A kutatónak egy mentett eredményből vissza kell tudnia keresni az azt előállító kísérlet feltételeit.
+<a id="crs-vr-001"></a>
 
-**Forrás:** SRC-RES-01; reprodukálható kísérletezés.  
-**Indoklás:** Az eredmények értelmezése és megismétlése ne személyes emlékezeten alapuljon.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Mentett futás vizsgálata.  
-**Elfogadási feltétel:** Azonosíthatók a modell és a súlyok, az adatok és felosztásuk, az effektív beállítások, a szoftververziók és az értékelési eljárás. Az ismételhetőség ismert korlátai dokumentáltak; bitazonos GPU-eredményt ez önmagában nem vállal.  
-**Állapot:** Tervezet.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-VR-001</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Betanított modell exportálása ONNX-formátumban</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A NucleoBench-nek a VR-feladatra kiválasztott betanított modellt ONNX-formátumban kell exportálnia, újratanítás és további modellkonverzió nélkül betölthető állapotban.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Milyen ONNX Runtime-verziót és hardvert használ a fogadó projekt?</li><li>Milyen bemeneti képméreteket és adattípusokat kell az exportált modellnek fogadnia?</li><li>Csak a kiválasztott modell vagy további jelöltek exportálása is szükséges?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-rel-003">SysRS-REL-003</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-rel-004">SysRS-REL-004</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-### CSR-RES-004 — Hivatalos előtanított megoldások vizsgálata
+<a id="crs-vr-002"></a>
 
-**Követelmény:** A kutatónak a saját modellimplementációk mellett hivatalos előtanított szegmentációs megoldást is tudnia kell értékelni a NucleoBenchben.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-VR-002</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Modellátadási csomag</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Az ONNX-modellhez át kell adni a bemenetek és kimenetek leírását, a szükséges elő- és utófeldolgozás specifikációját és az értékelési eredményeket, hogy a VR-fejlesztők a modellt a saját feldolgozási folyamatukba illeszthessék.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Ki valósítja meg a kép-előkészítést és a nyers kimenet példánymaszkká alakítását?</li><li>A dokumentáció mellett szükséges-e futtatható mintaprogram, tesztkép és elvárt kimenet?</li><li>Ki számolja a magszámot és a morfológiai jellemzőket: a VR-projekt vagy a NucleoBench?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-rel-003">SysRS-REL-003</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-**Forrás:** SRC-RES-01; az irányegyeztetés során elfogadott bővítés.  
-**Indoklás:** A saját kísérletek eredményei a korszerű, elérhető megoldásokhoz is viszonyíthatók legyenek.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Integrációs bemutató és mérési jegyzőkönyv vizsgálata.  
-**Elfogadási feltétel:** Legalább egy hivatalos implementációból származó, azonosítható előtanított modell eredménye ugyanazzal az értékelési eljárással mérhető, mint a saját modelleké. A modell saját szükséges feldolgozása és az eltérő tanítási előzmény dokumentált. A konkrét jelölt kiválasztása OQ-02 szerint történik.  
-**Állapot:** Tervezet.
+<a id="crs-vr-003"></a>
 
-### CSR-RES-005 — Alkalmazási célhoz kötött választás
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-VR-003</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Modell futtatása a VR-projekt képrégióján</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Az átadott modell használhatóságát a VR-projektben kijelölt WSI-képrégió feldolgozásával kell igazolni a fogadó célkörnyezetben.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely gépen vagy kiszolgálón fut a modell, és melyik csapat juttatja el hozzá a kijelölt képrégiót?</li><li>Milyen formátumú példánymaszkot vár a fogadó alkalmazás?</li><li>Milyen közös integrációs próba és elvárt eredmény alapján fogadja el a VR-csapat az átadást?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-vr-001">SysRS-VR-001</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-**Követelmény:** A kutatónak mérési bizonyítékok alapján kell tudnia szegmentációs megoldást választani egy megnevezett alkalmazási célhoz.
+<a id="crs-vr-004"></a>
 
-**Forrás:** SRC-RES-01; pontosság, erőforrás és integrálhatóság együttes vizsgálata.  
-**Indoklás:** A legmagasabb pontosság nem feltétlenül az egyetlen releváns választási szempont.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Döntési összefoglaló vizsgálata.  
-**Elfogadási feltétel:** Legalább egy alkalmazási célhoz összevethetők a jelöltek pontossági, feldolgozási idő- és memóriaadatai a mérési környezettel együtt, és a választás ezekre hivatkozik. Az elfogadható működési határokat OQ-03 szerint a végső kiválasztás előtt rögzítjük.  
-**Állapot:** Tervezet.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-VR-004</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Maszk illesztése a forrásrégióhoz</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A szegmentációs eredményhez rendelkezésre kell állniuk azoknak a helyzet- és felbontásadatoknak, amelyekkel a VR-alkalmazás a maszkot a forrásrégióra illesztheti és a kijelölt morfológiai jellemzőket megfelelő mértékegységben számíthatja.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Milyen koordinátarendszert és mértékegységeket használ a fogadó alkalmazás?</li><li>Ki biztosítja a régió helyzetét, pixelméretét és az esetleges átméretezés adatait?</li><li>Mekkora illesztési eltérés fogadható el, és milyen mintán ellenőrizzük?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-vr-002">SysRS-VR-002</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-### CSR-RES-006 — Ellenőrizhető minőségi bizonyítékok
+<a id="crs-vr-005"></a>
 
-**Követelmény:** Az értékelőnek át kell tudnia tekinteni a vállalt követelmények igazolását és a saját szoftver unit teszt lefedettségét.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-VR-005</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Feldolgozási állapotok és hibák megkülönböztetése</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A VR-integrációban megkülönböztethetőnek kell lennie a folyamatban lévő feldolgozásnak, a sikeres eredménynek és a hibának. Az érvényes, sejtmagot nem tartalmazó eredmény nem jelezhető feldolgozási hibaként.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely állapotokat és hibaokokat kell a modellt futtató komponensnek átadnia?</li><li>Ki valósítja meg az állapotjelzést és az időtúllépés kezelését a VR-projektben?</li><li>Mennyi várakozás után tekinthető sikertelennek egy feldolgozás?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-vr-003">SysRS-VR-003</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-**Forrás:** SRC-QA-01; közvetített konzulensi visszajelzés.  
-**Indoklás:** A minőség megítéléséhez a teljes forráskód elolvasása nélkül is értelmezhető bizonyíték szükséges.  
-**Prioritás:** Kötelező.  
-**Ellenőrzés:** Követelmény- és tesztjelentés vizsgálata.  
-**Elfogadási feltétel:** Elérhető a követelményekhez kapcsolt ellenőrzések eredménye és a unit tesztekkel mért sor- és áglefedettség jelentése, a mérési körrel, kizárásokkal és forrásverzióval együtt. A hiányzó bizonyíték látható. Százalékos küszöböt e CSR nem állít; az OQ-04 szerint egyeztetendő.  
-**Állapot:** Tervezet.
+<a id="quality"></a>
 
-## 5. Nyitott kérdések és lezárási pontok
+<h2 style="border-bottom: 6px solid currentColor;">4. Ellenőrzés és minőségi bizonyítékok</h2>
 
-Az egyeztető szerepek javaslatok, nem más résztvevők által elfogadott feladatkiosztások.
+<a id="crs-qa-001"></a>
 
-| Azonosító | Eldöntendő kérdés | Javasolt egyeztető | Lezárási pont |
-| --- | --- | --- | --- |
-| OQ-01 | VR-demó terjedelme, WSI-formátum, régióátadás, koordináták, felbontás, kimenet és illesztési tolerancia | Fejlesztő és VR-projekt képviselője | A VR-hez kapcsolódó SysRS-ek rögzítése előtt |
-| OQ-02 | Modell- és adathalmazkör, checkpointok, licencek, előtanítási átfedések, futtathatóság | Fejlesztő, szakmai körhöz konzulensi egyeztetéssel | A végleges kísérleti terv előtt |
-| OQ-03 | Hardverkeret, feldolgozási célok és számszerű elfogadási határok | Fejlesztő és az alkalmazási cél érintettje | A végső modellkiválasztás és teszt előtt, pilotmérések után |
-| OQ-04 | Lefedettség mérési köre, kizárások és elvárt küszöbök | Fejlesztő és konzulens | A minőségi SWRS-ek véglegesítése előtt |
-| OQ-05 | A feladatlap munkapéldányának megfelelése a hivatalosan elfogadott feladatlapnak | Fejlesztő | A CSR-alap jóváhagyása előtt |
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-QA-001</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Automatizált működési ellenőrzések</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A saját szoftver feldolgozási lépéseit egységtesztekkel, a fő munkafolyamatokat és a VR-integrációt integrációs tesztekkel kell ellenőrizni. Az ONNX-export ellenőrzésének az eredeti és exportált modell eredményeit is össze kell hasonlítania.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely modulok, teljes folyamatok és hibás bemenetek tesztelése kötelező?</li><li>Milyen numerikus és maszkszintű eltérés engedhető meg az ONNX-export ellenőrzésekor?</li><li>Mely tesztek futnak minden átadás előtt, és melyekhez szükséges a tényleges VR-célkörnyezet?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-rel-004">SysRS-REL-004</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-qa-001">SysRS-QA-001</a></li><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-qa-003">SysRS-QA-003</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-## 6. Levezetés és változáskezelés
+<a id="crs-qa-002"></a>
 
-A következő lépés a szoftveres teljesítést igénylő CSR-ek SysRS-ekre bontása és a korábbi `NB-*` követelmények megfeleltetése. A dolgozati követelményekhez dokumentációs bizonyíték is rendelhető. Ebben a változatban még nincs kitöltött levezetési mátrix, tesztjegyzőkönyv vagy teljesítési állítás.
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-QA-002</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Követelmények és ellenőrzések követhetősége</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A követelményeknek stabil, egyedi azonosítóval és kétirányú CRS–SysRS–SWRS hivatkozásokkal kell rendelkezniük. A követelményhez hozzá kell rendelni az ellenőrző tesztet vagy eljárást; a hiányzó levezetéseknek és ellenőrzéseknek azonosíthatóknak kell lenniük.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Milyen nézetben kell a kapcsolatokat a konzulensnek áttekintenie?</li><li>Mely hiányzó levezetések vagy ellenőrzések akadályozzák meg az átadás elfogadását?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-qa-002">SysRS-QA-002</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
 
-| Változat | Dátum | Változás |
-| --- | --- | --- |
-| 0.1 | 2026. november 4. | Első CSR-tervezet: feladatlap, VR-integráció és saját kutatási igények; nyitott kérdések rögzítése. |
+<a id="crs-qa-003"></a>
+
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-QA-003</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Ellenőrzési eredmények jelentése</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Az átadáshoz követelményenként visszakereshető ellenőrzési jelentést kell biztosítani, amely megadja a vizsgált szoftververziót, az ellenőrzés eredményét és annak bizonyítékát. A sikeres, sikertelen és el nem végzett ellenőrzéseket külön kell jelölni.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Milyen jelentést és bizonyítékokat kér a konzulens és az átvevő VR-csapat?</li><li>Milyen ismert hibával vagy el nem végzett ellenőrzéssel fogadható el az átadás?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-qa-003">SysRS-QA-003</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<a id="crs-qa-004"></a>
+
+<div style="width: 100%; overflow-x: auto; margin-left: 0;">
+<table style="width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; margin-left: 0; margin-right: 0; border-bottom: 0;">
+<colgroup>
+<col style="width: 10%;">
+<col style="width: 18%;">
+<col style="width: 52.67%;">
+<col style="width: 7.33%;">
+<col style="width: 12%;">
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Azonosító</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Cím</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Leírás</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Állapot</th>
+<th style="text-align: left; vertical-align: top; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor;">Teljesítik <span style="color: #2e7d32; font-weight: bold;">↓</span></th>
+</tr>
+</thead>
+<tbody style="border-bottom: 0;">
+<tr style="border-bottom: 0;">
+<td style="vertical-align: top; text-align: left; white-space: nowrap; border-bottom: 0;"><strong>CRS-QA-004</strong></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tesztlefedettségi jelentés</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">A saját kód automatizált tesztjeihez sor- és áglefedettségi jelentést kell készíteni, a vizsgált szoftververzió, mérési kör, kizárások és elért értékek feltüntetésével.<br><br><strong>Egyeztetendő kérdések:</strong><ul><li>Mely kódrészek tartoznak a mérésbe, és mely kizárások fogadhatók el?</li><li>Mekkora sor- és áglefedettség szükséges; kell-e külön célérték a kritikus modulokra?</li><li>Milyen formában és milyen gyakorisággal kell a jelentést előállítani?</li></ul></td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;">Tervezet</td>
+<td style="vertical-align: top; text-align: left; white-space: normal; overflow-wrap: break-word; border-bottom: 0;"><ul style="list-style: none; margin: 0; padding: 0;"><li style="white-space: nowrap;">• <a href="system_requirements.md#sysrs-qa-004">SysRS-QA-004</a></li></ul></td>
+</tr>
+</tbody>
+</table>
+</div>

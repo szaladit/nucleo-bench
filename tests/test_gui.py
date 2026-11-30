@@ -7,7 +7,7 @@ import json
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QObject, QUrl
+from PySide6.QtCore import QObject, QUrl, QMetaObject
 from PySide6.QtGui import QGuiApplication, QTextDocument
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -19,6 +19,7 @@ from gui.backend.diagnostics_controller import DiagnosticsController
 from gui.backend.gui_controller import GuiController
 from gui.backend.log_model import LogModel
 from gui.backend.prediction_controller import PredictionController
+from gui.backend.onnx_export_controller import OnnxExportController
 from gui.backend.queue_controller import QueueController
 from gui.backend.run_list_model import RunListModel
 from gui.backend.run_evaluation_controller import RunEvaluationController
@@ -243,12 +244,13 @@ class GuiTests(unittest.TestCase):
         context_objects = {
             "guiController": GuiController(),
             "configController": config_controller,
-            "runModel": RunListModel(),
+            "runModel": RunListModel(root=evaluation_root),
             "logModel": log_model,
             "queueController": QueueController(config_controller, log_model),
             "compareController": CompareController(),
             "testController": TestController(),
             "predictionController": PredictionController(),
+            "onnxExportController": OnnxExportController(),
             "runEvaluationController": run_evaluation_controller,
             "diagnosticsController": diagnostics_controller,
             "comparisonModel": ComparisonListModel(),
@@ -266,6 +268,23 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(engine.rootObjects())
         self.assertEqual(warnings, [])
         window = engine.rootObjects()[0]
+        onnx_dialog = window.findChild(QObject, "onnxExportDialog")
+        self.assertIsNotNone(onnx_dialog)
+        export_button = window.findChild(QObject, "savedRunsOnnxExportButton")
+        load_button = window.findChild(QObject, "savedRunsLoadButton")
+        self.assertIsNotNone(export_button)
+        self.assertIsNotNone(load_button)
+        self.assertEqual(load_button.property("text"), "Load runs to Train && Eval")
+        self.assertFalse(export_button.property("enabled"))
+        context_objects["runModel"].toggleSelected(0)
+        self.app.processEvents()
+        self.assertTrue(export_button.property("enabled"))
+        QMetaObject.invokeMethod(export_button, "clicked")
+        self.app.processEvents()
+        self.assertEqual(onnx_dialog.property("sourceRun"), str(evaluation_run.resolve()))
+        self.assertTrue(onnx_dialog.property("visible"))
+        self.assertEqual(warnings, [])
+        QMetaObject.invokeMethod(onnx_dialog, "close")
         self.assertEqual(window.property("minimumWidth"), 1560)
         window.setProperty("width", 1100)
         window.setProperty("height", 700)
@@ -304,6 +323,33 @@ class GuiTests(unittest.TestCase):
         self.assertFalse(config_content.property("enabled"))
         context_objects["queueController"]._set_running(False)
         temporary_directory.cleanup()
+
+    def test_onnx_controller_rejects_run_without_checkpoint(self):
+        controller = OnnxExportController()
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / "config.json").write_text('{"model": "unet"}')
+            self.assertFalse(controller.startExport(directory, 0))
+            self.assertFalse(controller.running)
+            self.assertIn("checkpoint.pth", controller.errorMessage)
+
+    def test_onnx_controller_starts_background_tool_and_reads_result(self):
+        from unittest.mock import patch
+        controller = OnnxExportController()
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            (run / "config.json").write_text('{"model": "unet"}')
+            (run / "checkpoint.pth").write_bytes(b"checkpoint")
+            with patch.object(controller, "_start_tool", return_value=True) as start:
+                self.assertTrue(controller.startExport(str(run), 128))
+                self.assertEqual(start.call_args.args[0],
+                                 ["tools/export_onnx.py", str(run.resolve()), "--input-size", "128"])
+            output = run / "export"
+            output.mkdir()
+            (output / "model.onnx").write_bytes(b"onnx")
+            (output / "metadata.json").write_text("{}")
+            controller._handle_success(f"Exported ONNX: {output}\n")
+            self.assertEqual(controller.resultPath, str(output.resolve()))
+            self.assertTrue(controller.resultUrl.startswith("file:"))
 
     def test_queue_controller_extracts_carriage_return_progress(self):
         config_controller = ConfigController()

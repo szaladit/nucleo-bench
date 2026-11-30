@@ -165,6 +165,39 @@ Potential deployments include a local GPU workstation, an institutional GPU serv
 
 Clinical deployment, diagnostic claims, regulatory validation, and hospital-system integration are separate projects and are not implied by the thesis benchmark.
 
+## Deferred engineering plans
+
+### SWRS to design, source code, and unit-test traceability
+
+Recorded on 2026-11-30 as a future implementation plan. This entry authorizes recording the idea only; the directory migration, requirement links, design documents, and additional tests have not been implemented by this note.
+
+The intended traceability chain is:
+
+`Excel SWRS identifier → component design document → source function(s) → unit test(s)`
+
+Each component/module should keep its source code, unit tests, and design documents together in `src`, `tst`, and `req` subdirectories. Every Python source file should have a corresponding unit-test file and a design document. The proposed structure, retaining the example test filenames as supplied, is:
+
+```text
+Module/
+    src/
+        unit1.py
+        unit2.py
+    tst/
+        unit1_UT.cpp
+        unit2.UT.cpp
+    req/
+        unit1_DD.md
+        unit2_DD.md
+```
+
+The `.cpp` test extensions and the differing `_UT` / `.UT` separators are provisional examples. Before implementation, agree on the test language and consistent filenames for the Python code, the module boundaries, and migration of imports and existing tests.
+
+An SWRS may map to multiple design documents, functions, and tests; a document, function, or test may support multiple SWRS records. Each unit design document should identify the applicable SWRS IDs, describe the unit's responsibility and relevant behavior, and explicitly map those IDs to source function names and corresponding test names or cases. A file-level test counterpart alone does not establish that every requirement or behavior has been verified.
+
+The Excel SWRS records should link to the relevant Markdown design files in each component's `req` directory. Prefer repository-relative paths so that a complete checkout can be moved to another machine without changing absolute drive paths. Markdown rendering and direct navigation to a heading from Excel depend on the receiving application and must be checked before promising section-level navigation. Record the SWRS ID in the design document as the stable requirement reference rather than relying solely on an Excel row number.
+
+The later implementation should decide where design-document links belong in the workbook, how multiple document links are represented, and how to check for missing SWRS mappings, missing file counterparts, and broken references. Keep the existing higher/lower-level requirement relationships distinct from design and test evidence. Test results remain separate evidence from the mere existence of a link.
+
 ## Guidance for the thesis future-work section
 
 The final thesis section should be derived from the deferred research and productization sections above. For every retained item, explain:

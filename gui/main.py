@@ -19,6 +19,7 @@ from gui.backend.diagnostics_controller import DiagnosticsController
 from gui.backend.gui_controller import GuiController
 from gui.backend.log_model import LogModel
 from gui.backend.prediction_controller import PredictionController
+from gui.backend.onnx_export_controller import OnnxExportController
 from gui.backend.queue_controller import QueueController
 from gui.backend.run_list_model import RunListModel
 from gui.backend.run_evaluation_controller import RunEvaluationController
@@ -53,6 +54,7 @@ def main():
     compare_controller = CompareController()
     test_controller = TestController()
     prediction_controller = PredictionController()
+    onnx_export_controller = OnnxExportController()
     run_evaluation_controller = RunEvaluationController()
     diagnostics_controller = DiagnosticsController()
     comparison_model = ComparisonListModel()
@@ -60,6 +62,7 @@ def main():
     app.aboutToQuit.connect(compare_controller.shutdown)
     app.aboutToQuit.connect(test_controller.shutdown)
     app.aboutToQuit.connect(prediction_controller.shutdown)
+    app.aboutToQuit.connect(onnx_export_controller.shutdown)
     app.aboutToQuit.connect(diagnostics_controller.shutdown)
     app.aboutToQuit.connect(sleep_policy_guard.restore)
     compare_controller.comparisonCompleted.connect(comparison_model.refresh)
@@ -76,6 +79,7 @@ def main():
     context.setContextProperty("compareController", compare_controller)
     context.setContextProperty("testController", test_controller)
     context.setContextProperty("predictionController", prediction_controller)
+    context.setContextProperty("onnxExportController", onnx_export_controller)
     context.setContextProperty("runEvaluationController", run_evaluation_controller)
     context.setContextProperty("diagnosticsController", diagnostics_controller)
     context.setContextProperty("comparisonModel", comparison_model)

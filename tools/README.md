@@ -57,6 +57,60 @@ py tools\setup\setup_environment.py --install
 
 Megjegyzes: a `--install` csak a `tools/setup/requirements.txt` nem-Torch csomagjait telepiti, es elotte megerositest ker. A PyTorch telepites szandekosan manualis marad, mert CPU/CUDA buildet gep szerint kell valasztani.
 
+## `export_onnx.py`
+
+Mentett futásból ONNX-modellt készít. A GUI **Saved runs** oldalán pontosan egy futást
+kijelölve a felső **Export ONNX** gomb indítja az exportablakot. A párbeszédablakban a bemeneti méret 0 értéke
+a futás mentett csempeméretét használja. Az export külön háttérfolyamatban fut,
+leállítható, a napló és a kész export mappája elérhető az ablakból.
+
+Függőségek (a megfelelő PyTorch-környezet telepítése után):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r tools\setup\requirements-onnx.txt
+```
+
+Parancssorból futásazonosító vagy tetszőleges mentett futáskönyvtár használható:
+
+```powershell
+.\.venv\Scripts\python.exe tools\export_onnx.py <run_id_vagy_run_mappa>
+.\.venv\Scripts\python.exe tools\export_onnx.py <run> --output-dir generated_files\releases\my_onnx
+.\.venv\Scripts\python.exe tools\export_onnx.py <run> --input-size 256 --verification-image path\to\sample.png
+```
+
+Csak `config.json`-t és kompatibilis `checkpoint.pth`-t tartalmazó futás exportálható.
+Ez tanítási, teszt- vagy más mentett futás is lehet, ha mindkét állomány rendelkezésre áll.
+A mentett súlyok és konfiguráció változatlanok maradnak; nem történik újratanítás.
+
+Alapértelmezett kimenet: `<run>/exports/onnx_<timestamp>/`:
+
+- `model.onnx`: a modell saját nyers kimeneteivel, minden névvel ellátott tenzort megőrizve;
+- `metadata.json`: bemeneti és kimeneti alakok, adattípusok, modell-, dekóder- és
+  utófeldolgozási azonosítók, küszöb, checkpoint-hash és numerikus ellenőrzés;
+- `config.json`: az exporthoz használt effektív konfiguráció;
+- `README.md`: felhasználási és ellenőrzési tudnivalók.
+
+A modell batchmérete 1, a csatornaszám és a négyzetes képméret rögzített. Az alapértelmezett
+opset 18; `--opset` argumentummal megadható másik, legalább 18-as verzió. Az adott verzió
+exportálhatóságát és a fogadó környezet támogatását ellenőrizni kell. A HoVer-Net eredeti és
+gyors módja a saját bemeneti geometriáját igényli; a többi modell méretének az előírt
+oszthatósági feltételeket kell teljesítenie.
+
+Az ONNX checker és az ONNX Runtime CPU-futtatás minden nyers kimenetet összehasonlít
+a PyTorch-kimenettel két determinisztikus szintetikus bemeneten. Alapértelmezett tolerancia:
+`rtol=1e-3`, `atol=1e-3`; a `--rtol` és `--atol` argumentumokkal módosítható, az értékek
+bekerülnek a jelentésbe. A `--verification-image` egy további, RGB-re alakított és az
+exportméretre átméretezett valódi képet ad a numerikus ellenőrzéshez. Ez nem pontosságmérés.
+Hiba esetén nem jelenik meg sikeresként a kész export, és meglévő célmappa nem írható felül.
+
+Az ONNX-fájl **nem kész példánymaszkot vagy objektumszámot ad**. A modellfüggő dekódolás,
+utófeldolgozás, a nagy képek csempézése és a maszkmentés a fogadó alkalmazás feladata.
+Az alap RGB-előfeldolgozás: `float32 / 255`, NCHW elrendezés. A geometria és a szükséges
+beállítások a metaadatokban és a konfigurációban szerepelnek. Ha `--input-size` felülírja
+a mentett méretet, a fogadó csempézést az export tényleges bemeneti és kimeneti méretéhez
+kell igazítani. A numerikus ellenőrzés nem igazolja a szegmentációs pontosságot, a végső
+maszkok azonosságát vagy a klinikai megfelelőséget.
+
 ## `export_release.py`
 
 Cel: egy mentett training runbol hordozhato inference release mappat keszit.

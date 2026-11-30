@@ -12,6 +12,92 @@ Item {
         ? runEvaluationController.plotImages
         : runEvaluationController.visualImages
 
+    Dialog {
+        id: onnxDialog
+        objectName: "onnxExportDialog"
+        property string sourceRun: ""
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: 780
+        height: 560
+        modal: true
+        title: "Export saved model to ONNX"
+        standardButtons: onnxExportController.running ? Dialog.NoButton : Dialog.Close
+        closePolicy: onnxExportController.running ? Popup.NoAutoClose : Popup.CloseOnEscape
+        contentItem: ColumnLayout {
+            spacing: 12
+            Text {
+                Layout.fillWidth: true
+                text: onnxDialog.sourceRun
+                color: Theme.textPrimary
+                wrapMode: Text.WrapAnywhere
+            }
+            Text {
+                Layout.fillWidth: true
+                text: "Exports the saved model and verifies its raw outputs with ONNX Runtime. "
+                    + "Instance-mask postprocessing remains outside the ONNX file."
+                color: Theme.textSecondary
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Text { text: "Input size (0 = saved tile size)"; color: Theme.textPrimary }
+                SpinBox { id: onnxInputSize; from: 0; to: 4096; value: 0; editable: true; enabled: !onnxExportController.running }
+                Item { Layout.fillWidth: true }
+                Button {
+                    objectName: "onnxExportStartButton"
+                    text: "Export ONNX"
+                    enabled: !onnxExportController.running && !queueController.running
+                        && !testController.running && !predictionController.running
+                        && !compareController.running
+                    onClicked: onnxExportController.startExport(onnxDialog.sourceRun, onnxInputSize.value)
+                }
+                Button {
+                    text: "Stop"
+                    enabled: onnxExportController.running
+                    onClicked: onnxExportController.stop()
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: onnxExportController.status
+                color: onnxExportController.errorMessage.length ? Theme.red : Theme.textPrimary
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: onnxExportController.errorMessage.length > 0
+                text: onnxExportController.errorMessage
+                color: Theme.red
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: 3
+                elide: Text.ElideRight
+            }
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                TextArea {
+                    text: onnxExportController.outputText
+                    readOnly: true
+                    wrapMode: TextEdit.WrapAnywhere
+                    color: Theme.textPrimary
+                    onTextChanged: cursorPosition = length
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: onnxExportController.resultPath.length > 0
+                text: "Saved to: " + onnxExportController.resultPath
+                color: Theme.green
+                wrapMode: Text.WrapAnywhere
+            }
+            Button {
+                text: "Open export folder"
+                enabled: onnxExportController.resultPath.length > 0
+                onClicked: Qt.openUrlExternally(onnxExportController.resultUrl)
+            }
+        }
+        background: Rectangle { color: Theme.surface; radius: Theme.radiusLarge; border.color: Theme.border }
+    }
+
     function requestDeletion(action) {
         deleteDialog.action = action
         deleteDialog.open()
@@ -177,10 +263,22 @@ Item {
                 onClicked: runModel.clearSelection()
             }
             Button {
-                text: "Load runs to Train & Eval"
+                objectName: "savedRunsOnnxExportButton"
+                text: "Export ONNX"
+                enabled: runModel.selectedCount === 1 && !queueController.running
+                    && !testController.running && !predictionController.running
+                    && !compareController.running && !onnxExportController.running
+                onClicked: {
+                    onnxDialog.sourceRun = runModel.selectedPaths[0]
+                    onnxDialog.open()
+                }
+            }
+            Button {
+                objectName: "savedRunsLoadButton"
+                text: "Load runs to Train && Eval"
                 enabled: runModel.selectedCount > 0 && !queueController.running
                     && !testController.running && !predictionController.running
-                    && !compareController.running
+                    && !compareController.running && !onnxExportController.running
                 onClicked: page.requestRunImport()
             }
             Button {
@@ -202,14 +300,14 @@ Item {
                 text: "Delete selected"
                 enabled: runModel.selectedCount > 0 && !queueController.running
                     && !testController.running && !predictionController.running
-                    && !compareController.running
+                    && !compareController.running && !onnxExportController.running
                 onClicked: page.requestDeletion("selected")
             }
             Button {
                 text: "Delete all"
                 enabled: runModel.count > 0 && !queueController.running
                     && !testController.running && !predictionController.running
-                    && !compareController.running
+                    && !compareController.running && !onnxExportController.running
                 onClicked: page.requestDeletion("all")
             }
             Button { text: "Refresh"; onClicked: runModel.refresh() }
@@ -463,7 +561,7 @@ Item {
                                         Text { text: modelData; color: Theme.textSecondary; font.pixelSize: 9 }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: String(runEvaluationController.overview[modelData] || "—")
+                                            text: String(runEvaluationController.overview[modelData] || "â€”")
                                             color: Theme.textPrimary
                                             font.pixelSize: 12
                                             font.bold: true

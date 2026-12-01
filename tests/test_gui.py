@@ -15,6 +15,7 @@ from PySide6.QtQuickControls2 import QQuickStyle
 from gui.backend.config_controller import ConfigController
 from gui.backend.compare_controller import CompareController
 from gui.backend.comparison_list_model import ComparisonListModel
+from gui.backend.exported_run_list_model import ExportedRunListModel
 from gui.backend.diagnostics_controller import DiagnosticsController
 from gui.backend.gui_controller import GuiController
 from gui.backend.log_model import LogModel
@@ -234,13 +235,21 @@ class GuiTests(unittest.TestCase):
             encoding="utf-8",
         )
         (evaluation_run / "config.json").write_text(
-            json.dumps({"model": "unet", "eval_dataset": "consep"}),
+            json.dumps({"model": "unet", "eval_dataset": "consep", "tile_size": 256}),
             encoding="utf-8",
         )
         run_evaluation_controller = RunEvaluationController(runs_root=evaluation_root)
+        (evaluation_run / "checkpoint.pth").write_bytes(b"checkpoint")
         run_evaluation_controller.openRun(str(evaluation_run))
         diagnostics_controller = DiagnosticsController()
         diagnostics_controller._handle_success("Python: OK - 3.12\nCUDA: WARNING - not available\n")
+        legacy_export = evaluation_run / "onnx_exports" / "20261130_120000_ONNX"
+        legacy_export.mkdir(parents=True)
+        (legacy_export / "model.onnx").write_bytes(b"legacy")
+        (legacy_export / "metadata.json").write_text(json.dumps({
+            "model": "unet", "source_run": str(evaluation_run),
+            "input": {"shape": [1, 3, 256, 256]}, "verification": {"status": "passed"},
+        }), encoding="utf-8")
         context_objects = {
             "guiController": GuiController(),
             "configController": config_controller,
@@ -254,6 +263,7 @@ class GuiTests(unittest.TestCase):
             "runEvaluationController": run_evaluation_controller,
             "diagnosticsController": diagnostics_controller,
             "comparisonModel": ComparisonListModel(),
+            "exportedRunModel": ExportedRunListModel(root=evaluation_run / "onnx_exports"),
         }
         for name, value in context_objects.items():
             engine.rootContext().setContextProperty(name, value)
@@ -283,8 +293,41 @@ class GuiTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(onnx_dialog.property("sourceRun"), str(evaluation_run.resolve()))
         self.assertTrue(onnx_dialog.property("visible"))
+        size_label = window.findChild(QObject, "onnxInputSizeLabel")
+        self.assertIsNotNone(size_label)
+        self.assertEqual(size_label.property("text"), "256 × 256 px")
+        self.assertTrue(window.findChild(QObject, "onnxExportStartButton").property("enabled"))
         self.assertEqual(warnings, [])
         QMetaObject.invokeMethod(onnx_dialog, "close")
+        for page_index in range(9):
+            context_objects["guiController"].navigate(page_index)
+            self.app.processEvents()
+        self.assertIsNotNone(window.findChild(QObject, "exportedRunsPage"))
+        context_objects["guiController"].navigate(4)
+        self.app.processEvents()
+        export_list = window.findChild(QObject, "exportedRunsList")
+        self.assertEqual(export_list.property("count"), 1)
+        QMetaObject.invokeMethod(export_list, "forceLayout")
+        self.app.processEvents()
+        def find_visual_item(item, name):
+            if item.objectName() == name:
+                return item
+            for child in item.childItems():
+                found = find_visual_item(child, name)
+                if found is not None:
+                    return found
+            return None
+        details_button = find_visual_item(export_list, "exportedRunDetailsButton")
+        self.assertIsNotNone(details_button)
+        QMetaObject.invokeMethod(details_button, "clicked")
+        self.app.processEvents()
+        details_dialog = window.findChild(QObject, "exportedRunDetailsDialog")
+        self.assertTrue(details_dialog.property("visible"))
+        self.assertIn('"model": "unet"', details_dialog.property("details"))
+        QMetaObject.invokeMethod(details_dialog, "close")
+        self.assertEqual(warnings, [])
+        context_objects["guiController"].navigate(0)
+        self.app.processEvents()
         self.assertEqual(window.property("minimumWidth"), 1560)
         window.setProperty("width", 1100)
         window.setProperty("height", 700)
@@ -328,28 +371,105 @@ class GuiTests(unittest.TestCase):
         controller = OnnxExportController()
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / "config.json").write_text('{"model": "unet"}')
-            self.assertFalse(controller.startExport(directory, 0))
+            self.assertFalse(controller.startExport(directory))
             self.assertFalse(controller.running)
             self.assertIn("checkpoint.pth", controller.errorMessage)
+
+    def test_exported_runs_list_filters_incomplete_exports_and_preserves_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "exported_runs"
+            model = ExportedRunListModel(root=root)
+            self.assertEqual(model.count, 0)
+            root.mkdir()
+            for name in ["20261130_120000_ONNX", "20261130_120001_ONNX", ".onnx-export-incomplete", "incomplete_ONNX"]:
+                export = root / name
+                export.mkdir()
+                (export / "model.onnx").write_bytes(b"onnx")
+                if name == "incomplete_ONNX":
+                    continue
+                (export / "metadata.json").write_text(json.dumps({
+                    "model": "cellpose", "source_run": "C:/saved runs/deleted_source",
+                    "input": {"shape": [1, 3, 256, 256]}, "verification": {"status": "passed"},
+                }), encoding="utf-8")
+                (export / "README.md").write_text("# Export", encoding="utf-8")
+            os.utime(root / "20261130_120000_ONNX" / "model.onnx", (100, 100))
+            os.utime(root / "20261130_120001_ONNX" / "model.onnx", (200, 200))
+            model.refresh()
+            self.assertEqual(model.count, 2)
+            roles = {value.decode(): key for key, value in model.roleNames().items()}
+            first = model.index(0, 0)
+            self.assertEqual(model.data(first, roles["exportName"]), "20261130_120001_ONNX")
+            self.assertEqual(model.data(first, roles["modelName"]), "cellpose")
+            self.assertEqual(model.data(first, roles["sourceRun"]), "C:/saved runs/deleted_source")
+            self.assertEqual(model.data(first, roles["inputShape"]), "1 × 3 × 256 × 256")
+            self.assertEqual(model.data(first, roles["verification"]), "passed")
+            self.assertTrue(model.data(first, roles["folderUrl"]).startswith("file:"))
+            self.assertIn('"model": "cellpose"', model.data(first, roles["detailsText"]))
+            (root / "20261130_120001_ONNX" / "metadata.json").write_text("not JSON")
+            model.refresh()
+            self.assertEqual(model.data(first, roles["verification"]), "Invalid metadata")
+
+    def test_exported_runs_reads_embedded_metadata_without_companion_files(self):
+        try:
+            import onnx
+        except ImportError:
+            self.skipTest("ONNX dependency not installed")
+        from pipeline.export.onnx_metadata import embed_export_metadata
+        with tempfile.TemporaryDirectory() as directory:
+            export = Path(directory) / "20261130_120000_ONNX"
+            export.mkdir()
+            graph = onnx.helper.make_graph([], "test", [], [])
+            model = onnx.helper.make_model(graph)
+            embed_export_metadata(model, {"model": "unet", "source_run": "saved_run",
+                "input": {"shape": [1, 3, 256, 256]}, "verification": {"status": "passed"}}, "Export")
+            onnx.save_model(model, str(export / "model.onnx"))
+            browser = ExportedRunListModel(root=directory)
+            roles = {value.decode(): key for key, value in browser.roleNames().items()}
+            self.assertEqual(browser.count, 1)
+            self.assertEqual(browser.data(browser.index(0, 0), roles["modelName"]), "unet")
+            self.assertEqual(browser.data(browser.index(0, 0), roles["verification"]), "passed")
+            self.assertEqual({p.name for p in export.iterdir()}, {"model.onnx"})
 
     def test_onnx_controller_starts_background_tool_and_reads_result(self):
         from unittest.mock import patch
         controller = OnnxExportController()
         with tempfile.TemporaryDirectory() as directory:
             run = Path(directory)
-            (run / "config.json").write_text('{"model": "unet"}')
+            (run / "config.json").write_text('{"model": "unet", "tile_size": 128}')
             (run / "checkpoint.pth").write_bytes(b"checkpoint")
             with patch.object(controller, "_start_tool", return_value=True) as start:
-                self.assertTrue(controller.startExport(str(run), 128))
+                self.assertTrue(controller.prepareExport(str(run)))
+                self.assertEqual(controller.inputSize, 128)
+                self.assertTrue(controller.startExport(str(run)))
                 self.assertEqual(start.call_args.args[0],
-                                 ["tools/export_onnx.py", str(run.resolve()), "--input-size", "128"])
+                                 ["tools/export_onnx.py", str(run.resolve())])
             output = run / "export"
             output.mkdir()
-            (output / "model.onnx").write_bytes(b"onnx")
-            (output / "metadata.json").write_text("{}")
+            try:
+                import onnx
+            except ImportError:
+                self.skipTest("ONNX dependency not installed")
+            from pipeline.export.onnx_metadata import embed_export_metadata
+            exported = onnx.helper.make_model(onnx.helper.make_graph([], "test", [], []))
+            embed_export_metadata(exported, {"verification": {"status": "passed"}}, "Export")
+            onnx.save_model(exported, str(output / "model.onnx"))
             controller._handle_success(f"Exported ONNX: {output}\n")
             self.assertEqual(controller.resultPath, str(output.resolve()))
             self.assertTrue(controller.resultUrl.startswith("file:"))
+
+    def test_onnx_controller_clears_size_when_next_run_has_no_saved_geometry(self):
+        controller = OnnxExportController()
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory)
+            (run / "checkpoint.pth").write_bytes(b"checkpoint")
+            (run / "config.json").write_text('{"model": "unet", "tile_size": 256}')
+            self.assertTrue(controller.prepareExport(str(run)))
+            self.assertEqual(controller.inputSize, 256)
+            (run / "config.json").write_text('{"model": "unet"}')
+            self.assertFalse(controller.prepareExport(str(run)))
+            self.assertEqual(controller.inputSize, 0)
+            self.assertFalse(controller.canExport)
+            self.assertIn("tile_size", controller.errorMessage)
 
     def test_queue_controller_extracts_carriage_return_progress(self):
         config_controller = ConfigController()

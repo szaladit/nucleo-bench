@@ -49,6 +49,7 @@ Rectangle {
                 { label: "Datasets", code: "DS", icon: "../../assets/icons/dataset.png" },
                 { label: "Saved runs", code: "SR", icon: "../../assets/icons/savedruns.png" },
                 { label: "Compared runs", code: "CR", icon: "../../assets/icons/comparedruns.png" },
+                { label: "Exported runs", code: "ER", icon: "../../assets/icons/exportedruns.png" },
                 { label: "Test", code: "TS", icon: "../../assets/icons/test.png" },
                 { label: "Prediction", code: "PR", icon: "../../assets/icons/prediction.png" },
                 { label: "About", code: "AB", icon: "../../assets/icons/about.png" }
@@ -72,8 +73,8 @@ Rectangle {
             Layout.fillWidth: true
             text: "Settings"
             iconSource: "../../assets/icons/settings.png"
-            selected: root.currentIndex === 7
-            onClicked: root.pageSelected(7)
+            selected: root.currentIndex === 8
+            onClicked: root.pageSelected(8)
         }
 
         Rectangle {

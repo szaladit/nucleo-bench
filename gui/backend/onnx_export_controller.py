@@ -7,10 +7,40 @@ from gui.backend.tool_process_controller import ToolProcessController, ROOT_DIR
 
 class OnnxExportController(ToolProcessController):
     resultChanged = Signal()
+    inputChanged = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._result_path = ""
+        self._input_size = 0
+        self._source_run = None
+
+    @Property(int, notify=inputChanged)
+    def inputSize(self):
+        return self._input_size
+
+    @Property(bool, notify=inputChanged)
+    def canExport(self):
+        return self._input_size > 0
+
+    @Slot(str, result=bool)
+    def prepareExport(self, run_path):
+        if self.running:
+            return False
+        from pipeline.export.onnx_model import inspect_export_source, load_export_config
+        self._input_size = 0
+        self._source_run = None
+        try:
+            run_dir = inspect_export_source(run_path)
+            self._input_size = load_export_config(run_dir)["tile_size"]
+            self._source_run = run_dir
+        except (OSError, ValueError) as error:
+            self.inputChanged.emit()
+            return self._validation_error(str(error))
+        self.inputChanged.emit()
+        self._set_error("")
+        self._set_status("Ready")
+        return True
 
     @Property(str, notify=resultChanged)
     def resultPath(self):
@@ -20,22 +50,15 @@ class OnnxExportController(ToolProcessController):
     def resultUrl(self):
         return QUrl.fromLocalFile(self._result_path).toString() if self._result_path else ""
 
-    @Slot(str, int, result=bool)
-    def startExport(self, run_path, input_size=0):
+    @Slot(str, result=bool)
+    def startExport(self, run_path):
         if self.running:
             return False
-        from pipeline.export.onnx_model import inspect_export_source
-        try:
-            run_dir = inspect_export_source(run_path)
-            if input_size < 0:
-                raise ValueError("Input size must be nonnegative; 0 uses the saved size.")
-        except (OSError, ValueError) as error:
-            return self._validation_error(str(error))
+        if not self.prepareExport(run_path):
+            return False
         self._result_path = ""
         self.resultChanged.emit()
-        arguments = ["tools/export_onnx.py", str(run_dir)]
-        if input_size:
-            arguments.extend(["--input-size", str(input_size)])
+        arguments = ["tools/export_onnx.py", str(self._source_run)]
         return self._start_tool(arguments)
 
     def _handle_success(self, output):
@@ -46,8 +69,11 @@ class OnnxExportController(ToolProcessController):
                 if not path.is_absolute():
                     path = ROOT_DIR / path
                 path = path.resolve(strict=True)
-                if not (path / "model.onnx").is_file() or not (path / "metadata.json").is_file():
+                if not (path / "model.onnx").is_file():
                     raise ValueError("ONNX export did not produce a complete output directory.")
+                from pipeline.export.onnx_metadata import read_export_metadata
+                if read_export_metadata(path / "model.onnx").get("verification", {}).get("status") != "passed":
+                    raise ValueError("The ONNX file does not contain successful export verification metadata.")
                 self._result_path = str(path)
                 self.resultChanged.emit()
                 return

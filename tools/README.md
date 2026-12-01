@@ -60,8 +60,10 @@ Megjegyzes: a `--install` csak a `tools/setup/requirements.txt` nem-Torch csomag
 ## `export_onnx.py`
 
 Mentett futásból ONNX-modellt készít. A GUI **Saved runs** oldalán pontosan egy futást
-kijelölve a felső **Export ONNX** gomb indítja az exportablakot. A párbeszédablakban a bemeneti méret 0 értéke
-a futás mentett csempeméretét használja. Az export külön háttérfolyamatban fut,
+kijelölve a felső **Export ONNX** gomb indítja az exportablakot. A párbeszédablak a futás
+mentett `tile_size` értékét jeleníti meg, például **256 × 256 px**. A méret nem módosítható;
+az export mindig ezt örökli. Hiányzó mentett méretnél az export hibát jelez, nem használja
+helyette az aktuális felhasználói alapértéket. Az export külön háttérfolyamatban fut,
 leállítható, a napló és a kész export mappája elérhető az ablakból.
 
 Függőségek (a megfelelő PyTorch-környezet telepítése után):
@@ -75,20 +77,39 @@ Parancssorból futásazonosító vagy tetszőleges mentett futáskönyvtár hasz
 ```powershell
 .\.venv\Scripts\python.exe tools\export_onnx.py <run_id_vagy_run_mappa>
 .\.venv\Scripts\python.exe tools\export_onnx.py <run> --output-dir generated_files\releases\my_onnx
-.\.venv\Scripts\python.exe tools\export_onnx.py <run> --input-size 256 --verification-image path\to\sample.png
+.\.venv\Scripts\python.exe tools\export_onnx.py <run> --verification-image path\to\sample.png
 ```
 
 Csak `config.json`-t és kompatibilis `checkpoint.pth`-t tartalmazó futás exportálható.
 Ez tanítási, teszt- vagy más mentett futás is lehet, ha mindkét állomány rendelkezésre áll.
 A mentett súlyok és konfiguráció változatlanok maradnak; nem történik újratanítás.
 
-Alapértelmezett kimenet: `<run>/exports/onnx_<timestamp>/`:
+Alapértelmezett kimenet: `generated_files/exported_runs/<timestamp>_ONNX/`
+(például `20261130_213000_ONNX`). Azonos másodpercben készülő új exportnál a
+timestamp mikroszekundumos résszel bővül; meglévő exportot nem ír felül.
+A gyökérkönyvtárat a `config/sys_config.py` `EXPORTED_RUNS_ROOT` értéke határozza meg.
+A `--output-dir` továbbra is egyedi célkönyvtárat ad meg.
 
-- `model.onnx`: a modell saját nyers kimeneteivel, minden névvel ellátott tenzort megőrizve;
-- `metadata.json`: bemeneti és kimeneti alakok, adattípusok, modell-, dekóder- és
-  utófeldolgozási azonosítók, küszöb, checkpoint-hash és numerikus ellenőrzés;
-- `config.json`: az exporthoz használt effektív konfiguráció;
-- `README.md`: felhasználási és ellenőrzési tudnivalók.
+A GUI **Exported runs** menüpontja az alapértelmezett könyvtár kész exportjait
+listázza, a legújabbakat elöl. Megjeleníti a modellt, a forrásfutást, a bemeneti
+alakot és a nyers kimenetek ellenőrzési eredményét. Az export mappája megnyitható,
+a beágyazott metaadatok a **Details** ablakban olvashatók. Sikeres export után a lista automatikusan frissül.
+A régi, futáskönyvtárak alatti exportok helye változatlan marad.
+
+Az új exportmappában kizárólag **`model.onnx`** található. A súlyok a fájlban vannak,
+nem készül külső súlyfájl, JSON vagy README.
+
+A `metadata_props["org.nucleobench.export"]` mező JSON-szövegként tartalmazza a
+bemeneti és kimeneti alakokat, adattípusokat, modell-, dekóder- és utófeldolgozási
+azonosítókat, a küszöböt, az effektív konfigurációt, a checkpoint-hasht és a numerikus
+ellenőrzés eredményét. A használati leírás az ONNX `doc_string` mezőjében található.
+Az ONNX Runtime-ban az adatok a `session.get_modelmeta().custom_metadata_map`
+térképből olvashatók ki. A `graph_sha256` a szerializált ONNX `GraphProto` hash-e;
+a teljes fájl saját hash-e nem kerül önmagába beágyazásra.
+
+A végső fájl beágyazás után ismét szerkezeti és nyerskimeneti ellenőrzésen megy át,
+és csak sikeres eredménynél válik kész exporttá. A korábbi többfájlos exportok
+továbbra is megjeleníthetők a listában.
 
 A modell batchmérete 1, a csatornaszám és a négyzetes képméret rögzített. Az alapértelmezett
 opset 18; `--opset` argumentummal megadható másik, legalább 18-as verzió. Az adott verzió
@@ -106,9 +127,9 @@ Hiba esetén nem jelenik meg sikeresként a kész export, és meglévő célmapp
 Az ONNX-fájl **nem kész példánymaszkot vagy objektumszámot ad**. A modellfüggő dekódolás,
 utófeldolgozás, a nagy képek csempézése és a maszkmentés a fogadó alkalmazás feladata.
 Az alap RGB-előfeldolgozás: `float32 / 255`, NCHW elrendezés. A geometria és a szükséges
-beállítások a metaadatokban és a konfigurációban szerepelnek. Ha `--input-size` felülírja
-a mentett méretet, a fogadó csempézést az export tényleges bemeneti és kimeneti méretéhez
-kell igazítani. A numerikus ellenőrzés nem igazolja a szegmentációs pontosságot, a végső
+beállítások a metaadatokban és a konfigurációban szerepelnek. A bemeneti méretet a
+mentett futás határozza meg; parancssorból sem írható felül. A numerikus ellenőrzés
+nem igazolja a szegmentációs pontosságot, a végső
 maszkok azonosságát vagy a klinikai megfelelőséget.
 
 ## `export_release.py`

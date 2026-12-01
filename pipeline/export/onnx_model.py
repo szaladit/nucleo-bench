@@ -5,14 +5,16 @@ import importlib
 import json
 from pathlib import Path
 import tempfile
+from datetime import datetime
 
 import numpy as np
 import torch
 
-from config.sys_config import CHECKPOINT_FILENAME, CONFIG_SNAPSHOT_FILENAME
+from config.sys_config import CHECKPOINT_FILENAME, CONFIG_SNAPSHOT_FILENAME, EXPORTED_RUNS_ROOT
 from models.model_factory import create_model, get_model_definition
 from pipeline.training.trainer import load_checkpoint
 from usecases.predict import load_run_config, resolve_run_dir, resolve_threshold
+from pipeline.export.onnx_metadata import EXPORT_METADATA_KEY, embed_export_metadata
 
 
 OUTPUT_MEANINGS = {
@@ -27,6 +29,17 @@ OUTPUT_MEANINGS = {
     "tissue_logits": "Image-level tissue class logits.",
     "style_vector": "Cellpose image style embedding.",
 }
+
+
+def default_export_directory():
+    root = Path(EXPORTED_RUNS_ROOT)
+    if not root.is_absolute():
+        root = Path(__file__).resolve().parents[2] / root
+    now = datetime.now()
+    target = root / f"{now:%Y%m%d_%H%M%S}_ONNX"
+    if target.exists():
+        target = root / f"{now:%Y%m%d_%H%M%S_%f}_ONNX"
+    return target.resolve()
 
 
 class NativeOutputWrapper(torch.nn.Module):
@@ -69,12 +82,12 @@ def inspect_export_source(run):
     return run_dir
 
 
-def resolve_input_shape(config, input_size=None):
-    size = int(input_size if input_size is not None else config.get("tile_size", 256))
+def resolve_input_shape(config):
+    size = config.get("tile_size")
+    if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+        raise ValueError("Saved config.json must contain a positive integer tile_size for ONNX export.")
     channels = int(config["in_channels"])
     name = config["model"].lower()
-    if size <= 0:
-        raise ValueError("Input size must be positive.")
     if name == "hovernet":
         required = 270 if config["hovernet_mode"] == "original" else 256
         if size != required:
@@ -90,16 +103,23 @@ def resolve_input_shape(config, input_size=None):
     return (1, channels, size, size)
 
 
+def load_export_config(run_dir):
+    """Export geometry must come from the run, never today's user defaults."""
+    saved = json.loads((Path(run_dir) / CONFIG_SNAPSHOT_FILENAME).read_text(encoding="utf-8"))
+    if not isinstance(saved, dict) or "tile_size" not in saved:
+        raise ValueError("Saved config.json is missing tile_size; the training input size cannot be determined.")
+    config = load_run_config(Path(run_dir))
+    config["tile_size"] = saved["tile_size"]
+    resolve_input_shape(config)
+    return config
+
+
 def _sha256(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def _write_json(path, data):
-    path.write_text(json.dumps(data, indent=2, default=str, allow_nan=False), encoding="utf-8")
 
 
 def verify_outputs(session, wrapper, inputs, names, rtol, atol):
@@ -130,7 +150,7 @@ def verify_outputs(session, wrapper, inputs, names, rtol, atol):
     return checks
 
 
-def export_onnx_run(run, output_dir=None, input_size=None, opset=18,
+def export_onnx_run(run, output_dir=None, opset=18,
                     rtol=1e-3, atol=1e-3, verification_image=None):
     """Publish a new export directory only after ONNX Runtime verification passes.
 
@@ -146,8 +166,8 @@ def export_onnx_run(run, output_dir=None, input_size=None, opset=18,
     import onnx
     import onnxruntime as ort
 
-    config = load_run_config(run_dir)
-    shape = resolve_input_shape(config, input_size)
+    config = load_export_config(run_dir)
+    shape = resolve_input_shape(config)
     checkpoint = run_dir / CHECKPOINT_FILENAME
     checkpoint_hash = _sha256(checkpoint)
     model = create_model(config).cpu()
@@ -181,8 +201,7 @@ def export_onnx_run(run, output_dir=None, input_size=None, opset=18,
     print(f"Exporting {config['model']} from {run_dir.name}; input {shape}", flush=True)
 
     if output_dir is None:
-        from datetime import datetime
-        target = run_dir / "exports" / f"onnx_{datetime.now():%Y%m%d_%H%M%S_%f}"
+        target = default_export_directory()
     else:
         target = Path(output_dir).resolve()
     if target.exists():
@@ -209,9 +228,9 @@ def export_onnx_run(run, output_dir=None, input_size=None, opset=18,
         print(f"Raw-output verification passed on {len(samples)} inputs: {', '.join(names)}", flush=True)
         definition = get_model_definition(config)
         metadata = {
-            "schema_version": 1, "model": definition.name, "source_run": str(run_dir),
+            "schema_version": 2, "model": definition.name, "source_run": str(run_dir),
             "checkpoint_sha256": checkpoint_hash, "checkpoint_epoch": epoch,
-            "onnx_sha256": _sha256(path), "opset": opset,
+            "opset": opset,
             "versions": {"torch": torch.__version__, "onnx": onnx.__version__,
                          "onnxruntime": ort.__version__},
             "input": {"name": "image", "dtype": "float32", "layout": "NCHW",
@@ -231,26 +250,32 @@ def export_onnx_run(run, output_dir=None, input_size=None, opset=18,
         # Detect a training job changing the checkpoint while export is in progress.
         if _sha256(checkpoint) != checkpoint_hash:
             raise ValueError("Source checkpoint changed during export. Retry after training finishes.")
-        _write_json(staging / "metadata.json", metadata)
-        _write_json(staging / "config.json", config)
-        (staging / "README.md").write_text(
-            "# NucleoBench ONNX export\n\n"
-            f"Model: {definition.display_name}. Source run: {run_dir.name}.\n\n"
-            "`model.onnx` uses fixed batch=1 and the input shape in `metadata.json`. "
-            "Input is NCHW float32, RGB values divided by 255. "
-            "Output names, shapes, decoder, threshold and all effective settings are in that file.\n\n"
-            "Outputs are model-native tensors, NOT a ready instance mask or PNG. "
-            f"Use the `{definition.decoder_name}` decoder and `{config['postprocessing']}` "
-            "postprocessing specified by config.json, plus the saved tiling strategy for large images. "
-            "If the export size overrides the saved tile size, adapt tiling to the actual exported shapes. "
-            "See pipeline/decoding and pipeline/postprocessing in NucleoBench for the reference implementation.\n\n"
-            "ONNX checker and CPU ONNX Runtime raw-output comparisons passed on the inputs listed "
-            "in metadata.json. Synthetic checks are smoke tests, not clinical validation, "
-            "segmentation accuracy evaluation or proof of identical final masks. "
-            "Use --verification-image for an additional real RGB sample.\n",
-            encoding="utf-8",
-        )
         del session
+        print("Embedding configuration and verification metadata in model.onnx...", flush=True)
+        exported = onnx.load_model(str(path), load_external_data=False)
+        metadata["graph_sha256"] = hashlib.sha256(exported.graph.SerializeToString()).hexdigest()
+        description = (
+            f"NucleoBench ONNX export. Model: {definition.display_name}. Source: {run_dir.name}.\n"
+            f"Fixed batch=1; patch size {shape[2]} x {shape[3]} inherited from training. "
+            "Input: NCHW float32, RGB divided by 255.\n"
+            f"Configuration, input/output descriptions and verification are in metadata_props['{EXPORT_METADATA_KEY}'].\n"
+            f"Native tensor outputs require the {definition.decoder_name} decoder and "
+            f"{config['postprocessing']} postprocessing; tiling and mask writing are external.\n"
+            "Raw-output verification is not segmentation accuracy or final-mask equivalence."
+        )
+        embed_export_metadata(exported, metadata, description)
+        onnx.save_model(exported, str(path), save_as_external_data=False)
+        del exported
+        onnx.checker.check_model(str(path), full_check=True)
+        # Verify the actual single-file artifact that will be published, including metadata.
+        session = ort.InferenceSession(str(path), sess_options=options, providers=["CPUExecutionProvider"])
+        embedded = session.get_modelmeta().custom_metadata_map.get(EXPORT_METADATA_KEY)
+        if embedded is None or json.loads(embedded) != json.loads(json.dumps(metadata, default=str)):
+            raise ValueError("Exported ONNX metadata did not roundtrip.")
+        verify_outputs(session, wrapper, samples, names, rtol, atol)
+        del session
+        if {item.name for item in staging.iterdir()} != {"model.onnx"}:
+            raise ValueError("Single-file ONNX export produced unexpected companion files.")
         # Rename on the same filesystem; never replace a previous export.
         staging.rename(target)
     return target

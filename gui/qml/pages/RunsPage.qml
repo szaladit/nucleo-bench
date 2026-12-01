@@ -22,7 +22,13 @@ Item {
         height: 560
         modal: true
         title: "Export saved model to ONNX"
-        standardButtons: onnxExportController.running ? Dialog.NoButton : Dialog.Close
+        footer: DialogButtonBox {
+            visible: !onnxExportController.running
+            Button {
+                text: "Close"
+                onClicked: onnxDialog.close()
+            }
+        }
         closePolicy: onnxExportController.running ? Popup.NoAutoClose : Popup.CloseOnEscape
         contentItem: ColumnLayout {
             spacing: 12
@@ -40,16 +46,23 @@ Item {
                 wrapMode: Text.WordWrap
             }
             RowLayout {
-                Text { text: "Input size (0 = saved tile size)"; color: Theme.textPrimary }
-                SpinBox { id: onnxInputSize; from: 0; to: 4096; value: 0; editable: true; enabled: !onnxExportController.running }
+                Text { text: "Patch size:"; color: Theme.textPrimary }
+                Text {
+                    objectName: "onnxInputSizeLabel"
+                    text: onnxExportController.inputSize > 0
+                        ? onnxExportController.inputSize + " × " + onnxExportController.inputSize + " px"
+                        : "Unavailable"
+                    color: Theme.textPrimary
+                    font.bold: true
+                }
                 Item { Layout.fillWidth: true }
                 Button {
                     objectName: "onnxExportStartButton"
                     text: "Export ONNX"
-                    enabled: !onnxExportController.running && !queueController.running
+                    enabled: onnxExportController.canExport && !onnxExportController.running && !queueController.running
                         && !testController.running && !predictionController.running
                         && !compareController.running
-                    onClicked: onnxExportController.startExport(onnxDialog.sourceRun, onnxInputSize.value)
+                    onClicked: onnxExportController.startExport(onnxDialog.sourceRun)
                 }
                 Button {
                     text: "Stop"
@@ -270,6 +283,7 @@ Item {
                     && !compareController.running && !onnxExportController.running
                 onClicked: {
                     onnxDialog.sourceRun = runModel.selectedPaths[0]
+                    onnxExportController.prepareExport(onnxDialog.sourceRun)
                     onnxDialog.open()
                 }
             }

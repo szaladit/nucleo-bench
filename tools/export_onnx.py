@@ -17,7 +17,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", help="Saved run ID or path containing checkpoint.pth and config.json.")
     parser.add_argument("--output-dir", help="New directory; existing directories are never overwritten.")
-    parser.add_argument("--input-size", type=int, help="Fixed square input size; defaults to saved tile_size.")
     parser.add_argument("--opset", type=int, default=18)
     parser.add_argument("--rtol", type=float, default=1e-3)
     parser.add_argument("--atol", type=float, default=1e-3)

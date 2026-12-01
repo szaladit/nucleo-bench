@@ -15,6 +15,7 @@ if str(ROOT_DIR) not in sys.path:
 from gui.backend.config_controller import ConfigController
 from gui.backend.compare_controller import CompareController
 from gui.backend.comparison_list_model import ComparisonListModel
+from gui.backend.exported_run_list_model import ExportedRunListModel
 from gui.backend.diagnostics_controller import DiagnosticsController
 from gui.backend.gui_controller import GuiController
 from gui.backend.log_model import LogModel
@@ -58,6 +59,7 @@ def main():
     run_evaluation_controller = RunEvaluationController()
     diagnostics_controller = DiagnosticsController()
     comparison_model = ComparisonListModel()
+    exported_run_model = ExportedRunListModel()
     app.aboutToQuit.connect(queue_controller.shutdown)
     app.aboutToQuit.connect(compare_controller.shutdown)
     app.aboutToQuit.connect(test_controller.shutdown)
@@ -68,6 +70,9 @@ def main():
     compare_controller.comparisonCompleted.connect(comparison_model.refresh)
     compare_controller.comparisonCompleted.connect(lambda: gui_controller.navigate(3))
     test_controller.executionCompleted.connect(lambda succeeded: run_model.refresh() if succeeded else None)
+    onnx_export_controller.executionCompleted.connect(
+        lambda succeeded: exported_run_model.refresh() if succeeded else None
+    )
 
     engine = QQmlApplicationEngine()
     context = engine.rootContext()
@@ -83,6 +88,7 @@ def main():
     context.setContextProperty("runEvaluationController", run_evaluation_controller)
     context.setContextProperty("diagnosticsController", diagnostics_controller)
     context.setContextProperty("comparisonModel", comparison_model)
+    context.setContextProperty("exportedRunModel", exported_run_model)
 
     qml_path = ROOT_DIR / "gui" / "qml" / "Main.qml"
     engine.load(QUrl.fromLocalFile(str(qml_path)))

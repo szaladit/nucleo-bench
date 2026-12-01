@@ -7,12 +7,13 @@ Rectangle {
     id: root
     property var controller: queueController
     property bool showOverall: true
-    implicitHeight: showOverall ? 200 : 68
+    implicitHeight: progressLayout.implicitHeight + 24
     radius: Theme.radius
     color: Theme.surface
     border.color: Theme.border
 
     ColumnLayout {
+        id: progressLayout
         anchors.fill: parent
         anchors.margins: 12
         spacing: 7
@@ -20,13 +21,13 @@ Rectangle {
         Repeater {
             model: root.showOverall ? [
                 { label: "Preprocessing", detail: queueController.stageProgress.preprocess.detail,
-                    value: queueController.stageProgress.preprocess.value },
+                    value: queueController.stageProgress.preprocess.value, timing: queueController.stageProgress.preprocess },
                 { label: "Training batches", detail: queueController.stageProgress.train.detail,
-                    value: queueController.stageProgress.train.value },
+                    value: queueController.stageProgress.train.value, timing: queueController.stageProgress.train },
                 { label: "Epochs completed", detail: queueController.epochProgressDetail,
-                    value: queueController.epochProgressValue },
+                    value: queueController.epochProgressValue, timing: queueController.epochProgressTiming },
                 { label: "Evaluation", detail: queueController.stageProgress.eval.detail,
-                    value: queueController.stageProgress.eval.value }
+                    value: queueController.stageProgress.eval.value, timing: queueController.stageProgress.eval }
             ] : [
                 { label: root.controller.progressLabel, detail: root.controller.progressDetail,
                     value: root.controller.progressValue }
@@ -40,18 +41,11 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
-                        Layout.preferredWidth: 120
+                        Layout.fillWidth: true
                         text: modelData.label
                         color: Theme.textPrimary
                         font.pixelSize: 11
                         font.bold: true
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: modelData.detail
-                        color: Theme.textSecondary
-                        font.pixelSize: 10
                         elide: Text.ElideRight
                     }
                     Text {
@@ -62,6 +56,28 @@ Rectangle {
                         font.bold: true
                         horizontalAlignment: Text.AlignRight
                     }
+                }
+
+                Text {
+                    objectName: "executionProgressDetail_" + modelData.label
+                    Layout.fillWidth: true
+                    text: modelData.detail
+                    color: Theme.textSecondary
+                    font.pixelSize: 10
+                    wrapMode: Text.WrapAnywhere
+                }
+
+                Text {
+                    objectName: "executionProgressTime_" + modelData.label
+                    visible: root.showOverall
+                    Layout.fillWidth: true
+                    text: modelData.timing
+                        ? "Elapsed Time: " + modelData.timing.elapsedTime
+                            + " | Estimated Time: " + modelData.timing.estimatedTime
+                        : ""
+                    color: Theme.textSecondary
+                    font.pixelSize: 10
+                    wrapMode: Text.WrapAnywhere
                 }
 
                 ProgressBar {

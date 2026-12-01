@@ -5,7 +5,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Sampler
 
 from models.input_adapter import DEFAULT_INPUT_ADAPTER
 from pipeline.training.hovernet_targets import build_hovernet_targets
@@ -383,12 +383,51 @@ def collate_samples(batch):
     return DEFAULT_INPUT_ADAPTER.prepare_batch(batch)
 
 
+class EpochBatchSampler(Sampler):
+    """An exact batch budget, drawing seeded permutations of the full dataset.
+
+    A fresh permutation is drawn only after exhausting the preceding one.
+    Small datasets cycle as needed, always producing full batches.
+    """
+
+    def __init__(self, dataset_size, batch_size, steps, seed):
+        if dataset_size <= 0:
+            raise ValueError("Cannot train on an empty dataset.")
+        if batch_size <= 0 or steps <= 0:
+            raise ValueError("Batch size and steps must be positive.")
+        self.dataset_size = dataset_size
+        self.batch_size = batch_size
+        self.steps = steps
+        self.seed = seed
+        self.epoch = 0
+
+    def set_epoch(self, epoch):
+        self.epoch = epoch
+
+    def __len__(self):
+        return self.steps
+
+    def __iter__(self):
+        generator = torch.Generator().manual_seed(self.seed + self.epoch)
+        indices = iter(())
+        for _ in range(self.steps):
+            batch = []
+            while len(batch) < self.batch_size:
+                try:
+                    batch.append(next(indices))
+                except StopIteration:
+                    indices = iter(torch.randperm(self.dataset_size, generator=generator).tolist())
+            yield batch
+
+
 def create_data_loader(
     dataset,
     batch_size,
     shuffle,
     include_instance_masks=False,
     include_type_masks=False,
+    steps_per_epoch=0,
+    training_seed=None,
 ):
     if include_instance_masks:
         dataset = InstanceTargetDataset(
@@ -396,11 +435,23 @@ def create_data_loader(
             include_type_masks=include_type_masks,
         )
 
+    generator = None if training_seed is None else torch.Generator().manual_seed(training_seed)
+    if steps_per_epoch:
+        return DataLoader(
+            dataset,
+            batch_sampler=EpochBatchSampler(
+                len(dataset), batch_size, steps_per_epoch,
+                42 if training_seed is None else training_seed,
+            ),
+            collate_fn=collate_samples,
+            generator=generator,
+        )
     return DataLoader(
         dataset,
         batch_size=batch_size,
         shuffle=shuffle,
         collate_fn=collate_samples,
+        generator=generator,
     )
 
 

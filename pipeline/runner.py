@@ -183,10 +183,18 @@ class PipelineRunner:
         return load_pipeline_dataset(dataset_name, role, self.config)
 
     def create_model(self):
+        if "train" in normalize_modes(self.config.get("mode", [])):
+            from pipeline.training.reproducibility import seed_training
+
+            seed_training(self.config["training_seed"])
         return create_pipeline_model(self.config)
 
     def train(self, model=None):
-        model = model or self.create_model()
+        if model is None:
+            from pipeline.training.reproducibility import seed_training
+
+            seed_training(self.config["training_seed"])
+            model = self.create_model()
         train_dataset = self.load_dataset(self.config["train_dataset"], "train")
         return TrainingService(
             self.config,

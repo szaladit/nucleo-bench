@@ -2,7 +2,7 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QLocale, QUrl
 from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QIcon
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -37,7 +37,22 @@ def configure_application_font(app):
             app.setFont(QFont(families[0], 10))
 
 
+def configure_taskbar_identity():
+    if sys.platform == "win32":
+        import ctypes
+
+        # Set before creating any windows so Windows uses our icon and grouping.
+        set_app_id = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID
+        set_app_id.argtypes = [ctypes.c_wchar_p]
+        set_app_id.restype = ctypes.c_long
+        result = set_app_id("NucleoBench.Desktop")
+        if result < 0:
+            raise OSError(f"Could not set NucleoBench taskbar identity: HRESULT {result:#x}")
+
+
 def main():
+    QLocale.setDefault(QLocale("en_US"))
+    configure_taskbar_identity()
     QQuickStyle.setStyle("Basic")
     app = QGuiApplication(sys.argv)
     app.setOrganizationName("NucleoBench")

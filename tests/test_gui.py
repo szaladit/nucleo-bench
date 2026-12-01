@@ -59,6 +59,97 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(controller.currentConfig["epochs"], 3)
         self.assertEqual(controller.count, 2)
 
+    def test_english_dialog_buttons_preserve_confirmation_actions(self):
+        from PySide6.QtCore import QLocale
+
+        previous_locale = QLocale()
+        self.addCleanup(QLocale.setDefault, previous_locale)
+        QLocale.setDefault(QLocale("hu_HU"))
+        engine = QQmlApplicationEngine()
+        engine.loadData(b'''
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs as FileDialogs
+import "components"
+ApplicationWindow {
+    visible: true
+    width: 500
+    height: 300
+    property int acceptedCount: 0
+    property int rejectedCount: 0
+    property bool fileUsesQt: (filePicker.options & FileDialogs.FileDialog.DontUseNativeDialog) !== 0
+    property bool folderUsesQt: (folderPicker.options & FileDialogs.FolderDialog.DontUseNativeDialog) !== 0
+    Dialog {
+        objectName: "confirmationDialog"
+        title: "Delete selected runs?"
+        standardButtons: Dialog.Yes | Dialog.No | Dialog.Cancel
+        footer: EnglishDialogButtonBox { }
+        onAccepted: acceptedCount++
+        onRejected: rejectedCount++
+    }
+    Dialog {
+        objectName: "messageDialog"
+        title: "Message"
+        standardButtons: Dialog.Ok
+        footer: EnglishDialogButtonBox { }
+        onAccepted: acceptedCount++
+    }
+    FileDialogs.FileDialog { id: filePicker; objectName: "nativeFileDialog" }
+    FileDialogs.FolderDialog { id: folderPicker; objectName: "nativeFolderDialog" }
+}
+''', QUrl.fromLocalFile(str(ROOT_DIR / "gui" / "qml" / "LanguagePreview.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        self.app.processEvents()
+        dialog = window.findChild(QObject, "confirmationDialog")
+        for label in ("Yes", "No", "Cancel"):
+            button = window.findChild(QObject, "englishDialogButton_" + label)
+            self.assertIsNotNone(button)
+            self.assertEqual(button.property("text"), label)
+            QMetaObject.invokeMethod(dialog, "open")
+            self.app.processEvents()
+            QMetaObject.invokeMethod(button, "clicked")
+            self.app.processEvents()
+            self.assertFalse(dialog.property("visible"))
+        self.assertEqual(window.property("acceptedCount"), 1)
+        self.assertEqual(window.property("rejectedCount"), 2)
+        message = window.findChild(QObject, "messageDialog")
+        ok_button = window.findChild(QObject, "englishDialogButton_OK")
+        self.assertIsNotNone(ok_button)
+        self.assertEqual(ok_button.property("text"), "OK")
+        QMetaObject.invokeMethod(message, "open")
+        self.app.processEvents()
+        QMetaObject.invokeMethod(ok_button, "clicked")
+        self.app.processEvents()
+        self.assertFalse(message.property("visible"))
+        self.assertEqual(window.property("acceptedCount"), 2)
+        for name in ("nativeFileDialog", "nativeFolderDialog"):
+            chooser = window.findChild(QObject, name)
+            self.assertEqual(chooser.property("acceptLabel"), "")
+            self.assertEqual(chooser.property("rejectLabel"), "")
+        self.assertFalse(window.property("fileUsesQt"))
+        self.assertFalse(window.property("folderUsesQt"))
+        window.close()
+
+    def test_training_schedule_and_seed_are_saved_from_preset_and_gui(self):
+        from unittest.mock import patch
+
+        controller = ConfigController()
+        self.assertTrue(controller.loadPresetFiles([
+            str(BUILTIN_PRESET_ROOT / "stardist_reference_aligned.json")
+        ]))
+        self.assertEqual(controller.currentConfig["train_steps_per_epoch"], 100)
+        self.assertEqual(controller.currentConfig["training_seed"], 42)
+        controller.setIntValue("train_steps_per_epoch", 12)
+        controller.setIntValue("training_seed", 0)
+        self.assertEqual(controller.currentPresetStatus, "Modified")
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("gui.backend.config_controller.QUEUE_CONFIGS_ROOT", directory):
+                paths = controller.enabled_config_paths()
+            saved = json.loads(Path(paths[-1]).read_text())
+            self.assertEqual(saved["train_steps_per_epoch"], 12)
+            self.assertEqual(saved["training_seed"], 0)
+
     def test_hovernet_selection_applies_native_fast_geometry(self):
         controller = ConfigController()
         controller.setStringValue("model", "hovernet")
@@ -278,6 +369,19 @@ class GuiTests(unittest.TestCase):
         self.assertTrue(engine.rootObjects())
         self.assertEqual(warnings, [])
         window = engine.rootObjects()[0]
+        english_boxes = window.findChildren(QObject, "englishDialogButtonBox")
+        self.assertEqual(len(english_boxes), 6)
+        buttons = [item for item in window.findChildren(QObject)
+                   if item.objectName().startswith("englishDialogButton_")]
+        labels = [button.property("text") for button in buttons]
+        self.assertEqual(sorted(labels), sorted(["Yes", "No"] * 4 + ["OK"] * 2))
+        files = window.findChildren(QObject, "nativeFileDialog")
+        folders = window.findChildren(QObject, "nativeFolderDialog")
+        self.assertEqual(len(files), 2)
+        self.assertEqual(len(folders), 2)
+        for chooser in files + folders:
+            self.assertEqual(chooser.property("acceptLabel"), "")
+            self.assertEqual(chooser.property("rejectLabel"), "")
         onnx_dialog = window.findChild(QObject, "onnxExportDialog")
         self.assertIsNotNone(onnx_dialog)
         export_button = window.findChild(QObject, "savedRunsOnnxExportButton")
@@ -483,9 +587,87 @@ class GuiTests(unittest.TestCase):
 
         self.assertEqual(controller.progressLabel, "Training batches")
         self.assertEqual(controller.progressDetail, "5 / 10 | Elapsed Time: 1.2s")
+        self.assertEqual(controller.stageProgress["train"]["detail"], "5 / 10")
+        self.assertEqual(controller.stageProgress["train"]["elapsedTime"], "1s")
         self.assertAlmostEqual(controller.progressValue, 0.5)
         self.assertIn("Preparing data", log_model.text)
         self.assertNotIn("Training batches", log_model.text)
+
+    def test_training_progress_keeps_elapsed_time_visible_in_narrow_panel(self):
+        controller = QueueController(ConfigController(), LogModel())
+        controller._consume_output(
+            "Training batches [###-------] 36.00% (36/100) | Elapsed Time: 12h 34m 56.7s\n"
+        )
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("queueController", controller)
+        engine.loadData(b'''
+import QtQuick
+import QtQuick.Window
+import "components"
+Window {
+    width: 400
+    height: 350
+    visible: true
+    ExecutionProgress { anchors.left: parent.left; anchors.right: parent.right }
+}
+''', QUrl.fromLocalFile(str(ROOT_DIR / "gui" / "qml" / "ProgressPreview.qml")))
+        self.assertTrue(engine.rootObjects())
+        window = engine.rootObjects()[0]
+        self.app.processEvents()
+
+        def find_detail(item, name):
+            if item.objectName() == name:
+                return item
+            for child in item.childItems():
+                found = find_detail(child, name)
+                if found is not None:
+                    return found
+            return None
+
+        detail = find_detail(window.contentItem(), "executionProgressDetail_Training batches")
+        self.assertIsNotNone(detail)
+        self.assertEqual(detail.property("text"), "36 / 100")
+        self.assertFalse(detail.property("truncated"))
+        self.assertGreaterEqual(detail.height(), detail.property("contentHeight"))
+        for label in ("Preprocessing", "Training batches", "Epochs completed", "Evaluation"):
+            timing = find_detail(window.contentItem(), "executionProgressTime_" + label)
+            self.assertIsNotNone(timing)
+            self.assertIn("Elapsed Time:", timing.property("text"))
+            self.assertIn("Estimated Time:", timing.property("text"))
+            self.assertFalse(timing.property("truncated"))
+        window.close()
+
+    def test_epoch_waits_for_training_and_preprocessing_has_no_duplicate_label(self):
+        controller = QueueController(ConfigController(), LogModel())
+        controller._run_plans = [{"modes": ["preprocess", "train", "eval"], "epochs": 4}]
+        controller._sync_epoch_progress()
+        self.assertEqual(controller.epochProgressDetail, "Waiting")
+        controller._consume_output("PIPELINE_STAGE|preprocess|started\n")
+        controller._consume_output("Preprocessing Monuseg Dataset [#---------] 10.00% (10/100) | Elapsed Time: 2s\n")
+        self.assertEqual(controller.stageProgress["preprocess"]["detail"], "Monuseg Dataset | 10 / 100")
+        self.assertEqual(controller.stageProgress["preprocess"]["elapsedTime"], "2s")
+        self.assertEqual(controller.stageProgress["preprocess"]["estimatedTime"], "~ 18s")
+        self.assertEqual(controller.epochProgressDetail, "Waiting")
+        self.assertEqual(controller.epochProgressTiming["elapsedTime"], "--")
+        controller._consume_output("PIPELINE_STAGE|preprocess|completed\nPIPELINE_STAGE|train|started\n")
+        self.assertEqual(controller.epochProgressDetail, "0 / 4")
+        self.assertEqual(controller.epochProgressTiming["estimatedTime"], "Calculating...")
+
+    def test_batch_and_epoch_time_estimates_have_different_scopes(self):
+        from unittest.mock import patch
+
+        controller = QueueController(ConfigController(), LogModel())
+        controller._run_plans = [{"modes": ["train"], "epochs": 4}]
+        with patch("gui.backend.progress_timing.time.monotonic", return_value=100):
+            controller._consume_output("PIPELINE_STAGE|train|started\nEpoch: 1\n")
+        with patch("gui.backend.progress_timing.time.monotonic", return_value=110):
+            controller._consume_output("Training batches [#####-----] 50.00% (50/100) | Elapsed Time: 10s\n")
+            self.assertEqual(controller.stageProgress["train"]["estimatedTime"], "~ 10s")
+            self.assertEqual(controller.epochProgressTiming["estimatedTime"], "~ 1m 10s")
+        with patch("gui.backend.progress_timing.time.monotonic", return_value=120):
+            controller._consume_output("Epoch: 2\n")
+            self.assertEqual(controller.stageProgress["train"]["elapsedTime"], "0s")
+            self.assertEqual(controller.epochProgressTiming["elapsedTime"], "20s")
 
     def test_queue_controller_retains_separate_stage_progress(self):
         controller = QueueController(ConfigController(), LogModel())

@@ -16,6 +16,7 @@ Item {
 
     FileDialog {
         id: presetFileDialog
+        objectName: "nativeFileDialog"
         title: "Select benchmark preset"
         currentFolder: configController.benchmarkPresetFolderUrl
         fileMode: FileDialog.OpenFiles
@@ -31,6 +32,7 @@ Item {
         modal: true
         title: "Delete all configurations?"
         standardButtons: Dialog.Yes | Dialog.No
+        footer: EnglishDialogButtonBox { }
         closePolicy: Popup.CloseOnEscape
         contentItem: Text {
             width: parent.width
@@ -332,6 +334,8 @@ Item {
                             }
                             ConfigRow { label: "Epochs"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 10000; value: Number(page.cfg.epochs || 1); onValueModified: configController.setIntValue("epochs", value) } }
                             ConfigRow { label: "Batch size"; FormSpinBox { Layout.fillWidth: true; from: 1; to: 1024; value: Number(page.cfg.train_batch_size || 1); onValueModified: configController.setIntValue("train_batch_size", value) } }
+                            ConfigRow { label: "Batches per epoch (0 = all)"; FormSpinBox { Layout.fillWidth: true; from: 0; to: 1000000; value: Number(page.cfg.train_steps_per_epoch ?? 0); onValueModified: configController.setIntValue("train_steps_per_epoch", value) } }
+                            ConfigRow { label: "Training seed"; FormSpinBox { Layout.fillWidth: true; from: 0; to: 2147483647; value: Number(page.cfg.training_seed ?? 42); onValueModified: configController.setIntValue("training_seed", value) } }
                             ConfigRow {
                                 label: "Learning rate"
                                 FormTextField {

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "id": "nucleobench-stardist-reference-aligned-v1",
+  "id": "nucleobench-stardist-reference-aligned-v2",
   "display_name": "NucleoBench StarDist reference-aligned",
   "model": "stardist",
   "fidelity": "reference_aligned",
@@ -26,6 +26,8 @@
     "stardist_max_candidates": 4096,
     "epochs": 400,
     "train_batch_size": 4,
+    "train_steps_per_epoch": 100,
+    "training_seed": 42,
     "learning_rate": 0.0003,
     "postprocessing": "stardist"
   }

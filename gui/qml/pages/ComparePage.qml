@@ -29,6 +29,7 @@ Item {
             ? "Delete all comparison reports?"
             : "Delete selected comparison reports?"
         standardButtons: Dialog.Yes | Dialog.No
+        footer: EnglishDialogButtonBox { }
         closePolicy: Popup.CloseOnEscape
 
         contentItem: Text {

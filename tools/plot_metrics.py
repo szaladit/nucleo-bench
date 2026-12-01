@@ -1,6 +1,8 @@
 import argparse
 import csv
+import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -17,6 +19,7 @@ from config.sys_config import (
     PLOTS_DIRNAME,
     PLOT_LOSS_SMOOTHING_POLYORDER,
     PLOT_LOSS_SMOOTHING_WINDOW,
+    CONFIG_SNAPSHOT_FILENAME,
     RUNS_ROOT,
 )
 
@@ -218,13 +221,26 @@ def get_series_epochs(series):
     return epochs
 
 
-def get_plot_epoch_selection():
-    selected_epochs = CONFIG.get("plot_selected_epochs", [])
+def load_plot_config(run_dir):
+    snapshot = Path(run_dir) / CONFIG_SNAPSHOT_FILENAME
+    if not snapshot.exists():
+        # Preserve CLI support for legacy CSV-only directories.
+        return dict(CONFIG)
+    with snapshot.open(encoding="utf-8") as source:
+        config = json.load(source)
+    if not isinstance(config, dict):
+        raise ValueError(f"Run configuration must be a JSON object: {snapshot}")
+    return config
+
+
+def get_plot_epoch_selection(plot_config=None):
+    config = CONFIG if plot_config is None else plot_config
+    selected_epochs = config.get("plot_selected_epochs", [])
     return {normalize_epoch_id(epoch) for epoch in selected_epochs}
 
 
-def filter_series_by_config(series):
-    selected_epochs = get_plot_epoch_selection()
+def filter_series_by_config(series, plot_config=None):
+    selected_epochs = get_plot_epoch_selection(plot_config)
 
     return [
         item
@@ -328,16 +344,18 @@ def save_plot(
     label_overrides=None,
     color_overrides=None,
     points_only=False,
+    plot_config=None,
 ):
     series = collect_series(rows, x_column, y_columns, group_by_epoch=group_by_epoch)
     if not series:
         return []
 
     if group_by_epoch:
-        series = filter_series_by_config(series)
+        series = filter_series_by_config(series, plot_config)
         if not series:
             return []
-        max_series_per_plot = int(CONFIG.get("plot_max_epochs_per_image", 5))
+        config = CONFIG if plot_config is None else plot_config
+        max_series_per_plot = int(config.get("plot_max_epochs_per_image", 5))
         series_chunks = chunk_series_by_epoch(series, max_series_per_plot)
     else:
         series_chunks = chunk_series(series, None)
@@ -383,6 +401,7 @@ def plot_metrics(
     label_overrides=None,
     color_overrides=None,
     points_only=False,
+    plot_config=None,
 ):
     rows = read_csv_if_exists(run_dir / csv_name)
     if not rows:
@@ -401,6 +420,7 @@ def plot_metrics(
         label_overrides=label_overrides,
         color_overrides=color_overrides,
         points_only=points_only,
+        plot_config=load_plot_config(run_dir) if plot_config is None else plot_config,
     )
     return created_paths
 
@@ -441,11 +461,12 @@ def plot_instance_detection_counts(run_dir, output_dir, csv_name, stage_name, fi
     )
 
 
-def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=False):
+def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=False, plot_config=None):
     rows = read_csv_if_exists(run_dir / csv_name)
     if not rows:
         return []
 
+    plot_config = load_plot_config(run_dir) if plot_config is None else plot_config
     created_paths = []
     resource_groups = [
         (
@@ -496,19 +517,21 @@ def plot_resource_usage(run_dir, output_dir, csv_name, prefix, group_by_epoch=Fa
             y_label=y_label,
             output_path=output_path,
             group_by_epoch=group_by_epoch,
+            plot_config=plot_config,
         )
         created_paths.extend(new_paths)
 
     return created_paths
 
 
-def plot_training_epoch_curves(run_dir, output_dir):
+def plot_training_epoch_curves(run_dir, output_dir, plot_config=None):
+    plot_config = load_plot_config(run_dir) if plot_config is None else plot_config
     rows = read_csv_if_exists(run_dir / "train_metrics.csv")
-    series = filter_series_by_config(build_epoch_smoothed_series(rows))
+    series = filter_series_by_config(build_epoch_smoothed_series(rows), plot_config)
     if not series:
         return []
 
-    max_epochs = int(CONFIG.get("plot_max_epochs_per_image", 5))
+    max_epochs = int(plot_config.get("plot_max_epochs_per_image", 5))
     series_chunks = chunk_series_by_epoch(series, max_epochs)
     output_path = output_dir / "training_loss_epoch_curves.png"
     created_paths = []
@@ -540,6 +563,7 @@ def plot_training_epoch_curves(run_dir, output_dir):
 
 def plot_run(run_dir, output_dir=None):
     run_dir = Path(run_dir)
+    plot_config = load_plot_config(run_dir)
     output_dir = prepare_output_dir(run_dir, output_dir)
 
     created_paths = []
@@ -554,6 +578,7 @@ def plot_run(run_dir, output_dir=None):
             y_label="Loss",
             filename="training_loss.png",
             group_by_epoch=True,
+            plot_config=plot_config,
         )
     )
     created_paths.extend(
@@ -592,7 +617,7 @@ def plot_run(run_dir, output_dir=None):
             "evaluation_instance_detection_counts.png",
         )
     )
-    created_paths.extend(plot_training_epoch_curves(run_dir, output_dir))
+    created_paths.extend(plot_training_epoch_curves(run_dir, output_dir, plot_config))
     created_paths.extend(
         plot_metrics(
             run_dir=run_dir,
@@ -636,6 +661,7 @@ def plot_run(run_dir, output_dir=None):
             "train_resource_usage.csv",
             "Train",
             group_by_epoch=True,
+            plot_config=plot_config,
         )
     )
     created_paths.extend(plot_resource_usage(run_dir, output_dir, "eval_resource_usage.csv", "Eval"))
@@ -651,6 +677,15 @@ def plot_run(run_dir, output_dir=None):
     if (run_dir / "resource_usage.csv").exists():
         created_paths.extend(plot_resource_usage(run_dir, output_dir, "resource_usage.csv", "Resource"))
 
+    # Regeneration may now need fewer chunks; don't leave obsolete epoch images
+    # in Saved runs alongside the newly generated selection.
+    epoch_image = re.compile(
+        r"(?:training_loss(?:_epoch_curves)?|train_(?:cpu_usage|ram_usage|gpu_memory_usage|gpu_peak_memory_usage|gpu_usage))(?:_\d{3})?\.png"
+    )
+    created_names = {path.name for path in created_paths}
+    for path in output_dir.iterdir():
+        if path.is_file() and epoch_image.fullmatch(path.name) and path.name not in created_names:
+            path.unlink()
     return created_paths
 
 

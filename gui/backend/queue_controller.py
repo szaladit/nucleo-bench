@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Property, QProcess, QTimer, QObject, Signal, Slot
+from gui.backend.progress_timing import ProgressTiming
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -50,6 +51,9 @@ class QueueController(QObject):
         self._epoch_run_index = -1
         self._completed_epochs = 0
         self._total_epochs = 0
+        self._epoch_started = False
+        self._row_timing = {key: ProgressTiming() for key in ("preprocess", "train", "epoch", "eval")}
+        self._preprocess_operation = None
         self._active_progress_stage = None
         self._stage_progress = self._empty_stage_progress()
         self._output_buffer = ""
@@ -59,6 +63,7 @@ class QueueController(QObject):
         self._eta_timer = QTimer(self)
         self._eta_timer.setInterval(1000)
         self._eta_timer.timeout.connect(self._update_estimated_time)
+        self._eta_timer.timeout.connect(self.progressChanged.emit)
         self._process = QProcess(self)
         self._process.setProcessChannelMode(QProcess.MergedChannels)
         self._process.readyReadStandardOutput.connect(self._read_output)
@@ -96,7 +101,7 @@ class QueueController(QObject):
 
     @Property(str, notify=progressChanged)
     def epochProgressDetail(self):
-        if not self._total_epochs:
+        if not self._total_epochs or not self._epoch_started:
             return "Waiting"
         return f"{self._completed_epochs} / {self._total_epochs}"
 
@@ -111,7 +116,12 @@ class QueueController(QObject):
 
     @Property("QVariantMap", notify=progressChanged)
     def stageProgress(self):
-        return self._stage_progress
+        return {stage: {**progress, **self._row_timing[stage].snapshot()}
+                for stage, progress in self._stage_progress.items()}
+
+    @Property("QVariantMap", notify=progressChanged)
+    def epochProgressTiming(self):
+        return self._row_timing["epoch"].snapshot()
 
     def _set_stage_progress(self, stage, detail, value):
         self._stage_progress[stage] = {"detail": detail, "value": value}
@@ -147,6 +157,9 @@ class QueueController(QObject):
         return self._stage_states["eval"]
 
     def _reset_stage_states(self, run_index=0):
+        self._epoch_started = False
+        self._row_timing = {key: ProgressTiming() for key in ("preprocess", "train", "epoch", "eval")}
+        self._preprocess_operation = None
         self._stage_progress = self._empty_stage_progress()
         self._active_progress_stage = None
         if run_index < len(self._run_plans):
@@ -195,6 +208,8 @@ class QueueController(QObject):
         })
 
     def _mark_active_stage_terminal(self, terminal_state):
+        for timing in self._row_timing.values():
+            timing.finish(completed=False)
         active = [
             stage for stage, state in self._stage_states.items()
             if state == "running"
@@ -327,6 +342,8 @@ class QueueController(QObject):
         if self._stop_requested:
             return
         self._stop_requested = True
+        for timing in self._row_timing.values():
+            timing.finish(completed=False)
         self._set_status("Stopping")
         self._set_progress("Stopping", "Terminating the active run", self._progress_value)
         self._reset_overall_progress()
@@ -441,7 +458,26 @@ class QueueController(QObject):
             value = current / total if total else 1.0
             if stage == "eval" and label in {"Evaluation", "Threshold search", "Final metrics"}:
                 value = (("Evaluation", "Threshold search", "Final metrics").index(label) + value) / 3
-            self._set_stage_progress(stage, f"{label} | {' | '.join(detail_parts)}", value)
+            elapsed_match = re.search(r"Elapsed Time:\s*(?:(\d+)h\s*)?(?:(\d+)m\s*)?([\d.]+)s", match.group("detail") or "")
+            elapsed = None
+            if elapsed_match:
+                hours, minutes, seconds = elapsed_match.groups()
+                elapsed = int(hours or 0) * 3600 + int(minutes or 0) * 60 + float(seconds)
+            detail = f"{current} / {total}"
+            if stage == "preprocess":
+                operation = re.sub(r"^Preprocessing\s*", "", label).strip()
+                detail = f"{operation} | {detail}" if operation else detail
+                if label != self._preprocess_operation or value < self._row_timing[stage].fraction:
+                    self._row_timing[stage].start(elapsed or 0.0)
+                    self._preprocess_operation = label
+            elif stage == "eval" and label != "Evaluation":
+                detail = f"{label} | {detail}"
+            self._row_timing[stage].update(value, elapsed if stage != "eval" else None)
+            if stage == "train":
+                self._epoch_started = True
+                epoch_fraction = ((self._current_epoch - 1) + current / total) / self._total_epochs if total and self._total_epochs else 0.0
+                self._row_timing["epoch"].update(epoch_fraction)
+            self._set_stage_progress(stage, detail, value)
         return True
 
     def _consume_status_line(self, line):
@@ -456,10 +492,17 @@ class QueueController(QObject):
                 self._reset_stage_states(self._run_index)
             self._sync_epoch_progress()
             if event == "started":
+                self._row_timing[stage].start()
+                if stage == "train":
+                    self._epoch_started = True
+                    self._row_timing["epoch"].start()
                 self._active_progress_stage = stage
                 self._set_stage_progress(stage, "Starting", 0.0)
                 self._set_active_stage(stage, 0.0)
             else:
+                self._row_timing[stage].finish()
+                if stage == "train":
+                    self._row_timing["epoch"].finish()
                 self._set_stage_progress(stage, "Completed", 1.0)
                 self._active_progress_stage = None
                 self._set_stage_states({stage: "complete"})
@@ -468,6 +511,10 @@ class QueueController(QObject):
             return True
         epoch_match = re.match(r"^Epoch:\s+(\d+)$", stripped)
         if epoch_match:
+            self._epoch_started = True
+            self._row_timing["train"].start()
+            if self._row_timing["epoch"].started_at is None:
+                self._row_timing["epoch"].start()
             self._current_epoch = max(1, int(epoch_match.group(1)))
             self._sync_epoch_progress(self._current_epoch - 1)
         elif stripped == "End of run.":
@@ -540,6 +587,8 @@ class QueueController(QObject):
             self._reset_overall_progress()
             self._set_estimated_time("--")
         elif exit_code == 0:
+            for timing in self._row_timing.values():
+                timing.finish()
             self._set_status("Completed")
             total = self._total_stage_count()
             self._set_overall_progress(

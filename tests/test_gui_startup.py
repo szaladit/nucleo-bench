@@ -23,8 +23,25 @@ class BlockHeavyImports(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, BlockHeavyImports())
 started = time.perf_counter()
 import gui.main as gui
+gui.QLocale.setDefault(gui.QLocale("hu_HU"))
+def check_application(app):
+    assert gui.QLocale().name() == "en_US"
+    assert not app.windowIcon().isNull()
+    if sys.platform == "win32":
+        import ctypes
+        app_id = ctypes.c_wchar_p()
+        get_app_id = ctypes.windll.shell32.GetCurrentProcessExplicitAppUserModelID
+        get_app_id.argtypes = [ctypes.POINTER(ctypes.c_wchar_p)]
+        get_app_id.restype = ctypes.c_long
+        assert get_app_id(ctypes.byref(app_id)) == 0
+        assert app_id.value == "NucleoBench.Desktop"
+        free = ctypes.windll.ole32.CoTaskMemFree
+        free.argtypes = [ctypes.c_void_p]
+        free(ctypes.cast(app_id, ctypes.c_void_p))
+    app.processEvents()
+    return 0
 with patch.object(gui, "SleepPolicyGuard"), patch.object(
-    gui.QGuiApplication, "exec", lambda self: self.processEvents() or 0
+    gui.QGuiApplication, "exec", check_application
 ):
     assert gui.main() == 0
 assert "pipeline.runner" not in sys.modules

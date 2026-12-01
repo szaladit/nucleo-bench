@@ -1,9 +1,14 @@
+import json
+from pathlib import Path
+
 import torch
 
 from models.model_factory import get_model_definition
 from pipeline.contracts import TrainingResult
 from pipeline.training.preflight import check_cuda_training_memory
 from pipeline.training.trainer import create_data_loader, save_checkpoint, train_one_epoch
+from pipeline.training.settings import apply_training_defaults
+from pipeline.training.reproducibility import seed_training, training_environment
 
 
 class TrainingService:
@@ -14,11 +19,16 @@ class TrainingService:
         self.device = device
 
     def run(self, model, dataset, model_factory, summarize_values):
+        apply_training_defaults(self.config)
+        seed = self.config["training_seed"]
+        seed_training(seed)
         capabilities = get_model_definition(self.config).capabilities
         loader = create_data_loader(
             dataset,
             batch_size=self.config["train_batch_size"],
             shuffle=True,
+            steps_per_epoch=self.config["train_steps_per_epoch"],
+            training_seed=seed,
             include_instance_masks=capabilities.requires_instance_targets,
             include_type_masks=(
                 self.config.get("model") == "cellvit"
@@ -34,6 +44,14 @@ class TrainingService:
             self.config["learning_rate"],
             self.device,
         )
+        # The dummy preflight model and batch must not change actual training RNGs.
+        seed_training(seed)
+        loader.generator.manual_seed(seed)
+        environment = training_environment(self.config, len(dataset), len(loader), self.device)
+        environment_path = Path(self.output_paths["checkpoint"]).parent / "training_environment.json"
+        environment_path.parent.mkdir(parents=True, exist_ok=True)
+        environment_path.write_text(json.dumps(environment, indent=2), encoding="utf-8")
+        print(f"Training seed: {seed}; batches per epoch: {len(loader)}")
         model = model.to(self.device)
         if self.config.get("model") == "cellvit":
             optimizer = torch.optim.AdamW(
@@ -53,6 +71,8 @@ class TrainingService:
         epoch_losses = []
 
         for epoch in range(self.config["epochs"]):
+            if hasattr(loader.batch_sampler, "set_epoch"):
+                loader.batch_sampler.set_epoch(epoch)
             if hasattr(model, "freeze") and self.config.get("model") == "hovernet":
                 frozen_epochs = int(self.config.get("hovernet_freeze_encoder_epochs", 0))
                 model.freeze = epoch < frozen_epochs

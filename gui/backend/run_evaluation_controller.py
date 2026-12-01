@@ -137,6 +137,8 @@ class RunEvaluationController(QObject):
             "Evaluation dataset": config.get("eval_dataset", "—"),
             "Split strategy": config.get("split_strategy", "—"),
             "Epochs": str(config.get("epochs", "—")),
+            "Batches per epoch": str(config.get("train_steps_per_epoch") or "Full dataset"),
+            "Training seed": str(config.get("training_seed", "Not recorded")),
             "Prediction threshold": self._format_number(
                 summary.get("eval_prediction_threshold", summary.get("prediction_threshold"))
             ),

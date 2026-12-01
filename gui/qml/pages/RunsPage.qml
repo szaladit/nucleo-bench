@@ -151,6 +151,7 @@ Item {
         modal: true
         title: "Run configurations could not be loaded"
         standardButtons: Dialog.Ok
+        footer: EnglishDialogButtonBox { }
         closePolicy: Popup.CloseOnEscape
         contentItem: Text {
             width: parent.width
@@ -175,6 +176,7 @@ Item {
         modal: true
         title: "Replace Train & Eval configurations?"
         standardButtons: Dialog.Yes | Dialog.No
+        footer: EnglishDialogButtonBox { }
         closePolicy: Popup.CloseOnEscape
         contentItem: Text {
             width: parent.width
@@ -201,6 +203,7 @@ Item {
         modal: true
         title: "Cannot compare selected runs"
         standardButtons: Dialog.Ok
+        footer: EnglishDialogButtonBox { }
         closePolicy: Popup.CloseOnEscape
         contentItem: Text {
             width: parent.width
@@ -226,6 +229,7 @@ Item {
         modal: true
         title: action === "all" ? "Delete all runs?" : "Delete selected runs?"
         standardButtons: Dialog.Yes | Dialog.No
+        footer: EnglishDialogButtonBox { }
         closePolicy: Popup.CloseOnEscape
 
         contentItem: Text {

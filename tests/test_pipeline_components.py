@@ -234,6 +234,8 @@ class PipelineComponentTests(unittest.TestCase):
 
         self.assertEqual(preset.config["epochs"], 400)
         self.assertEqual(preset.config["train_batch_size"], 4)
+        self.assertEqual(preset.config["train_steps_per_epoch"], 100)
+        self.assertEqual(preset.config["training_seed"], 42)
         self.assertEqual(preset.config["learning_rate"], 3e-4)
 
     def test_hovernet_reference_preset_preserves_original_geometry_and_schedule(self):

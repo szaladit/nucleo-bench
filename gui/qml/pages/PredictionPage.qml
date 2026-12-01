@@ -10,6 +10,7 @@ Item {
 
     FileDialog {
         id: inputFileDialog
+        objectName: "nativeFileDialog"
         title: "Select an input image"
         nameFilters: ["Images (*.png *.jpg *.jpeg *.tif *.tiff *.bmp)", "All files (*)"]
         onAccepted: {
@@ -19,6 +20,7 @@ Item {
     }
     FolderDialog {
         id: inputFolderDialog
+        objectName: "nativeFolderDialog"
         title: "Select an input folder"
         onAccepted: {
             inputPath.text = selectedFolder.toString()
@@ -27,6 +29,7 @@ Item {
     }
     FolderDialog {
         id: outputFolderDialog
+        objectName: "nativeFolderDialog"
         title: "Select an output folder"
         onAccepted: outputPath.text = selectedFolder.toString()
     }

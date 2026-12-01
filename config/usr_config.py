@@ -26,6 +26,8 @@ CONFIG = {
     "train_dataset": "consep",  # Dataset used for model training. Available: all_dataset, consep, monuseg, monusac, cpm17, pannuke, lizard, nuinsseg.
     "epochs": 1,  # Number of full passes over the training dataset. More epochs can improve learning but may also lead to overfitting.
     "train_batch_size": 16,  # Number of training samples processed before one optimizer update. Larger batches can be faster but require more memory.
+    "train_steps_per_epoch": 0,  # 0 visits the full dataset; a positive value sets the exact number of batches per epoch.
+    "training_seed": 42,  # Seeds model initialization and training sampling independently of the dataset split seed.
     "learning_rate": 1e-4,  # Step size used by the optimizer when updating model weights. Too high can destabilize training, too low can slow learning.
 
     # postprocessing settings

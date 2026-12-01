@@ -724,6 +724,9 @@ def get_model_config_schema(model_or_config):
 
 
 def apply_model_defaults(config, source_config=None):
+    from pipeline.training.settings import apply_training_defaults
+
+    apply_training_defaults(config)
     definition = get_model_definition(config)
     for field in definition.config_fields:
         config.setdefault(field.key, field.default)

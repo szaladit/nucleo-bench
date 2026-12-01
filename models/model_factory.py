@@ -1,11 +1,6 @@
 from dataclasses import asdict, dataclass
 
-from models.distancemap_unet import DistanceMapUNet
-from models.cellpose import CellposeCPNet
-from models.cellvit import CellViT
-from models.hovernet import HoVerNet
-from models.stardist import StarDist2D
-from models.unet import UNet
+from importlib import import_module
 
 
 @dataclass(frozen=True)
@@ -42,7 +37,7 @@ class ModelConfigField:
 class ModelDefinition:
     name: str
     display_name: str
-    model_class: type
+    model_class_path: str
     capabilities: ModelCapabilities
     decoder_name: str
     target_builder_name: str
@@ -50,12 +45,17 @@ class ModelDefinition:
     config_fields: tuple[ModelConfigField, ...]
     constructor_keys: tuple[str, ...]
 
+    @property
+    def model_class(self):
+        module, name = self.model_class_path.rsplit(".", 1)
+        return getattr(import_module(module), name)
+
 
 MODEL_REGISTRY = {
     "cellvit": ModelDefinition(
         name="cellvit",
         display_name="CellViT-HV ViT-256",
-        model_class=CellViT,
+        model_class_path="models.cellvit.CellViT",
         decoder_name="cellvit",
         target_builder_name="cellvit_instance_hv",
         loss_name="cellvit_binary_ce_dice_plus_hv_mse_msge",
@@ -300,7 +300,7 @@ MODEL_REGISTRY = {
     "cellpose": ModelDefinition(
         name="cellpose",
         display_name="Cellpose v3 CPnet",
-        model_class=CellposeCPNet,
+        model_class_path="models.cellpose.CellposeCPNet",
         decoder_name="cellpose",
         target_builder_name="cellpose_diffusion_flows",
         loss_name="cellpose_scaled_flow_mse_plus_cellprob_bce",
@@ -410,7 +410,7 @@ MODEL_REGISTRY = {
     "hovernet": ModelDefinition(
         name="hovernet",
         display_name="HoVer-Net",
-        model_class=HoVerNet,
+        model_class_path="models.hovernet.HoVerNet",
         decoder_name="hovernet",
         target_builder_name="hovernet_np_hv",
         loss_name="hovernet_np_ce_dice_plus_hv_mse_msge",
@@ -535,7 +535,7 @@ MODEL_REGISTRY = {
     "stardist": ModelDefinition(
         name="stardist",
         display_name="StarDist 2D",
-        model_class=StarDist2D,
+        model_class_path="models.stardist.StarDist2D",
         decoder_name="stardist",
         target_builder_name="stardist_2d",
         loss_name="stardist_bce_plus_masked_mae",
@@ -639,7 +639,7 @@ MODEL_REGISTRY = {
     "distancemap_unet": ModelDefinition(
         name="distancemap_unet",
         display_name="Distance-map U-Net",
-        model_class=DistanceMapUNet,
+        model_class_path="models.distancemap_unet.DistanceMapUNet",
         decoder_name="distance_unet",
         target_builder_name="instance_distance_map",
         loss_name="bce_plus_distance_mse",
@@ -682,7 +682,7 @@ MODEL_REGISTRY = {
     "unet": ModelDefinition(
         name="unet",
         display_name="U-Net",
-        model_class=UNet,
+        model_class_path="models.unet.UNet",
         decoder_name="unet",
         target_builder_name="semantic_mask",
         loss_name="binary_cross_entropy",

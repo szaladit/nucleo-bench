@@ -59,7 +59,7 @@ def main():
     run_evaluation_controller = RunEvaluationController()
     diagnostics_controller = DiagnosticsController()
     comparison_model = ComparisonListModel()
-    exported_run_model = ExportedRunListModel()
+    exported_run_model = ExportedRunListModel(auto_refresh=False)
     app.aboutToQuit.connect(queue_controller.shutdown)
     app.aboutToQuit.connect(compare_controller.shutdown)
     app.aboutToQuit.connect(test_controller.shutdown)

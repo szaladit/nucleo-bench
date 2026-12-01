@@ -16,12 +16,13 @@ class ExportedRunListModel(QAbstractListModel):
               "verification", "modified", "fileSize", "folderUrl", "detailsText")
     countChanged = Signal()
 
-    def __init__(self, root=EXPORTED_RUNS_ROOT, parent=None):
+    def __init__(self, root=EXPORTED_RUNS_ROOT, parent=None, auto_refresh=True):
         super().__init__(parent)
         root = Path(root)
         self._root = (root if root.is_absolute() else ROOT_DIR / root).resolve()
         self._items = []
-        self.refresh()
+        if auto_refresh:
+            self.refresh()
 
     def roleNames(self):
         return {Qt.UserRole + i + 1: field.encode() for i, field in enumerate(self.FIELDS)}

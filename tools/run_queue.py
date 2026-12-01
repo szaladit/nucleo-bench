@@ -10,11 +10,6 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config.sys_config import MAX_EXPERIMENT_QUEUE_SIZE, QUEUE_CONFIGS_ROOT
-from pipeline.queueing import (
-    ExperimentQueue,
-    ExperimentQueueExecutionError,
-    ExperimentSpec,
-)
 
 
 def resolve_queue_config_path(value, require_existing=False):
@@ -57,6 +52,8 @@ def create_template(name_or_path):
 
 
 def build_queue(config_names_or_paths):
+    from pipeline.queueing import ExperimentQueue, ExperimentSpec
+
     if not 1 <= len(config_names_or_paths) <= MAX_EXPERIMENT_QUEUE_SIZE:
         raise ValueError(
             f"Provide between 1 and {MAX_EXPERIMENT_QUEUE_SIZE} saved run configs."
@@ -72,6 +69,8 @@ def build_queue(config_names_or_paths):
 
 
 def run_queue(config_names_or_paths):
+    from pipeline.queueing import ExperimentQueueExecutionError
+
     queue = build_queue(config_names_or_paths)
     print(f"Experiment queue: {queue.name}")
     print(f"Queued runs: {len(queue.experiments)}")

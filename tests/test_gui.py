@@ -487,6 +487,60 @@ class GuiTests(unittest.TestCase):
         self.assertIn("Preparing data", log_model.text)
         self.assertNotIn("Training batches", log_model.text)
 
+    def test_queue_controller_retains_separate_stage_progress(self):
+        controller = QueueController(ConfigController(), LogModel())
+        controller._run_plans = [
+            {"modes": ["preprocess", "train", "eval"], "epochs": 2},
+            {"modes": ["eval"], "epochs": 2},
+        ]
+        controller._consume_output("PIPELINE_STAGE|preprocess|started\n")
+        controller._consume_output("Preprocessing Train Dataset [#####-----] 50.00% (5/10)\n")
+        self.assertEqual(controller.stageProgress["preprocess"]["value"], 0.5)
+        controller._consume_output("Removing empty-annotation samples [##--------] 20.00% (2/10)\n")
+        self.assertIn("Removing empty", controller.stageProgress["preprocess"]["detail"])
+        controller._consume_output("PIPELINE_STAGE|preprocess|completed\nPIPELINE_STAGE|train|started\n")
+        controller._consume_output("Epoch: 1\nTraining batches [#####-----] 50.00% (5/10)\n")
+        self.assertEqual(controller.stageProgress["preprocess"]["value"], 1.0)
+        self.assertEqual(controller.stageProgress["train"]["value"], 0.5)
+        controller._consume_output("PIPELINE_STAGE|train|completed\nPIPELINE_STAGE|eval|started\n")
+        controller._consume_output("Evaluation [##########] 100.00% (10/10)\n")
+        self.assertAlmostEqual(controller.stageProgress["eval"]["value"], 1 / 3)
+        controller._consume_output("Threshold search [#####-----] 50.00% (5/10)\n")
+        self.assertAlmostEqual(controller.stageProgress["eval"]["value"], 0.5)
+        controller._consume_output("Final metrics [##########] 100.00% (10/10)\n")
+        controller._consume_output("PIPELINE_STAGE|eval|completed\n")
+        self.assertEqual(controller.stageProgress["eval"]["value"], 1.0)
+        controller._consume_output("End of run.\nPIPELINE_STAGE|eval|started\n")
+        self.assertEqual(controller.stageProgress["preprocess"]["detail"], "Not enabled")
+        self.assertEqual(controller.stageProgress["train"]["value"], 0.0)
+        self.assertEqual(controller.stageProgress["eval"]["value"], 0.0)
+
+    def test_queue_controller_counts_completed_epochs_per_run(self):
+        controller = QueueController(ConfigController(), LogModel())
+        controller._run_plans = [
+            {"modes": ["preprocess", "train", "eval"], "epochs": 2},
+            {"modes": ["train"], "epochs": 4},
+            {"modes": ["eval"], "epochs": 9},
+        ]
+        controller._consume_output("PIPELINE_STAGE|preprocess|started\nEpoch: 1\n")
+        self.assertEqual(controller.epochProgressDetail, "0 / 2")
+        controller._consume_output("Training batches [#####-----] 50.00% (5/10)\n")
+        self.assertEqual(controller.epochProgressValue, 0.0)
+        controller._consume_output("Training batches [##########] 100.00% (10/10)\n")
+        self.assertEqual(controller.epochProgressDetail, "1 / 2")
+        self.assertEqual(controller.epochProgressValue, 0.5)
+        controller._consume_output("Epoch: 2\nTraining batches [----------] 0.00% (0/10)\n")
+        self.assertEqual(controller.epochProgressDetail, "1 / 2")
+        controller._consume_output("PIPELINE_STAGE|train|completed\nPIPELINE_STAGE|eval|started\n")
+        self.assertEqual(controller.epochProgressDetail, "2 / 2")
+        self.assertEqual(controller.epochProgressValue, 1.0)
+        controller._consume_output("End of run.\nPIPELINE_STAGE|train|started\n")
+        self.assertEqual(controller.epochProgressDetail, "0 / 4")
+        self.assertEqual(controller.epochProgressValue, 0.0)
+        controller._consume_output("End of run.\nPIPELINE_STAGE|eval|started\n")
+        self.assertEqual(controller.epochProgressDetail, "Waiting")
+        self.assertEqual(controller.epochProgressValue, 0.0)
+
     def test_queue_controller_tracks_overall_pipeline_stage_progress(self):
         config_controller = ConfigController()
         config_controller.setIntValue("epochs", 2)

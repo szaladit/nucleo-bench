@@ -7,11 +7,6 @@ from config.sys_config import (
     WATERSHED_DISTANCE_THRESHOLD_RATIO,
 )
 from pipeline.contracts import PredictionRecord, SegmentationArtifact
-from pipeline.postprocessing.instance_extraction import probability_to_instances
-from pipeline.postprocessing.hovernet import hovernet_to_instances
-from pipeline.postprocessing.cellpose import cellpose_to_instances
-from pipeline.postprocessing.thresholding import probability_to_binary_mask
-from pipeline.postprocessing.stardist import stardist_to_instances
 
 
 PostprocessedPrediction = SegmentationArtifact
@@ -25,6 +20,8 @@ class Postprocessor:
     code: str
 
     def process(self, record, threshold, config, include_instances=True):
+        from pipeline.postprocessing.thresholding import probability_to_binary_mask
+
         semantic_mask = probability_to_binary_mask(record.probability_map, threshold)
         instance_mask = None
         if include_instances:
@@ -33,6 +30,8 @@ class Postprocessor:
 
     def _extract_instances(self, record, threshold, config):
         min_size = int(config.get("instance_min_size", INSTANCE_MIN_SIZE))
+        from pipeline.postprocessing.instance_extraction import probability_to_instances
+
         return probability_to_instances(
             record.probability_map,
             threshold,
@@ -47,6 +46,8 @@ class ConnectedComponentsPostprocessor(Postprocessor):
 
 class WatershedPostprocessor(Postprocessor):
     def _extract_instances(self, record, threshold, config):
+        from pipeline.postprocessing.instance_extraction import probability_to_instances
+
         return probability_to_instances(
             record.probability_map,
             threshold,
@@ -69,6 +70,8 @@ class StarDistPostprocessor(Postprocessor):
     def process(self, record, threshold, config, include_instances=True):
         if record.star_distances is None:
             raise ValueError("StarDist postprocessing requires radial distance predictions.")
+        from pipeline.postprocessing.stardist import stardist_to_instances
+
         instance_mask = stardist_to_instances(
             record.probability_map,
             record.star_distances,
@@ -89,6 +92,8 @@ class HoVerNetPostprocessor(Postprocessor):
     def process(self, record, threshold, config, include_instances=True):
         if record.hover_map is None:
             raise ValueError("HoVer-Net postprocessing requires horizontal/vertical maps.")
+        from pipeline.postprocessing.hovernet import hovernet_to_instances
+
         instance_mask = hovernet_to_instances(
             record.probability_map,
             record.hover_map,
@@ -108,6 +113,8 @@ class CellposePostprocessor(Postprocessor):
     def process(self, record, threshold, config, include_instances=True):
         if record.flow_map is None:
             raise ValueError("Cellpose postprocessing requires Y/X flow predictions.")
+        from pipeline.postprocessing.cellpose import cellpose_to_instances
+
         instance_mask = cellpose_to_instances(
             record.probability_map,
             record.flow_map,
@@ -128,6 +135,8 @@ class CellViTPostprocessor(Postprocessor):
     def process(self, record, threshold, config, include_instances=True):
         if record.hover_map is None:
             raise ValueError("CellViT postprocessing requires horizontal/vertical maps.")
+        from pipeline.postprocessing.hovernet import hovernet_to_instances
+
         instance_mask = hovernet_to_instances(
             record.probability_map,
             record.hover_map,

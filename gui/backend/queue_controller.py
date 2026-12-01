@@ -47,6 +47,11 @@ class QueueController(QObject):
         self._run_plans = []
         self._run_index = 0
         self._current_epoch = 1
+        self._epoch_run_index = -1
+        self._completed_epochs = 0
+        self._total_epochs = 0
+        self._active_progress_stage = None
+        self._stage_progress = self._empty_stage_progress()
         self._output_buffer = ""
         self._output_decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._stop_requested = False
@@ -89,6 +94,42 @@ class QueueController(QObject):
     def overallProgressValue(self):
         return self._overall_progress_value
 
+    @Property(str, notify=progressChanged)
+    def epochProgressDetail(self):
+        if not self._total_epochs:
+            return "Waiting"
+        return f"{self._completed_epochs} / {self._total_epochs}"
+
+    @Property(float, notify=progressChanged)
+    def epochProgressValue(self):
+        return self._completed_epochs / self._total_epochs if self._total_epochs else 0.0
+
+    @staticmethod
+    def _empty_stage_progress():
+        return {stage: {"detail": "Waiting", "value": 0.0}
+                for stage in ("preprocess", "train", "eval")}
+
+    @Property("QVariantMap", notify=progressChanged)
+    def stageProgress(self):
+        return self._stage_progress
+
+    def _set_stage_progress(self, stage, detail, value):
+        self._stage_progress[stage] = {"detail": detail, "value": value}
+        self.progressChanged.emit()
+
+    def _sync_epoch_progress(self, completed=None):
+        if self._run_index >= len(self._run_plans):
+            return
+        plan = self._run_plans[self._run_index]
+        total = plan["epochs"] if "train" in plan["modes"] else 0
+        if self._epoch_run_index != self._run_index:
+            self._epoch_run_index = self._run_index
+            self._completed_epochs = 0
+        self._total_epochs = total
+        if completed is not None:
+            self._completed_epochs = max(self._completed_epochs, min(total, completed))
+        self.progressChanged.emit()
+
     @Property(str, notify=estimatedTimeChanged)
     def estimatedTimeRemaining(self):
         return self._estimated_time_remaining
@@ -106,6 +147,13 @@ class QueueController(QObject):
         return self._stage_states["eval"]
 
     def _reset_stage_states(self, run_index=0):
+        self._stage_progress = self._empty_stage_progress()
+        self._active_progress_stage = None
+        if run_index < len(self._run_plans):
+            for stage in self._stage_progress:
+                if stage not in self._run_plans[run_index]["modes"]:
+                    self._stage_progress[stage]["detail"] = "Not enabled"
+        self.progressChanged.emit()
         changed = any(state != "pending" for state in self._stage_states.values())
         self._stage_states = {
             "preprocess": "pending",
@@ -254,6 +302,8 @@ class QueueController(QObject):
         self._run_index = 0
         self._reset_stage_states()
         self._current_epoch = 1
+        self._epoch_run_index = -1
+        self._sync_epoch_progress()
         self._queue_started_at = time.monotonic()
         self._set_estimated_time("Calculating...")
         total_stages = self._total_stage_count()
@@ -378,7 +428,20 @@ class QueueController(QObject):
             " | ".join(detail_parts),
             percent / 100.0,
         )
+        label = match.group("label").strip()
+        stage = self._active_progress_stage
+        if label == "Training batches":
+            stage = "train"
+        elif label in {"Evaluation", "Threshold search", "Final metrics"}:
+            stage = "eval"
+        elif label.startswith("Preprocessing "):
+            stage = "preprocess"
         self._update_overall_progress(match.group("label").strip(), percent / 100.0)
+        if stage is not None:
+            value = current / total if total else 1.0
+            if stage == "eval" and label in {"Evaluation", "Threshold search", "Final metrics"}:
+                value = (("Evaluation", "Threshold search", "Final metrics").index(label) + value) / 3
+            self._set_stage_progress(stage, f"{label} | {' | '.join(detail_parts)}", value)
         return True
 
     def _consume_status_line(self, line):
@@ -389,14 +452,24 @@ class QueueController(QObject):
         )
         if stage_match:
             stage, event = stage_match.groups()
+            if self._stage_run_index != self._run_index:
+                self._reset_stage_states(self._run_index)
+            self._sync_epoch_progress()
             if event == "started":
+                self._active_progress_stage = stage
+                self._set_stage_progress(stage, "Starting", 0.0)
                 self._set_active_stage(stage, 0.0)
             else:
+                self._set_stage_progress(stage, "Completed", 1.0)
+                self._active_progress_stage = None
                 self._set_stage_states({stage: "complete"})
+                if stage == "train":
+                    self._sync_epoch_progress(self._total_epochs)
             return True
         epoch_match = re.match(r"^Epoch:\s+(\d+)$", stripped)
         if epoch_match:
             self._current_epoch = max(1, int(epoch_match.group(1)))
+            self._sync_epoch_progress(self._current_epoch - 1)
         elif stripped == "End of run.":
             if self._run_index < len(self._run_plans):
                 self._complete_current_run_stages()
@@ -416,6 +489,10 @@ class QueueController(QObject):
     def _update_overall_progress(self, label, local_value):
         if self._run_index >= len(self._run_plans):
             return
+        if label == "Training batches":
+            self._sync_epoch_progress(
+                self._current_epoch - 1 + int(local_value >= 1.0)
+            )
         plan = self._run_plans[self._run_index]
         modes = plan["modes"]
         if label == "Training batches":

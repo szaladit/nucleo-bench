@@ -1,0 +1,7 @@
+az elméleti háttér elmélyítése,
+az adott téma tudományos szakirodalmának megismerése, kiértékelése,
+hasonló megoldások elemzése, összehasonlítása és kiértékelése,
+saját megoldás specifikációja és terve,
+a saját megoldások során használt eszközök, módszerek, és technikák kiválasztása, indoklása,
+a megoldás tesztelésének/tesztelhetőségének megtervezése,
+minimum 20-30 oldal terjedelemben kell dokumentálni (a minimum oldalszámnál lehet több, de kevesebb nem).

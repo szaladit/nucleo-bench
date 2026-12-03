@@ -1,0 +1,14 @@
+﻿NUCLEOBENCH WORD-ÁTADÁS — HASZNÁLAT
+Készült:2026-12-01, a forrásállapot a04_Audit_pillanatkep.json fájlban.
+
+Elsődleges átadandó: Word_atadas_teljes.txt. Az egyesített utasítást, kóddal összevetett szakmai hátteret, mind74követelményt, a célzott elsődleges forrásjegyzéket, a december11-i ellenőrzési listát és nyitott döntéseket tartalmazza. A korábbi rövidítésközpontú utasítások helyett ezt használd.
+
+Ha a Word ChatGPT-jében a fájl tartalma ténylegesen átadható, ezt add át. Pusztán a helyi útvonal megadása nem biztosít hozzáférést. A szöveg bemásolható; ha több üzenet kell, a Masolhato_reszek mappa 7 számozott fájlját sorban másold be. Az első és utolsó rész elmondja a Wordnek az átadás menetét. A dolgozat maradjon a szerkesztendő megnyitott dokumentum; a háttéranyagot ne illeszd automatikusan a dolgozat törzsszövegébe.
+
+Az08-as fájl megőrzi a korábbi kézirat fő szövegét, a09-es a működések kódforrását. Ezek ellenőrzési mellékletek, nem szükséges minden kódrészletet a Word-beszélgetésbe másolni. Az eredeti fejezetfájlok, a követelmény-Excel, a forráskód és az egyetemi útmutató változatlan pillanatképei a forrás-ZIP-ben szerepelnek. A kézirat októberi állapotú; a friss háttér jelzi a fontos eltéréseket.
+
+A végső beszámoló meglévő szövege és a forráskód nem módosult. A Wordben el nem mentett szerkesztések nem részei a lemezen olvasott pillanatképnek. A ZIP nem tartalmaz nyers képadathalmazokat vagy súlyállományokat, és nem jelent telepíthető reprodukciós környezetet.
+
+Ellenőrzés:17CRS+27SysRS+30SWRS; a dedikált szülő/gyermek oszlopok összes kitöltött célazonosítója feloldható. A szabad szöveges megjegyzésekben ettől még lehet elavult ID. Az audit107test_ függvény/metódus-definíciót talált, nem107most lefuttatott tesztet. A beszélgetésben korábban12célzott teszt sikeres eredménye áll rendelkezésre; teljes coverage és új teljes benchmark nem készült.
+
+Az új kockázatjelzések: üres referenciaminták szűrése; Lizard/CoNSeP/PanNuke forrásátfedés; közös normalizáció és referenciahűség; perem/geometria; nyersONNX és végső példánymaszk külön ellenőrzése. A forráskód e kérdések kapcsán nem javult automatikusan.

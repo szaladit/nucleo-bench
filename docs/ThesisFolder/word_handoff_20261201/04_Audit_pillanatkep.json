@@ -1,0 +1,983 @@
+{
+  "ellenorzes_datum": "2026-12-01",
+  "git_head": "c83c1bbf892d1c7e32545a5d0a043ed6ecf66fbc",
+  "git_status": "?? docs/finalthesis/~$plomamunka_piszkozat.docx",
+  "git_log": "c83c1bbf8 2026-12-01 PathoVR files\nd0e301aac 2026-12-01 GUI refinement\nd88a22066 2026-12-01 Progressbar and gui init corrections\n0db2c30b5 2026-12-01 Make ONNX exports self-contained and add exported runs browser\n7a6387391 2026-11-30 Adding excel as req docu\nd0dba54f1 2026-11-29 Requirement refinement\nb9f2d3a30 2026-11-05 CSR added\n04c4fa5a9 2026-10-22 Thesis update\n538a4f7a1 2026-10-21 Thesis and docu update\nd36fa5f94 2026-09-29 CellVit implementation\nabad7c3eb 2026-09-29 CellPose implementation\nf65b68633 2026-09-29 Implementing Hover-net\n7836ddde7 2026-09-29 Creating docus for the thesis content\nf0db400b5 2026-09-21 sleep management\n0ffc22c25 2026-09-21 Stardist implementation\n804cbc1d1 2026-09-20 add external sources to gui\n28d7bb83e 2026-09-20 Docu update\n814b31872 2026-09-20 Adding external repos\n3d2b4866e 2026-09-20 window size repair\nfcf73d8fb 2026-09-20 Updating future plan",
+  "kovetelmenyszam": {
+    "CRS": 17,
+    "SysRS": 27,
+    "SWRS": 30
+  },
+  "hibas_kapcsolati_celok": [],
+  "upstream_checkouts": {
+    "stardist": "e80c6de700693bc228ed3c9ba1dc19c3785667ee",
+    "hover_net": "67e2ce5e3f1a64a2ece77ad1c24233653a9e0901",
+    "cellpose": "e6eec1537501436c48a2c75d23f2aa61f8d715fd",
+    "cellvit": "05097e18e3d194a65121042f631b5753069f5ee3"
+  },
+  "presets": [
+    {
+      "schema_version": 1,
+      "id": "nucleobench-cellpose-v3-reference-aligned-v1",
+      "display_name": "NucleoBench Cellpose v3 reference-aligned",
+      "model": "cellpose",
+      "fidelity": "reference_aligned",
+      "reference": {
+        "paper": "Cellpose: a generalist algorithm for cellular segmentation",
+        "repository": "https://github.com/MouseLand/cellpose",
+        "release": "v3.1.1.3 (commit e6eec1537501436c48a2c75d23f2aa61f8d715fd)",
+        "license": "BSD-3-Clause",
+        "official_framework": "PyTorch",
+        "notes": "Preserves classic CPnet, diffusion-flow targets, scaled flow MSE, cell-probability BCE and flow-dynamics reconstruction. This preset trains directly on three-channel RGB histology images; official pretrained CPnet models normally require a two-channel Cellpose input adapter. NucleoBench optimization, augmentation, diameter rescaling and checkpoint parity remain to be validated."
+      },
+      "config": {
+        "model": "cellpose",
+        "in_channels": 3,
+        "cellpose_base_channels": 32,
+        "cellpose_style_enabled": true,
+        "cellpose_mean_diameter": 30.0,
+        "cellpose_flow_loss_weight": 0.5,
+        "cellpose_probability_loss_weight": 1.0,
+        "cellpose_flow_threshold": 0.4,
+        "cellpose_dynamics_iterations": 200,
+        "cellpose_min_size": 15,
+        "cellpose_max_size_fraction": 0.4,
+        "epochs": 100,
+        "train_batch_size": 8,
+        "learning_rate": 0.001,
+        "use_tiling": true,
+        "tiling_strategy": "overlap_average",
+        "tile_size": 256,
+        "tile_stride": 224,
+        "tile_output_size": 256,
+        "tile_padding_mode": "constant",
+        "postprocessing": "cellpose"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "nucleobench-cellvit-vit256-binary-hv-reference-aligned-v1",
+      "display_name": "NucleoBench CellViT-256 binary HV reference-aligned",
+      "model": "cellvit",
+      "fidelity": "reference_aligned",
+      "reference": {
+        "paper": "CellViT: Vision Transformers for Precise Cell Segmentation and Classification",
+        "repository": "https://github.com/TIO-IKIM/CellViT",
+        "commit": "05097e18e3d194a65121042f631b5753069f5ee3",
+        "configuration": "PanNuke CellViTHV/ViT256/Best-Setting with shared skip connections",
+        "license": "Apache-2.0 with repository-specific Commons Clause and attribution terms",
+        "official_framework": "PyTorch",
+        "notes": "Preserves the ViT-256 encoder dimensions, four transformer skip levels, shared CellViT decoder, binary nuclei and HV branches, HV instance reconstruction, AdamW settings and encoder-freeze schedule. The shared NucleoBench datasets currently lack PanNuke nuclei-type and tissue-type labels, so this preset is a binary instance-segmentation adaptation rather than a full typed PanNuke reproduction."
+      },
+      "config": {
+        "model": "cellvit",
+        "in_channels": 3,
+        "cellvit_embed_dim": 384,
+        "cellvit_depth": 12,
+        "cellvit_num_heads": 6,
+        "cellvit_num_nuclei_classes": 2,
+        "cellvit_num_tissue_classes": 1,
+        "cellvit_mlp_ratio": 4.0,
+        "cellvit_drop_rate": 0.0,
+        "cellvit_attention_drop_rate": 0.1,
+        "cellvit_drop_path_rate": 0.1,
+        "cellvit_decoder_scale": 1.0,
+        "cellvit_freeze_encoder_epochs": 25,
+        "cellvit_weight_decay": 0.0001,
+        "cellvit_adam_beta1": 0.85,
+        "cellvit_adam_beta2": 0.95,
+        "cellvit_binary_ce_weight": 1.0,
+        "cellvit_binary_dice_weight": 1.0,
+        "cellvit_hv_mse_weight": 2.5,
+        "cellvit_hv_msge_weight": 8.0,
+        "cellvit_type_ce_weight": 0.0,
+        "cellvit_type_dice_weight": 0.0,
+        "cellvit_marker_threshold": 0.4,
+        "cellvit_min_size": 10,
+        "cellvit_sobel_kernel_size": 21,
+        "epochs": 130,
+        "train_batch_size": 1,
+        "learning_rate": 0.0003,
+        "use_tiling": true,
+        "tiling_strategy": "overlap_average",
+        "tile_size": 256,
+        "tile_stride": 224,
+        "tile_output_size": 256,
+        "tile_padding_mode": "constant",
+        "postprocessing": "cellvit"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "nucleobench-distancemap-unet-baseline-v1",
+      "display_name": "NucleoBench Distance-map U-Net baseline",
+      "model": "distancemap_unet",
+      "fidelity": "internal_baseline",
+      "reference": {
+        "paper": "",
+        "repository": "",
+        "release": "",
+        "official_framework": "PyTorch",
+        "notes": "Internal executable baseline; this is not an official pipeline reproduction."
+      },
+      "config": {
+        "model": "distancemap_unet",
+        "in_channels": 3,
+        "out_channels": 1,
+        "distance_loss_weight": 1.0,
+        "postprocessing": "watershed"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "nucleobench-hovernet-consep-reference-aligned-v1",
+      "display_name": "NucleoBench HoVer-Net CoNSeP reference-aligned",
+      "model": "hovernet",
+      "fidelity": "reference_aligned",
+      "reference": {
+        "paper": "HoVer-Net: Simultaneous Segmentation and Classification of Nuclei in Multi-Tissue Histology Images",
+        "repository": "https://github.com/vqdang/hover_net",
+        "release": "commit 67e2ce5e3f1a64a2ece77ad1c24233653a9e0901",
+        "license": "MIT",
+        "official_framework": "PyTorch",
+        "reported_result": "CoNSeP segmentation: Dice 0.8504, PQ 0.5464, AJI 0.6009 in the official PyTorch repository.",
+        "notes": "Preserves the official original 270→80 model geometry, NP/HV targets, NP cross-entropy plus Dice loss, HV MSE plus MSGE loss, and Sobel-marker watershed reconstruction. NucleoBench data extraction, augmentation and pretrained-weight handling are not yet native-reproduction equivalent."
+      },
+      "config": {
+        "model": "hovernet",
+        "in_channels": 3,
+        "hovernet_mode": "original",
+        "hovernet_freeze_encoder": true,
+        "hovernet_freeze_encoder_epochs": 50,
+        "hovernet_np_ce_weight": 1.0,
+        "hovernet_np_dice_weight": 1.0,
+        "hovernet_hv_mse_weight": 1.0,
+        "hovernet_hv_msge_weight": 1.0,
+        "hovernet_target_min_size": 30,
+        "hovernet_marker_threshold": 0.4,
+        "hovernet_min_size": 10,
+        "tiling_strategy": "center_valid",
+        "tile_size": 270,
+        "tile_stride": 80,
+        "tile_output_size": 80,
+        "tile_padding_mode": "reflect",
+        "epochs": 100,
+        "train_batch_size": 4,
+        "learning_rate": 0.0001,
+        "postprocessing": "hovernet"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "nucleobench-stardist-reference-aligned-v2",
+      "display_name": "NucleoBench StarDist reference-aligned",
+      "model": "stardist",
+      "fidelity": "reference_aligned",
+      "reference": {
+        "paper": "Cell Detection with Star-convex Polygons",
+        "repository": "https://github.com/stardist/stardist",
+        "release": "0.9.2-1-ge80c6de (commit e80c6de700693bc228ed3c9ba1dc19c3785667ee)",
+        "license": "BSD-3-Clause",
+        "official_framework": "TensorFlow/Keras",
+        "notes": "Native PyTorch integration preserving the 2D object-probability, radial-distance, masked-loss and polygon-NMS representation; not a bit-identical native reproduction."
+      },
+      "config": {
+        "model": "stardist",
+        "in_channels": 3,
+        "n_rays": 32,
+        "base_filters": 32,
+        "depth": 3,
+        "stardist_probability_loss_weight": 1.0,
+        "stardist_distance_loss_weight": 0.2,
+        "stardist_background_reg": 0.0001,
+        "stardist_nms_threshold": 0.4,
+        "stardist_boundary_exclusion": 2,
+        "stardist_max_candidates": 4096,
+        "epochs": 400,
+        "train_batch_size": 4,
+        "train_steps_per_epoch": 100,
+        "training_seed": 42,
+        "learning_rate": 0.0003,
+        "postprocessing": "stardist"
+      }
+    },
+    {
+      "schema_version": 1,
+      "id": "nucleobench-unet-baseline-v1",
+      "display_name": "NucleoBench U-Net baseline",
+      "model": "unet",
+      "fidelity": "internal_baseline",
+      "reference": {
+        "paper": "U-Net: Convolutional Networks for Biomedical Image Segmentation",
+        "repository": "",
+        "release": "",
+        "official_framework": "",
+        "notes": "Internal executable baseline; this is not an official pipeline reproduction."
+      },
+      "config": {
+        "model": "unet",
+        "in_channels": 3,
+        "out_channels": 1,
+        "postprocessing": "connected_components"
+      }
+    }
+  ],
+  "user_config": {
+    "mode": [
+      "all"
+    ],
+    "split_strategy": "official",
+    "use_tiling": true,
+    "tiling_strategy": "overlap_average",
+    "tile_size": 256,
+    "tile_stride": 192,
+    "tile_output_size": 256,
+    "tile_padding_mode": "constant",
+    "use_augmentation": false,
+    "offline_augmentation_variants": [
+      "original",
+      "hflip",
+      "vflip",
+      "rot90",
+      "rot270"
+    ],
+    "model": "distancemap_unet",
+    "in_channels": 3,
+    "out_channels": 1,
+    "distance_loss_weight": 1.0,
+    "train_dataset": "consep",
+    "epochs": 1,
+    "train_batch_size": 16,
+    "train_steps_per_epoch": 0,
+    "training_seed": 42,
+    "learning_rate": 0.0001,
+    "postprocessing": "watershed",
+    "instance_min_size": 8,
+    "instance_marker_threshold": 0.35,
+    "watershed_distance_threshold_ratio": 0.4,
+    "eval_dataset": "consep",
+    "eval_batch_size": 16,
+    "save_eval_visuals": true,
+    "eval_visuals_limit": 4,
+    "resource_sample_interval": 10,
+    "plot_selected_epochs": [
+      1,
+      30,
+      70,
+      100
+    ],
+    "plot_max_epochs_per_image": 4
+  },
+  "tesztleltar": {
+    "tests\\test_compare_runs.py": [
+      {
+        "nev": "test_table_spacing_is_outside_the_markdown_table",
+        "sor": 22
+      },
+      {
+        "nev": "test_eval_fallback_is_labeled_as_evaluation",
+        "sor": 48
+      },
+      {
+        "nev": "test_summary_removes_unscoped_duplicates_and_uses_metric_direction",
+        "sor": 82
+      },
+      {
+        "nev": "test_paired_metric_details_use_requested_grids",
+        "sor": 103
+      },
+      {
+        "nev": "test_metric_names_and_instance_detection_order_are_consistent",
+        "sor": 133
+      },
+      {
+        "nev": "test_mixed_eval_and_test_roles_are_rejected",
+        "sor": 141
+      }
+    ],
+    "tests\\test_experiment_queue.py": [
+      {
+        "nev": "test_queue_rejects_runs_above_configured_limit",
+        "sor": 38
+      },
+      {
+        "nev": "test_bare_queue_config_name_uses_generated_queue_config_folder",
+        "sor": 48
+      },
+      {
+        "nev": "test_multiple_saved_configs_build_one_ordered_queue",
+        "sor": 56
+      },
+      {
+        "nev": "test_queue_round_trip_preserves_order_and_complete_configs",
+        "sor": 76
+      },
+      {
+        "nev": "test_queue_runs_sequentially_without_changing_saved_training_budgets",
+        "sor": 94
+      },
+      {
+        "nev": "test_stop_on_error_records_failure_and_skips_remaining_runs",
+        "sor": 114
+      }
+    ],
+    "tests\\test_gui.py": [
+      {
+        "nev": "test_config_tabs_keep_independent_complete_configs",
+        "sor": 49
+      },
+      {
+        "nev": "test_english_dialog_buttons_preserve_confirmation_actions",
+        "sor": 62
+      },
+      {
+        "nev": "test_training_schedule_and_seed_are_saved_from_preset_and_gui",
+        "sor": 134
+      },
+      {
+        "nev": "test_hovernet_selection_applies_native_fast_geometry",
+        "sor": 153
+      },
+      {
+        "nev": "test_cellpose_selection_exposes_flow_configuration",
+        "sor": 175
+      },
+      {
+        "nev": "test_cellvit_selection_exposes_transformer_and_hv_configuration",
+        "sor": 186
+      },
+      {
+        "nev": "test_all_model_specific_editors_are_left_aligned",
+        "sor": 198
+      },
+      {
+        "nev": "test_sleep_policy_guard_restores_original_ac_and_dc_timeouts",
+        "sor": 210
+      },
+      {
+        "nev": "test_sleep_policy_guard_is_a_noop_outside_windows",
+        "sor": 248
+      },
+      {
+        "nev": "test_config_queue_accepts_ten_tabs",
+        "sor": 259
+      },
+      {
+        "nev": "test_loaded_presets_track_modifications",
+        "sor": 270
+      },
+      {
+        "nev": "test_config_tabs_can_be_reordered",
+        "sor": 288
+      },
+      {
+        "nev": "test_all_config_tabs_can_be_removed",
+        "sor": 304
+      },
+      {
+        "nev": "test_main_qml_loads_without_warnings",
+        "sor": 315
+      },
+      {
+        "nev": "test_onnx_controller_rejects_run_without_checkpoint",
+        "sor": 474
+      },
+      {
+        "nev": "test_exported_runs_list_filters_incomplete_exports_and_preserves_provenance",
+        "sor": 482
+      },
+      {
+        "nev": "test_exported_runs_reads_embedded_metadata_without_companion_files",
+        "sor": 516
+      },
+      {
+        "nev": "test_onnx_controller_starts_background_tool_and_reads_result",
+        "sor": 537
+      },
+      {
+        "nev": "test_onnx_controller_clears_size_when_next_run_has_no_saved_geometry",
+        "sor": 564
+      },
+      {
+        "nev": "test_queue_controller_extracts_carriage_return_progress",
+        "sor": 578
+      },
+      {
+        "nev": "test_training_progress_keeps_elapsed_time_visible_in_narrow_panel",
+        "sor": 596
+      },
+      {
+        "nev": "test_epoch_waits_for_training_and_preprocessing_has_no_duplicate_label",
+        "sor": 640
+      },
+      {
+        "nev": "test_batch_and_epoch_time_estimates_have_different_scopes",
+        "sor": 656
+      },
+      {
+        "nev": "test_queue_controller_retains_separate_stage_progress",
+        "sor": 672
+      },
+      {
+        "nev": "test_queue_controller_counts_completed_epochs_per_run",
+        "sor": 700
+      },
+      {
+        "nev": "test_queue_controller_tracks_overall_pipeline_stage_progress",
+        "sor": 726
+      },
+      {
+        "nev": "test_queue_controller_tracks_explicit_stage_events_without_logging_them",
+        "sor": 755
+      },
+      {
+        "nev": "test_queue_controller_distinguishes_failed_and_stopped_stages",
+        "sor": 778
+      },
+      {
+        "nev": "test_queue_stop_resets_overall_progress_immediately",
+        "sor": 792
+      },
+      {
+        "nev": "test_run_list_model_deletes_selected_and_all_run_directories",
+        "sor": 803
+      },
+      {
+        "nev": "test_run_configs_replace_only_last_workspace_tabs_on_overflow",
+        "sor": 826
+      },
+      {
+        "nev": "test_imported_legacy_run_keeps_its_model_postprocessing_default",
+        "sor": 867
+      },
+      {
+        "nev": "test_compare_controller_requires_exactly_two_runs",
+        "sor": 884
+      },
+      {
+        "nev": "test_comparison_list_model_lists_markdown_reports_newest_first",
+        "sor": 895
+      },
+      {
+        "nev": "test_comparison_list_model_deletes_selected_and_all_reports",
+        "sor": 915
+      },
+      {
+        "nev": "test_compare_controller_opens_and_closes_saved_report",
+        "sor": 934
+      },
+      {
+        "nev": "test_gui_comparison_uses_the_standard_cli_output_naming",
+        "sor": 966
+      },
+      {
+        "nev": "test_test_controller_invokes_the_standard_test_tool",
+        "sor": 981
+      },
+      {
+        "nev": "test_prediction_controller_builds_cli_arguments",
+        "sor": 1023
+      },
+      {
+        "nev": "test_prediction_controller_rejects_invalid_threshold",
+        "sor": 1094
+      },
+      {
+        "nev": "test_tool_controller_extracts_prediction_progress",
+        "sor": 1115
+      },
+      {
+        "nev": "test_run_evaluation_controller_loads_metrics_and_images",
+        "sor": 1129
+      },
+      {
+        "nev": "test_diagnostics_controller_invokes_tool_and_parses_statuses",
+        "sor": 1167
+      }
+    ],
+    "tests\\test_gui_startup.py": [
+      {
+        "nev": "test_menu_opens_without_loading_training_or_export_runtimes",
+        "sor": 11
+      }
+    ],
+    "tests\\test_onnx_export.py": [
+      {
+        "nev": "test_default_export_destination_and_timestamp_collision",
+        "sor": 24
+      },
+      {
+        "nev": "test_incomplete_run_is_rejected_without_export",
+        "sor": 37
+      },
+      {
+        "nev": "test_model_geometry_is_validated",
+        "sor": 45
+      },
+      {
+        "nev": "test_export_geometry_must_be_saved_and_does_not_follow_current_defaults",
+        "sor": 51
+      },
+      {
+        "nev": "test_numerical_mismatch_and_nonfinite_outputs_are_rejected",
+        "sor": 62
+      },
+      {
+        "nev": "test_registered_models_export_and_run_with_all_native_outputs",
+        "sor": 72
+      },
+      {
+        "nev": "test_failed_verification_does_not_publish_export",
+        "sor": 135
+      }
+    ],
+    "tests\\test_pipeline_components.py": [
+      {
+        "nev": "test_cellvit_reference_preset_pins_vit256_binary_hv_profile",
+        "sor": 197
+      },
+      {
+        "nev": "test_cellpose_reference_preset_pins_classic_cpnet",
+        "sor": 212
+      },
+      {
+        "nev": "test_stardist_reference_preset_uses_reference_training_schedule",
+        "sor": 226
+      },
+      {
+        "nev": "test_hovernet_reference_preset_preserves_original_geometry_and_schedule",
+        "sor": 241
+      },
+      {
+        "nev": "test_project_header_uses_configured_version",
+        "sor": 257
+      },
+      {
+        "nev": "test_model_capabilities_are_declared_separately_from_postprocessing",
+        "sor": 264
+      },
+      {
+        "nev": "test_model_definition_declares_native_bundle_and_gui_schema",
+        "sor": 293
+      },
+      {
+        "nev": "test_model_definition_selects_decoder_automatically",
+        "sor": 304
+      },
+      {
+        "nev": "test_cellvit_model_loss_decoder_and_postprocessing",
+        "sor": 312
+      },
+      {
+        "nev": "test_cellvit_configuration_rejects_incompatible_transformer_geometry",
+        "sor": 387
+      },
+      {
+        "nev": "test_preprocessing_preserves_optional_nuclei_type_masks",
+        "sor": 410
+      },
+      {
+        "nev": "test_cellpose_model_targets_loss_decoder_and_dynamics",
+        "sor": 428
+      },
+      {
+        "nev": "test_cellpose_flow_survives_tiled_inference",
+        "sor": 473
+      },
+      {
+        "nev": "test_hovernet_model_preserves_official_fast_output_geometry",
+        "sor": 494
+      },
+      {
+        "nev": "test_hovernet_targets_loss_decoder_and_postprocessing",
+        "sor": 506
+      },
+      {
+        "nev": "test_hovernet_evaluation_crops_targets_to_native_output",
+        "sor": 546
+      },
+      {
+        "nev": "test_hovernet_tiled_prediction_restores_original_image_shape",
+        "sor": 565
+      },
+      {
+        "nev": "test_tiling_registry_exposes_overlap_and_center_valid_strategies",
+        "sor": 587
+      },
+      {
+        "nev": "test_center_valid_tiling_is_model_agnostic",
+        "sor": 611
+      },
+      {
+        "nev": "test_overlap_average_tiling_preserves_existing_full_tile_behavior",
+        "sor": 631
+      },
+      {
+        "nev": "test_center_valid_tiling_rejects_output_gaps",
+        "sor": 651
+      },
+      {
+        "nev": "test_stardist_model_targets_loss_and_decoder",
+        "sor": 660
+      },
+      {
+        "nev": "test_stardist_postprocessing_reconstructs_and_suppresses_polygons",
+        "sor": 689
+      },
+      {
+        "nev": "test_inference_keeps_logits_raw_until_decoder",
+        "sor": 705
+      },
+      {
+        "nev": "test_generic_parameter_search_supports_multiple_parameters",
+        "sor": 715
+      },
+      {
+        "nev": "test_postprocessing_registry_and_legacy_defaults",
+        "sor": 728
+      },
+      {
+        "nev": "test_postprocessor_produces_semantic_and_instance_masks",
+        "sor": 745
+      },
+      {
+        "nev": "test_threshold_selector_uses_prediction_records",
+        "sor": 764
+      },
+      {
+        "nev": "test_shared_service_returns_evaluation_result_for_fixed_test_threshold",
+        "sor": 782
+      },
+      {
+        "nev": "test_shared_service_rejects_test_without_eval_selected_threshold",
+        "sor": 807
+      },
+      {
+        "nev": "test_pipeline_runner_training_stage_returns_training_result",
+        "sor": 819
+      }
+    ],
+    "tests\\test_plot_metrics.py": [
+      {
+        "nev": "test_all_epoch_plots_use_the_run_snapshot_instead_of_current_defaults",
+        "sor": 40
+      },
+      {
+        "nev": "test_regeneration_removes_only_obsolete_generated_epoch_chunks",
+        "sor": 52
+      },
+      {
+        "nev": "test_malformed_snapshot_is_not_silently_replaced_by_user_defaults",
+        "sor": 67
+      },
+      {
+        "nev": "test_csv_only_legacy_directory_can_still_use_current_defaults",
+        "sor": 77
+      }
+    ],
+    "tests\\test_progress_timing.py": [
+      {
+        "nev": "test_waiting_has_no_time_estimates",
+        "sor": 8
+      },
+      {
+        "nev": "test_remaining_time_updates_without_new_progress_events",
+        "sor": 11
+      },
+      {
+        "nev": "test_completion_and_stop_freeze_elapsed_time",
+        "sor": 22
+      },
+      {
+        "nev": "test_new_operation_resets_the_previous_elapsed_time",
+        "sor": 32
+      }
+    ],
+    "tests\\test_training_schedule.py": [
+      {
+        "nev": "test_epoch_budget_is_reproducible_and_changes_between_epochs",
+        "sor": 27
+      },
+      {
+        "nev": "test_small_dataset_cycles_only_after_a_complete_permutation",
+        "sor": 41
+      },
+      {
+        "nev": "test_automatic_schedule_visits_every_sample_and_keeps_partial_batch",
+        "sor": 51
+      },
+      {
+        "nev": "test_training_settings_reject_invalid_values",
+        "sor": 59
+      },
+      {
+        "nev": "test_seed_controls_weights_batches_and_training_after_preflight",
+        "sor": 67
+      }
+    ]
+  },
+  "run_leltar": [
+    {
+      "run": "20260829_012517_ADADTDW",
+      "model": "distancemap_unet",
+      "epochs": 50,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_002841_PNPNTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_005417_MSMSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_010839_MSMSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_011401_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_012911_LZLZTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_111338_LZLZTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_112748_PNPNTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_125050_PNPNTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_130006_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_130150_MSMSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_132419_NINITDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_152440_NINITDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_162605_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 10,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_164745_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 100,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260830_173747_CSCSBDW",
+      "model": "distancemap_unet",
+      "epochs": 100,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260916_122248_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260916_122434_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260916_122950_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260916_123127_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260916_123210_MSMSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260916_123308_MCMCTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260916_124718_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260918_141432_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20260921_190636_CSCSTSS",
+      "model": "stardist",
+      "epochs": 400,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20261015_210547_CSCSTPP",
+      "model": "cellpose",
+      "epochs": 100,
+      "training_seed": null,
+      "train_steps_per_epoch": null,
+      "has_test_metrics": false,
+      "has_training_environment": false
+    },
+    {
+      "run": "20261201_101145_CSCSTSS",
+      "model": "stardist",
+      "epochs": 400,
+      "training_seed": 42,
+      "train_steps_per_epoch": 100,
+      "has_test_metrics": false,
+      "has_training_environment": true
+    },
+    {
+      "run": "20261201_192042_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": 42,
+      "train_steps_per_epoch": 0,
+      "has_test_metrics": false,
+      "has_training_environment": true
+    },
+    {
+      "run": "20261201_192224_CSCSTDW",
+      "model": "distancemap_unet",
+      "epochs": 1,
+      "training_seed": 42,
+      "train_steps_per_epoch": 0,
+      "has_test_metrics": false,
+      "has_training_environment": true
+    }
+  ],
+  "docx_sha256": "8c7841250b6d18b412cc65c276c427b49c5542054f0cd14a5ecbc6498a944b7d"
+}

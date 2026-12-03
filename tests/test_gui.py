@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import json
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -822,6 +823,47 @@ Window {
             self.assertEqual(model.deleteAll(), 1)
             self.assertEqual(model.count, 0)
             self.assertTrue(root.is_dir())
+
+    def test_run_list_model_reports_failed_run_and_preserves_selection(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            run = root / "locked_run"
+            run.mkdir()
+            model = RunListModel(root=root)
+            model.toggleSelected(0)
+
+            with patch("gui.backend.run_list_model.shutil.rmtree",
+                       side_effect=PermissionError("model.onnx is in use")):
+                self.assertEqual(model.deleteSelected(), 0)
+
+            self.assertTrue(run.is_dir())
+            self.assertEqual(model.selectedPaths, [str(run.resolve())])
+            self.assertIn("Deleted 0 run(s); 1 could not be deleted.", model.operationMessage)
+            self.assertIn("locked_run: model.onnx is in use", model.operationMessage)
+
+    def test_run_list_model_continues_after_one_deletion_fails(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            locked = root / "locked_run"
+            removable = root / "removable_run"
+            locked.mkdir()
+            removable.mkdir()
+            model = RunListModel(root=root)
+            from shutil import rmtree
+
+            def delete_unlocked(path):
+                if path == locked.resolve():
+                    raise PermissionError("access denied")
+                rmtree(path)
+
+            with patch("gui.backend.run_list_model.shutil.rmtree", side_effect=delete_unlocked):
+                self.assertEqual(model.deleteAll(), 1)
+
+            self.assertTrue(locked.is_dir())
+            self.assertFalse(removable.exists())
+            self.assertEqual(model.count, 1)
+            self.assertIn("Deleted 1 run(s); 1 could not be deleted.", model.operationMessage)
+            self.assertIn("locked_run: access denied", model.operationMessage)
 
     def test_run_configs_replace_only_last_workspace_tabs_on_overflow(self):
         with tempfile.TemporaryDirectory() as temporary_directory:

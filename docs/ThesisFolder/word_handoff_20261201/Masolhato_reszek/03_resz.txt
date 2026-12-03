@@ -1,0 +1,89 @@
+﻿NUCLEOBENCH HÁTTÉRÁTADÁS — 3/7 RÉSZ
+
+G1. A normál all mód előfeldolgozást, tanítást és validációt indít. A végső teszt külön kiválasztott mentett futásból indul, új eredménykönyvtárba. Hiányzó validációs küszöb esetén a teszt hiba. A validáció átlagos Dice szerint választ valószínűségi küszöböt; a teszt ezt változtatás nélkül használja. A modell, checkpoint és többi feldolgozási beállítás kiválasztását is a teszttől függetlenül kell végezni.
+
+G2. A küszöbkeresés véges adaptív intervallumszűkítés 0 és1 között, jelenleg depth4. A végpontokat és iterációnként belső pontokat értékeli; az eredmények cache-eltek, a kulcs6 tizedesre kerekített. Ez nem a folytonos globális optimum bizonyítása. Normál eval nem jelent automatikus PQ-optimalizálást, NMS- vagy marker-többparaméterkeresést. A generikus ParameterSearch osztály megléte nem bizonyít minden ilyen munkafolyamatot.
+
+G3. Dice = 2|P∩G|/(|P|+|G|), IoU = |P∩G|/|P∪G|. A kód stabilizáló tagot használ. Két üres szemantikus maszkra1 adódik. Az értékelt szemantikus maszk a postprocesszor által visszaadott nézet; StarDist, HoVer-Net, Cellpose és CellViT esetén a végső instance>0 maszk. A saját neurális szemantikus ág és a rekonstruált objektumok uniója külön eredmény lehet, de a jelenlegi értékelés nem menti mindkettőt automatikusan külön alapmetrikaként.
+
+G4. PQ: a referencia és becsült objektumok IoU-táblájából szigorúan0,5-nél nagyobb párok, mohó egy-egy párosítás. TP=párok száma; FN=pár nélküli referencia; FP=pár nélküli becslés. DQ=TP/(TP+0,5FP+0,5FN). SQ=párosított objektumok átlagos IoU-ja. PQ=SQ×DQ ugyanazon mintán, ugyanazon párosításnál. Két objektummentes maszkra PQ/SQ/DQ=1; nem üres, de párosítás nélküli esetben SQ/PQ=0.
+
+G5. A helyi AJI-változat minden pozitív IoU-jú jelöltből mohó egy-egy párosítást készít. A párok metszetösszegét a párok uniója és a párosítatlan referenciák/becslések területösszege osztja. Ezt a variánst dokumentálni kell. Nem szabad automatikusan azonosnak nevezni minden publikált AJI- vagy AJI+-implementációval.
+
+G6. A tárolt alapmetrikák Dice, IoU és instanceadat esetén AJI, PQ, SQ, DQ, TP, FP, FN. A precision, recall és F1 a számlálókból képezhető; nem mindhárom automatikusan mentett alapmetrika. A nulla nevezőjű esetek konvencióját és a párosítást meg kell adni. Objektumszámhibához külön referencia-darabszám és eltérés is rögzíthető, de ezt ne állítsd minden régi futás meglévő mezőjének.
+
+G7. A scorer minden betöltött mintát külön értékel; összesítése mean/min/max. A TP/FP/FN összesítő is lehet átlag, nem teljes adathalmazra összegzett darabszám. Átlag(PQ) általában nem egyenlő átlag(SQ)×átlag(DQ). Átfedő csempék ugyanazt a szövetrészletet többször tartalmazhatják, ezért nem független minták. Konfidenciaintervallum/bootstrap egységének eredeti kép vagy valódi magasabb csoport javasolt, nem az egyes átfedő csempék.
+
+G8. Erőforrásmérés: az eval monitorja körülveszi a nyers inference-t, dekódolást, küszöbkeresést, végső pontozást, opcionális vizuális mentést és kapcsolódó írást. Az elapsed_seconds nem tiszta hálózati latency. A monitor Windows working set RAM-ot, processz CPU-időből számolt kihasználtságot, nvidia-smi GPU-kihasználtságot és PyTorch CUDA allocated/max_memory_allocated adatot gyűjt. Az utóbbi a PyTorch által allokált memória magasvízjele, nem minden más GPU-folyamatot és a teljes fizikai VRAM-ot mérő adat. A monitorban nem látható szakaszonkénti reset_peak_memory_stats hívás; a peak időtartományát ezért ellenőrizni kell. A mintavétel és az nvidia-smi saját költsége is megjelenhet az eltelt időben.
+
+G9. Javasolt végleges időmérési protokoll: azonos hardver, dokumentált szoftver, inputméret, batch és numerikus pontosság; bemelegítés; megfelelő CUDA-szinkronizálás; külön forward, rekonstrukció és teljes képtől kimenetig tartó idő; ismétlések és eloszlás; fájlművelet/keresés külön határa; CUDA-memory reset és a mérési kör leírása. Ezt tervként írjuk le, nem minden jelenlegi CSV garantált tulajdonságaként.
+
+Források: pipeline/evaluation/main.py; scoring.py; dice.py; iou.py; aji.py; pq.py; instance_matching.py; pipeline/tuning/parameter_search.py; pipeline/inference/resource_monitor.py; usecases/test.py; config/sys_config.py.
+
+H. PREDIKCIÓ, EXPORT ÉS PATHOVR
+
+H1. A PredictionUseCase mentett futásból konfigurációt, checkpointot és mentett validációs küszöböt vesz át; a felhasználói felülbírálást metaadatban jelöli. A predikció küszöb nélküli mentett futásnál0,5 alapra eshet vissza, míg a végső teszt szigorúan megköveteli a validációs küszöböt. Ezt a különbséget ne mosd össze.
+
+H2. A belső predikció PNG szemantikus/példánymaszkot, rávetített képeket, köztes scalar mapek vizualizációját, objektumszámot és JSON metaadatot menthet. A count_instances a különböző nemnulla címkék száma. A képként mentett probability/distance/flow térképek vizualizációs skálázásúak lehetnek; nem automatikusan veszteségmentes float32 tudományos nyerskimenetek. A TIFF-bemenethez TIFF-kimenet külső követelménye e belső PNG-mentésből még nem következik.
+
+H3. Két exportot különböztess meg. A Python release-export kódot, konfigurációt és PyTorch checkpointot csomagol futtatáshoz. Az ONNX-export a modell neurális forwardjának natív tenzorkimeneteit exportálja hordozható gráfba. Egyik export sem bizonyítja önmagában a feladatspecifikus modellválasztás helyességét vagy a partnerintegráció kész állapotát.
+
+H4. Az ONNX-export forrása csak mentett config.json és checkpoint.pth lehet. A tile_size a mentett konfigurációból származik, a mai GUI-alapérték nem írhatja felül. A shape fix batch 1, NCHW float32; a térbeli méret fix. A geometry validáció modellspecifikus oszthatóságot, illetve HoVer-Net natív méretet ellenőriz. Az input a jelenlegi közös RGB/255 adapterhez igazodik.
+
+H5. A torch.onnx.export dynamo=True és external_data=False beállításokkal fut, minimumopset18 mellett. ONNX checker full_check, CPUExecutionProvider összevetés követi. Két szintetikus bemenet: seed2026-egyenletes véletlen és konstans0,5; opcionálisan egy átméretezett RGB kép is megadható. Minden kimenetnél alak, végesség és numpy.allclose rtol/atol ellenőrzés van; alapértékük1e-3/1e-3. Ezek implementációs alapértékek, nem a partner által már elfogadott végső toleranciák.
+
+H6. A metadata_props org.nucleobench.export kulcsa tárolja többek között a modell/futás eredetét, checkpoint-SHA256-ot és epochot, verziókat, input/output szerződést, konfigurációt, dekódolót, postprocesszort, küszöböt és ellenőrzési összefoglalót. Az export metadata-roundtripet és a tényleges egyfájlos modell ismételt runtime-ellenőrzését is vizsgálja. Ideiglenes könyvtárban épít, és csak siker esetén teszi publikált kimeneti helyre; meglévő exportot nem ír felül. A source checkpoint változását hash-összevetés detektálja.
+
+H7. Az ONNX-gráfban nincs fájlolvasás, PNG/TIFF-írás, csempézés, teljes modellfüggő instance-dekódolás vagy objektumszám. Az ellenőrzés nyers tensorparitás, nem szegmentációs pontosság és nem a végső maszkkimenet egyezésének bizonyítéka. A DirectML vagy más partnerprovider ugyanazon gráfhoz külön ellenőrzést igényel. A metadata helyi source_run útvonalat is tartalmazhat; általános anonimizálást vagy minden útvonal eltávolítását nem állíthatjuk.
+
+H8. A december1-jén hozzáadott external/pathovr_files anyag külső referencia. A segment függvény ugyanazt a StarDist-alapú modellt külön paraméterezéssel alkalmazza sejtmagokra és erősen kicsinyített mirigyjelöltekre. Az eredményuint8 osztálymaszk0 háttér/1 sejtmag/2 mirigy és külön counts dict. A sokszögrajzolás osztályértékeket ír, ezért az egyes azonos osztályú objektumok indexét nem őrzi meg. A counts a jelöltek számából jön, nem a végső osztálymaszk külön címkéinek darabszámából. Ezt nem szabad a saját, egyedi példányazonosítós szerződéssel azonosítani.
+
+H9. A partnerkód idő- és hardveradatai a partneri fájl kommentjeiben szereplő állítások; ebben az ellenőrzésben nem mértük újra őket. A kicsinyített sejtmagmodell mirigyekre történő alkalmazása önmagában nem bizonyít tanított vagy validált mirigyszegmentációt. A partnerfájlok bemásolása nem kész NucleoBench–PathoVR-integráció.
+
+H10. Nyitott interfész: TIFF/PNG adattípus és veszteségmentes címketartomány; index/darabszám metadata; képszéli részleges objektumok; átfedő/egymásba ágyazott objektumok; JPEG elhagyása; szín/csatorna/alpha konvenció; gráfon kívüli lépések felelőse; fogadó runtime/provider és operátortámogatás. Az Excel egyedi címkés objektumfelosztást és címkeátnevezéstől független végső maszkegyezést vár. Egész objektumindexek puszta pixelenkénti számazonossága ennél szigorúbb és szükségtelen feltétel lehet.
+
+Források: usecases/predict.py; pipeline/export/main.py; pipeline/export/masks.py; pipeline/export/onnx_model.py; onnx_metadata.py; tools/export_release.py; external/pathovr_files/*.py; teljes követelménykivonat.
+
+I. KONFIGURÁCIÓ, FUTÁSEREDMÉNYEK ÉS HELYI KÖRNYEZET
+
+I1. A felhasználói alapkonfiguráció jelenleg DistanceMap U-Net, CoNSeP train/eval, official split, tile 256/stride 192/output 256, constant padding, augmentáció kikapcsolva, 1 epoch, batch 16, train_steps0, training_seed 42, lr 1e-4, watershed, minsize8, marker 0,35, distance-threshold-ratio0,4. Ez fejlesztési alapállapot, nem végleges benchmarkprotokoll vagy optimális beállítás.
+
+I2. A 2026-12-01-i helyi futásleltár29 summary.json-t talált a generated_files/runs közvetlen futásmappáiban:26DistanceMap U-Net,2StarDist,1Cellpose. Ez a helyi mappa leltára, nem a projekt összes lehetséges külső kísérlete és nem hatmodell-családos végső benchmark. A futások részletes protokollját és eredetét külön audit nélkül nem emeljük végső eredménytáblába.
+
+I3. Egy futás fájljai: config.json, checkpoint.pth, dataset_manifests.json, train_metrics.csv, eval_metrics.csv, külön teszt esetén test_metrics.csv, threshold_search.csv, resource CSV-k, summary.json, vizuális példák és ábrák; új tanításnál training_environment.json. A rövid futáskód tájékozódási segítség, a teljes kísérleti feltételt nem helyettesíti. A PROJECT_VERSION még Vx.y placeholder, ezért kiadott stabil1.0 verziót ne találj ki.
+
+I4. Az összehasonlító eszköz a mentett konfigurációkat, metrikákat és erőforrásadatokat hasonlítja, abszolút/relatív eltérést és jelentést készít. A meglévő jelentés nem feltétlenül ellenőriz automatikusan minden előtanítási, forrásátfedési vagy metrikaváltozat-feltételt. Az automatikus teljes követelményalapú/Pareto-profilválasztás a tervezési irány része, nem lezárt megvalósítási állítás.
+
+I5. A helyi környezet most: Python3.14.7; PyTorch2.11.0+cu128; CUDA-build12.8; NumPy2.5.3; Pillow12.3.0; OpenCV5.0.0.93; SciPy1.18.1; Matplotlib3.11.2; PySide6.11.2; ONNX1.23.2; ONNX Runtime1.32.0; ONNX Script0.7.2. GPU NVIDIA GeForce RTX 5060 Laptop GPU, CUDA szerint8546484224byte memória. Ez a gyűjtéskori környezet, nem minden történeti futás környezete. A requirements.txt több függőséget verziórögzítés nélkül sorol fel; a verziópillanatkép nem teljes lockfile.
+
+I6. A források és súlyok licence különbözhet. A négy referencia-checkout HEAD-je a dokumentált pinnek megfelelt. A Cellpose adaptált kódhoz THIRD_PARTY_NOTICES tartozik; a CellViT upstream-feltételek külön korlátozásokat is tartalmaznak. Ez forráseredet-leltár, nem minden felhasználás jogi megfelelőségének igazolása. A dolgozatban a felhasznált szoftver és súly eredetét pontosan nevezd meg.
+
+J. TECHNOLÓGIAI ÉS MÓDSZERVÁLASZTÁS INDOKLÁSI ALAPJAI
+
+J1. Python: közös környezetben elérhető neurálisháló-, numerikus, képfeldolgozási és elemzési eszközök; a prototípus és a mérési eszközök egységes kódnyelve. Korlát: natív függőségek és környezetverziók kezelése.
+J2. PyTorch: modellsaját forward, target és loss integrálása közös tanításba; CUDA-futtatás és ONNX-export. Korlát: közös port nem az eredeti teljes framework reprodukciója; determinisztikus mód költsége és operátortámogatás.
+J3. NumPy/OpenCV/SciPy/Pillow: tömbművelet, morfológia, poligon/instancekezelés, MAT/NPY és képfájlok. Korlát: adattípus, címkeérték, csatornasorrend és interpoláció megőrzése tesztelendő; eltérő watershed implementáció eltérő eredményt adhat.
+J4. Qt/PySide6/QML: helyi interaktív konfigurálás és eredményböngészés; a megjelenítés és Python-szolgáltatások szétválasztása. Korlát: háttérfolyamat, napló, megszakítás és erőforráshasználat összehangolása.
+J5. JSON/CSV + futáskönyvtár: könnyen olvasható és programból feldolgozható állapot, metrikák és eredetadat; a GUI nélkül is feldolgozható eredmény. Korlát: séma- és verziókezelés, hiányzó régi mezők, nagy adatok másolásának költsége.
+J6. ONNX és Runtime: kiválasztott hálózat gráfjának átadása az eredeti Python-kódtól eltérő környezetbe. Korlát: provider, operátorkészlet, fix alakok és gráfon kívüli rekonstrukció. Nem PNG-formátum, nem teljes alkalmazáscsomag és nem hozzáadott objektumosztályok forrása.
+J7. A közös keretrendszer indoka a közös mérési kód és eredetadat. A modellek saját tanítási/rekonstrukciós részét megőrizzük, mert eltüntetésük a módszert változtatná meg. A méltányos összevetésben rögzítendő, mi közös, mi modellfüggő és mi vizsgált változó.
+
+K. HASONLÓ RENDSZEREK ÖSSZEHASONLÍTÁSÁHOZ FELHASZNÁLHATÓ TÉNYEK
+
+K1. QuPath: digitális patológiai képelemző környezet; hivatalos dokumentációja StarDist2D-bővítményt és H&E-modellhasználatot, normalizálási és felbontásbeállításokat mutat. Saját releváns összehasonlítás: helyi képi munkafolyamat és előtanított detektor használata versus több modellsaját tanítási útvonal közös kísérleti mérése. Ne állítsd, hogy QuPath semmilyen összehasonlítást vagy bővíthetőséget nem támogat; a vizsgált képességeket és a vizsgálat körét nevezd meg.
+
+K2. CellProfiler: modulokból összeállítható képelemzési folyamat; ismételt automatikus képfeldolgozás; mérési adatok exportja. A NucleoBench lehetséges megkülönböztető célja a konkrét hat modell közös target/loss/dekódoló/mérési szerződése. Nem vizsgáltuk minden CellProfiler-bővítmény képességét, ezért általános hiányállítást ne írj.
+
+K3. Eredeti modellkeretrendszerek: saját adatnormalizálás, augmentáció, loss, sampling, training schedule és postprocessing tartozhat hozzájuk. Ezek jó referenciaforrások és előtanított modellek kiindulópontjai, de külön környezetben publikált eredményeikből nem állítható közös mérési rangsor. A NucleoBench összehasonlító szerepe és a natív reprodukció eltérő cél.
+
+K4. Javasolt összehasonlítási táblázat oszlopai: elsődleges cél; felhasználó munkafolyamata; választható módszerek; tanítás/finomhangolás; objektum- és osztálykimenet; WSI/patch-határ; mérés és eredetadat; export/integráció; megvizsgált korlátok. Ismeretlen mezőhöz „a vizsgált forrásból nem állapítható meg” kerüljön. A NucleoBench előnyét ne egy bizonyítatlanul egyedülálló piaci funkcióra alapozd.
+
+L. A TESZTELÉSI ÉS KÍSÉRLETI TERV KIDOLGOZÁSÁHOZ
+
+L1. A tesztterv három külön kérdésre válaszoljon. Szoftververifikáció: a program az előírt bemenetre megfelelő működést ad-e? Modellértékelés: mennyire egyezik az eredmény az annotált referenciával? Integrációs ellenőrzés: az átadott rendszer ugyanazt a feldolgozási szerződést valósítja-e meg? A tesztlefedettség egyik pontossági metrikát sem helyettesíti.
+
+L2. A tests mappában statikusan107 test_ nevű tesztfüggvény/metódus-definíció található kilenc fájlban. Ez nem107 most sikeresen lefuttatott teszt és nem sor/ág/függvény-lefedettség. A beszélgetés korábbi december1-jei célzott futtatása: .venv/Scripts/python.exe -X utf8 -m unittest tests.test_training_schedule tests.test_onnx_export; kimenet Ran 12 tests in 43.279s, OK. Az ONNX-teszt több kisméretű modellkonfigurációt is próbált, de nem minden lehetséges modellbeállítást vagy a partner teljes futtatását.
+
+L3. A jelenlegi lefedendő tesztterületek: adat- és konfigurációvalidáció; előfeldolgozás; target/loss; forward és dekódolás; maszk és geometria; metrikák; mentés/visszatöltés; validáció/test elkülönítés; predikció; export; összehasonlítás; GUI állapot; futási sor. A 100%-os saját funkcionális függvény/sor/ág célhoz előbb pontosítani kell a mérési kört, kizárásokat, eszközt és a jelentés módját. A szokásos sor/ág riport önmagában nem automatikus teljes függvényhívás-lefedettségi bizonyíték.
+
+A háttérátadás a következő résszel folytatódik.

@@ -16,6 +16,7 @@ from config.sys_config import (
     CONFIG_SNAPSHOT_FILENAME,
     DEFAULT_POSTPROCESSING_BY_MODEL,
     MAX_EXPERIMENT_QUEUE_SIZE,
+    PROJECT_NAME,
     QUEUE_CONFIGS_ROOT,
     RUNS_ROOT,
 )
@@ -420,7 +421,7 @@ class ConfigController(QObject):
             config = build_preset_config(preset, base_config)
             self._tabs.append({
                 "id": uuid4().hex[:10],
-                "name": preset.display_name,
+                "name": preset.display_name.removeprefix(f"{PROJECT_NAME} "),
                 "enabled": True,
                 "config": config,
                 "preset_baseline": deepcopy(config),

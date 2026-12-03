@@ -1,0 +1,1365 @@
+﻿NUCLEOBENCH — TELJES WORD-ÁTADÁS, 2026-12-01
+
+Ez a fájl a korábbi utasításokat a legutóbbi felhasználói céllal egységesíti. A teljes jelenleg megalapozható diplomamunkát kell kidolgozni; a20–30oldal nem tartalmi felső korlát. A csomag technikai segédanyag, nem kész diplomamunka.
+
+
+========================================================================
+01_Word_utasitas.txt
+========================================================================
+
+NUCLEOBENCH DIPLOMAMUNKA — EGYESÍTETT SZERKESZTÉSI UTASÍTÁS
+Változat: 2026. december 1.
+
+Ez az utasítás és a mellékelt szakmai háttéranyag a korábbi Word-utasításokat egységesíti. A terjedelemre vonatkozó korábbi rövidítési javaslatot a következő cél váltja fel.
+
+1. A FELHASZNÁLÓ JELENLEGI CÉLJA
+
+A megnyitott diplomamunkában minden olyan fejezetet és tartalmat dolgozz ki, amelyhez a jelenlegi tudás, követelmények, megvalósítás és ellenőrzött források elegendők. A már elkészült rendszer megvalósításáról is részletesen írjunk. A dokumentumot ne rövidítsd automatikusan 20–30 oldalra. Ez a decemberi mérföldkő terjedelmi célja, nem a felhasználó által kért tartalom felső korlátja.
+
+Kiemelten gondoskodj arról, hogy a december 11-i leadási követelmény minden eleme pontosan, összefüggően és visszakereshetően szerepeljen. A konzulensi előzetes átolvasás célidőpontja december 2., a konzultáció december 3. Ezeket különböztesd meg a december 11-i mérföldkőtől és a feladatlapon szereplő végleges diplomamunka-határidőtől.
+
+A tárgy követelménye szó szerint:
+„A diplomamunka II. tárgy keretében a témához kapcsolódó elméleti háttér és tudományos szakirodalom megismerése és feldolgozása; a létező módszerek és hasonló megoldások elemzése és összehasonlítása; a célkitűzések minél pontosabb meghatározása a cél; illetve egy tervvázlat és specifikáció elkészítése a megoldandó feladathoz; a megoldás/implementálás során használni kívánt eszközök, módszerek és megoldások kiválasztása indoklással és a tesztelés/tesztelhetőség tervének bemutatása az elvárás, amit a szakdolgozat/diplomamunka készítési útmutatóba foglalt formátumnak megfelelően egy kb. 20-30 oldalas dokumentumban kell bemutatni és a beszámolón prezentálni. Az utolsó félévre csak az implementálás, tesztelés és kiértékelés maradhat, de ezek tervének és menetének bemutatása elméleti szinten már szükséges.”
+
+2. MIT KAPSZ MEG HÁTTÉRANYAGKÉNT
+
+02_Szakmai_hatter.txt: kóddal összevetett rendszerleírás, a modellek tanítási és kimeneti szerződései, módszertani korlátok, indoklási alapok és javasolt tesztterv.
+03_Teljes_kovetelmenyek.txt: az Excel összes 74 követelményének változatlan tartalma, elfogadási feltételei, állapota és kapcsolatai.
+04_Audit_pillanatkep.json: a Git-verzió, konfigurációk, upstream verziók, futásleltár és tesztdefiníciók géppel gyűjtött pillanatképe.
+05_Kornyezet.json: a helyi szoftver- és GPU-környezet pillanatképe; nem a korábbi futások környezetének igazolása.
+06_Szakmai_forrasjegyzek.txt: az új ellenőrzésben használt elsődleges szakmai források és az ellenőrzés terjedelme.
+07_Dec11_megfeleltetes_es_nyitott_dontesek.txt: a mérföldkő tartalmi ellenőrzési listája és a még hiányzó döntések.
+08_Kezirat_torzsszoveg.txt: a jelenlegi fejezetkézirat releváns törzsszövege; az ismert szerkesztési jegyzetek külön kezelendők.
+09_Kodbol_gyujtott_bizonyitekok.txt: a kulcsfontosságú működések forráshelyei és rövid, sorszámozott kódkivonatai. Ezek a szakmai ellenőrzéshez valók, nem változatlanul a dolgozat törzsszövegébe.
+
+A teljes forráscsomag ezenfelül a releváns projektfájlokat és az egyetemi útmutatót tartalmazza. Csak azt tekintsd ténylegesen hozzáférhetőnek, amit a Word-beszélgetésben megkaptál és el tudsz olvasni. Egy helyi fájlútvonal említése önmagában nem jelenti, hogy látod a fájlt. Ha az anyagot részekben kapod, jelezd röviden, mely részeket olvastad már; a hozzáférhető anyagból közben dolgozz tovább.
+
+3. BIZONYÍTÉKOK ÉS ÁLLÍTÁSOK KEZELÉSE
+
+Négy külön állapotot kezelj: követelményként előírt; kódban megvalósított; konkrét ellenőrzéssel vizsgált; lezárt mérésben igazolt. Ezek nem helyettesítik egymást.
+
+Az Excel minden rekordja tervezet. A követelményazonosítót és megfogalmazást ne módosítsd önkényesen. A követelményhez fűzött szakmai magyarázat és a javasolt teszt elkülöníthető a követelmény változatlan szövegétől.
+
+A kódban elérhető funkció bemutatható megvalósításként akkor is, ha a teljes rendszer végső tesztelése még nem zárult le. Ez nem igazolja automatikusan a követelmény elfogadását vagy minden konfiguráció helyes működését.
+
+A korábbi belső jegyzetekben szereplő modellazonossági ellenőrzések történeti feljegyzések; a mögöttük álló teljes jegyzőkönyv hiányában ne állítsd, hogy minden referencia-ellenőrzés lezárult. A forráskód és az aktuális konfiguráció elsőbbséget élvez az elavult belső leírásokkal szemben.
+
+Mérési eredményt, tesztlefedettséget, modellrangsort, diagnosztikai alkalmasságot, partneri jóváhagyást és kész integrációt ne találj ki. Egy modellág strukturális megléte nem bizonyítja annak betanítását. A hálózat nyers tenzorkimenete nem azonos a végső objektumfelosztással.
+
+4. JAVASOLT TELJES DOLGOZATSZERKEZET
+
+Az alábbi szerkezet tartalmi munkaterv. A kari előírás elemeit fedje le, nem szükséges minden felsorolt résznek önálló fejezetet adni.
+
+Előrészek: kötelező előlapok; magyar és angol absztrakt; tartalomjegyzék; indokolt esetben rövidítésjegyzék.
+1. Bevezetés, probléma, pontos cél és feladathatár.
+2. Elméleti háttér, szakirodalmi módszerek és hasonló rendszerek összehasonlító elemzése.
+3. Követelmények, felhasználási esetek és részletes specifikáció, PathoVR-felelősségi határ.
+4. Rendszerterv, architektúra, adatszerződések, technológiai és módszerválasztási döntések indoklása.
+5. A jelenleg elkészült megvalósítás: adatkezelés, feldolgozás, modellek, tanítás, értékelés, GUI, export, futáskezelés.
+6. Szoftverellenőrzési, integrációs és modellértékelési terv; a végrehajtás menete és elfogadási bizonyítékai.
+7. Elérhető ellenőrzések és fejlesztési tapasztalatok; később ide kerülnek a lezárt összehasonlító mérési eredmények. A fejlesztési futásokat ne minősítsd át végső benchmarkká.
+8. Alkalmazhatóság, korlátok, további munka és reális ütemezés.
+9. Magyar tartalmi összefoglaló és következtetések, angol megfelelője.
+Irodalomjegyzék és szükséges mellékletek.
+
+Tarts meg minden érdemi, igazolható tartalmat. Az ismétléseket, a szerzői munkajegyzeteket és az eredmény nélküli üres felsorolásokat dolgozd át. Részletes konfigurációk és a teljes 74 rekordos követelményjegyzék kerülhetnek mellékletbe, de a fő követelményeket és interfészeket a törzsszövegben is magyarázd el. A fontos specifikáció és a tesztterv ne kizárólag mellékletben szerepeljen.
+
+Ne írj még nem létező funkcióról kész megvalósításként. Ugyanakkor egy már elkészült funkciót ne sorolj pusztán jövőbeli tervként azért, mert a régi kéziratban még így szerepelt.
+
+5. A KORÁBBI KONZULENSI JEGYZET ÉRVÉNYESÍTÉSE
+
+A 2026. november 6-i jegyzet szerint a külön kutatási kérdés- és hipotézisrészek, kutatási rés, fejezetenkénti összefoglalók, a dolgozat felépítésének külön alfejezete és a saját hozzájárulás külön bemutatása elhagyandók. A jelenlegi dokumentumban ez főleg az 1.4, 1.5, 1.6, 2.22, 2.23 és 3.8 részeket és a 7. fejezet visszautalásait érinti.
+
+A kutatási rés elhagyása nem jelent szakirodalmi vagy módszertani fejezetelhagyást. A saját rendszer és a tervezési döntések érdemi bemutatása maradjon meg. A fejezetenkénti összegzések elhagyása nem érinti a teljes dolgozat kötelező magyar és angol összefoglalóját.
+
+A kari útmutató a bevezetésben a felépítés ismertetését is megnevezi. A külön alfejezet elhagyása mellett rövid szerkezeti átvezetés javasolható; ezt és a végső szerkezettől való esetleges eltérést jelezd konzulensi egyeztetési pontként. A hivatalos feladatlap tartalmát ne módosítsd és a dolgozat címét ne változtasd meg automatikusan.
+
+6. KARI FORMAI ELŐÍRÁSOK
+
+Forrás: NIK_SZD_DM_TAJ_20252601_2025.pdf, 2025/2026/1-től jelölt tájékoztató; különösen 8–9., 14–16., 18–21. és 27. oldal. Ez a felhasználó által megadott forrásváltozat; nem állítjuk, hogy nincs újabb intézményi kiadás.
+
+A4. Felső margó 40 mm; alsó és külső 25 mm; kötésoldali összesen 35 mm. A kötésoldali értéket ne növeld meg még egyszer további 35 mm-rel. Folyószöveg Times New Roman 12 pont, 1,5 sorköz, sorkizárt igazítás.
+Főfejezetek arab számozással, 14 pontos nagybetűs karakterekkel, középre igazítva, a lap tetején. Alfejezetek legfeljebb három szám mélységéig, 12 pont, félkövér, balra igazítva. Használj Word-címsorstílusokat és egységes többszintű számozást.
+Oldalszám felül, középen, a felső lapszéltől 20 mm-re. A látható oldalszámozás a tartalomjegyzéknél kezdődjön; az előlapokat szakasztörésekkel kezeld. A tájékoztató saját PDF-oldalszámozását ne másold mintaként a dolgozatba.
+
+A végleges diplomamunka legalább 60 oldal és legalább 80 000 karakter szóközökkel, mellékletekkel együtt legfeljebb 80 oldal. Ez nem jelent 60 oldalas minimumot a mostani mérföldkőre. A teljes anyagot a végső korlátra tekintettel, tartalmi indokkal szerkeszd; kisebb betűvel vagy eltérő margókkal ne próbáld megkerülni a keretet.
+
+A végleges dolgozat előrésze: belső borítólap, feladatlap, hallgatói nyilatkozat, konzultációs napló, engedélyezett titkosítás esetén annak dokumentuma, magyar és angol absztrakt, tartalomjegyzék. MSc esetén Diplomamunka a helyes megnevezés. Általános titkosítási tájékoztató nem helyettesít egy jóváhagyott titkosítási dokumentumot.
+
+A dolgozat végén kötelező magyar és angol tartalmi összefoglaló és következtetések. A magyar változathoz 1500–2500 karakter szerepel; az angolhoz ugyanitt nincs külön számszerű határ. Most csak ténylegesen megalapozott következtetést fogalmazz meg.
+
+Minden átvett gondolat, adat, ábra és kép forrását jelöld. Szó szerinti idézet idézőjelben és pontos hivatkozással szerepeljen. A számozott [n] hivatkozási mód és az első szerző szerinti betűrend ajánlott. Ne keverd a kötelező forrásjelölést az ajánlott rendezési móddal. Átrendezés esetén a teljes szövegközi számozást frissítsd. Internetes forrásnál URL és megtekintési/letöltési dátum kell; dátumot ne találj ki.
+
+Minden ábrának és táblázatnak legyen száma, tömör címe és szövegközi hivatkozása. Fejezetenként újrakezdett számozás ajánlott. Csak a hivatkozott képleteket szükséges számozni, fejezetenként újrakezdve. A rövidítéseket összesítve is add meg.
+
+A sorszámozás és a háttéranyag munkapéldánybeli azonosítói szerkesztési segítségek, nem automatikusan dolgozati elemek. A beadási példányban a szerkesztői sorszámokat kapcsold ki.
+
+A féléves beszámolóhoz az írásos összefoglaló, a konzulensi értékeléssel/aláírással ellátott napló és a prezentáció Moodle-feltöltése szerepel. A napló mintája négy láttamozott alkalmat tartalmaz. Ezekről a valós teljesítési adatokat a felhasználó adja meg. A végleges dolgozat Diplomamunka Portálos PDF- és ZIP-beadását ne keverd össze ezzel. Feltöltést, aláírást és intézményi ügyintézést ez a szerkesztési feladat nem kér.
+
+7. ÍRÁSMÓD ÉS SZERKESZTÉSI SORREND
+
+Természetes magyar műszaki prózát írj. A bekezdések magyarázzák el a problémát, a választott megoldást, annak okát, és az alkalmazhatóság határát. Ahol hasznos, első előforduláskor add meg az angol szakkifejezést is. Kerüld a túl hosszú magyarított körülírásokat, a felsorolásokkal helyettesített érvelést és ugyanazon állítás fejezetenkénti ismétlését.
+
+Elsőként mérd fel a hozzáférhető dokumentumot, majd alakítsd ki a véglegesítésre alkalmas szerkezetét. Ezután fejezetenként haladj: célok; szakirodalmi összehasonlítás; követelmények; terv és indoklás; megvalósítás; tesztelés; eredmények és korlátok; összefoglalók. A szövegek érdemi lezárása után egységesítsd a formázást és a hivatkozásokat. Támogatott esetben használj változáskövetést, és őrizd meg az eredeti dokumentumot.
+
+Rutinszerkesztésekhez és a fenti jóváhagyott irányhoz ne kérj lépésenként megerősítést. Az igazán hiányzó adatoknál jelöld pontosan a döntést, és dolgozz tovább a független részeken. A hiányzó szakmai tényt ne pótold általános, de bizonyítatlan szöveggel. A leadandóban szerzői TODO-k helyett pontos, vállalható állapotleírás vagy terv szerepeljen; a még feloldandó döntések külön szerkesztési listába kerüljenek.
+
+A befejezéskor add meg: mely december 11-i elvárást mely fejezet teljesíti; mely részek maradtak eredményfüggők; milyen nyitott döntés vagy hiányzó bizonyíték maradt; milyen formai és forrásellenőrzést végeztél ténylegesen. A teljes dolgozatot ne nevezd véglegesnek attól, hogy több fejezet már kidolgozott.
+
+
+========================================================================
+02_Szakmai_hatter.txt
+========================================================================
+
+NUCLEOBENCH — SZAKMAI ÉS MEGVALÓSÍTÁSI HÁTTÉR A DIPLOMAMUNKÁHOZ
+Ellenőrzési alap: 2026. december 1., Git HEAD c83c1bbf892d1c7e32545a5d0a043ed6ecf66fbc.
+
+A leírás forráskód- és dokumentumvizsgálat. Ahol teszteredmény vagy korábbi integrációs jegyzet az alap, azt külön megnevezzük. A javaslatként jelölt részek még nem jóváhagyott kísérleti protokollok. A belső forrásutak ellenőrzési helyek, nem automatikusan dolgozati bibliográfiai tételek.
+
+A. PROBLÉMA, FELADATHATÁR ÉS TERMÉKCÉL
+
+A1. A célobjektum a H&E-festett szövettani képen látható sejtmag. A szemantikus maszk a maghoz tartozó pixeleket választja el a háttértől. A példánymaszk minden külön objektumot saját pozitív egész azonosítóval jelöl; a háttér 0. Az osztálymaszk más kérdésre válaszol: az objektum vagy pixel kategóriáját írja le. Sok külön sejtmag azonosítása és többféle sejttípus megkülönböztetése két eltérő képesség.
+
+A2. A H&E-képek színváltozatossága, az érintkező és szabálytalan alakú magok, a képszélre eső részleges objektumok, az annotációs eltérések és a fizikai felbontás változása mind befolyásolják a feldolgozást. A magas pixelátfedés mellett is lehet hibás az objektumszám, ha két mag összeolvad. A terület, kerület és más morfológiai jellemző is az objektumfelosztástól függ. A mag szegmentálása nem automatikusan a teljes sejt szegmentálása és nem betegségdiagnózis.
+
+A3. A NucleoBench feladata az eltérő sejtmag-szegmentációs módszerek kontrollált tanítása, értékelése, összehasonlítása és új képeken történő alkalmazása. A cél a feladat követelményei alapján megindokolt modellválasztás. A PathoVR egy konkrét külső integrációs felhasználási eset. Az általános kutatási és fejlesztési funkciókat ez nem szünteti meg.
+
+A4. A rendszer jelenleg helyi, egyfelhasználós Windows/Python alkalmazás. Qt/QML grafikus felülete és parancssori útvonalai vannak. Bejelentkezési rendszer, jogosultságkezelés, felhőszolgáltatás, klinikai validáció és orvostechnikai minősítés nem igazolt megvalósított képesség.
+
+A5. A PathoVR átadási tervezete 256×256 TIFF/PNG patch-et, azonos formátumú és méretű példánymaszkot, indexeket, darabszámot és ONNX-modellt nevez meg. A VR-felület, a 3D-megjelenítés, a partner WSI-felosztása, a globális objektumegyesítés és a morfológiai számítás nem része ennek az átadási követelménynek. A belső NucleoBench-predikció ennél nagyobb képeket is feldolgozhat. A VR-patchkorlátot ne általánosítsd minden modell tanítási geometriájára.
+
+A6. A szakmai hozzájárulásként bemutatható munka: közös adat- és futáskezelés; több modellcsalád integrációja a módszersaját tanítás és rekonstrukció megtartásával; közös metrikák; explicit validáció/teszt-határ; eredményállományokra épülő összehasonlítás; visszakövethető export. Külön „saját hozzájárulás” alfejezet nélkül is magyarázd el ezeket a megfelelő tervezési és megvalósítási részekben.
+
+Források: docs/requirements/README.md; teljes követelménykivonat; README.md feladatleírás; pipeline/contracts.py; docs/future_plans.md; 06_Szakmai_forrasjegyzek.txt.
+
+B. ARCHITEKTÚRA ÉS FELHASZNÁLÁSI ESETEK
+
+B1. A feldolgozás logikai útja: adathalmaz betöltése → szerepek szerinti felosztás → előfeldolgozás/csempézés/adatbővítés → modellsaját tanítási célértékek → tanítás és checkpoint → nyers előrejelzés → dekódolás → utófeldolgozás → közös értékelés és export. A rendszernek az adatbetöltés, tanítás, mérés és GUI állapotkezelés felelősségét szét kell választania.
+
+B2. A tényleges kódban a main.py, usecases/train_eval.py, usecases/test.py és usecases/predict.py indítja a releváns alkalmazási folyamatokat; a pipeline/runner.py koordinál, az újrafelhasználható szolgáltatások a pipeline megfelelő csomagjaiban vannak. A régi belső diagramok egyes megvalósítási részletei elavultak, ezért ne másold őket kódellenőrzés nélkül. A jelenlegi csomagstruktúrát mutasd be, ne a jövőre feljegyzett src/tst/req átszervezést.
+
+B3. Fő munkafolyamatok: kísérlet beállítása és tanítás/validáció indítása; mentett futások áttekintése és összehasonlítása; kiválasztott futás külön tesztelése; új képek predikciója; mentett futás ONNX-exportja; exportok visszakeresése. A futási sor több beállítást kezel, de a modellek párhuzamos futtatása nem követelmény. A konfigurációval kiválasztott kísérletek soros végrehajtása megfelelő összehasonlítást adhat.
+
+B4. A jelenlegi GUI menüpontjai: Train & Eval; Datasets; Saved runs; Compared runs; Exported runs; Test; Prediction; About; Settings. Ez kilenc menüpont. Az Excel nyolc GUI-rekordja még nem tartalmaz külön Exported runs rekordot. A dolgozatban a megvalósított nézet bemutatható; az új követelményazonosítót nem szabad kitalálni vagy a meglévőket átírni.
+
+B5. A GUI Python-vezérlőkből és QML-nézetekből áll. A hosszú számítási feladatokhoz külön folyamatok indíthatók, a felület állapotot, naplót és előrehaladást jelenít meg. A komponensek közötti elkülönítés a felület követhetőségét és a közös CLI/GUI használatot támogatja. A megvalósítás megléte mellett a hiba- és megszakításkezelés teszteseteit is be kell mutatni.
+
+B6. Fő adatobjektumok: RawPredictionArtifact: nyers, modellsaját kimeneti tömbök és metaadat; DecodedPredictionArtifact: közös probability_map, opcionális distance_map, star_distances, hover_map, flow_map, nuclei_type_map; SegmentationArtifact: semantic_mask, opcionális instance_mask és metaadat; PredictionRecord: az értékeléshez összerendelt predikció és referencia. A végső SegmentationArtifact nem rendelkezik külön nevesített típustérképmezővel és két külön nevesített szemantikus maszknézettel. Típuskimenet a köztes reprezentációban és vizuális exportban már lehet, ettől még nem kész a teljes osztálytudatos értékelési szerződés.
+
+B7. A modellregiszter ModelDefinition rekordjai a konstruktor útját, képességeket, dekódoló-, target- és loss-azonosítókat, GUI-paramétereket és konstruktorparamétereket rögzítik. A tanítási veszteségek tényleges kiválasztása a trainer.py modellkimeneti ágaihoz is kötött. A regiszter ezért nem jelenti azt, hogy tetszőleges idegen modell kódmódosítás nélkül bővítményként csatlakozik.
+
+Források: models/model_factory.py; pipeline/contracts.py; pipeline/runner.py; usecases/*.py; gui/qml/components/Sidebar.qml; gui/backend/queue_controller.py; gui/main.py.
+
+C. ADATKEZELÉS ÉS ELŐFELDOLGOZÁS
+
+C1. A hét támogatott forrásadathalmaz: CoNSeP, CPM17, PanNuke, MoNuSAC, MoNuSeg, Lizard és NuInsSeg. Az all_dataset ezek megfelelő szerepű részeit fogja össze, nem új, önállóan annotált adatbázis. A NuCLS jelenleg szakirodalmi példa, nem regisztrált kötelező adatbetöltő.
+
+C2. CoNSeP: PNG képek és MAT inst_map; vastagbélből származó képi tartomány. CPM17: natív train/test mappák, PNG és MAT példányannotáció. MoNuSeg: TIFF és XML poligonok. MoNuSAC: képek és XML poligonok, csoportazonosító a szülőmappából. Lizard: képek és MAT példánymaszkok, vastagbél. NuInsSeg: szöveti mappákba rendezett képek és címkézett maszkok. A parser támogatás nem igazolja, hogy minden helyi adathalmaz teljes, hibátlan vagy minden annotációtípusa felhasznált.
+
+C3. PanNuke: memóriatérképezett NPY tömbök; a parser 256×256×3 képet és 256×256×6 maszkot vár. Az első öt csatorna az objektumosztályokhoz tartozó példánytérkép. A parser ezekből új, ütközésmentes pozitív példányazonosítókat és 1–5 típuskódot épít, a háttér 0. A types.npy mintaszintű szövettípus a rétegzéshez rendelkezésre áll, de a jelenlegi tanítási batch nem viszi át a CellViT szövettípusfejének felügyeletéhez. Nem helyes azt írni, hogy a PanNuke típustérképei teljesen hiányoznak: a sejtmag-típusmaszkok már megmaradnak.
+
+C4. Az official stratégia CoNSeP és CPM17 esetén megtartja a natív teszthalmazt; az eredeti train anyagot tanításra és validációra osztja. A fejlesztési arány a konfigurált 0,70/0,15 arány normalizált megfelelője, körülbelül 82,35/17,65 a natív tanítóanyagon, nem automatikus 70/15/15 az egész adathalmazon. PanNuke esetén fold1=train, fold2=eval, fold3=test. A PanNuke forrásoldala több reprodukciós felosztást ír le; a projekt jelenlegi egy leképezése nem a teljes többfelosztásos protokoll.
+
+C5. A generated stratégia az adott forrás natív szerepeit összevonja és csoportok szerint névlegesen 70/15/15 arányban felosztja, 42-es kezdőértékkel. Használható natív szerepek hiányában az official útvonal is e mechanizmusra támaszkodik. A csoportok egyben tartása miatt a tényleges képszámarány eltérhet. A csoport és rétegzés az adathalmazhoz tartozó metaadatból származik.
+
+C6. A tényleges csoportazonosítás erőssége korlátozott: CoNSeP, CPM17, MoNuSeg, Lizard, PanNuke és NuInsSeg parsernél jellemzően a forrásmintát/képet azonosítja; a MoNuSAC szülőmappát használ. Ez nem igazolja minden esetben a betegszintű függetlenséget. A beteg/tárgylemez függetlenséghez valódi megfelelő metaadat szükséges. A csempék csak az eredeti minták szerepkiosztása után készüljenek.
+
+C7. Külön módszertani kockázat: a Lizard publikációja CoNSeP- és PanNuke-forrásképek felhasználását is leírja. A projekt CombinedDataset útvonala külön forrásnevekkel egyesít; azonos szövetrészlet más adatbázisnéven való előfordulását önmagában nem deríti fel. A források közötti adatátfedést a többadathalmazos tanítás és a külső generalizáció állítása előtt ellenőrizni kell. Itt átfedési kockázatot állapítunk meg, nem a helyi konkrét train/test képpárok bizonyított azonosságát.
+
+C8. Az előfeldolgozás azonos geometriai tükrözést/forgatást alkalmaz a képre, bináris, példány- és típustérképre. Választható fix offline változatok: original, hflip, vflip, rot90, rot270. Az augmentáció csak a train szerepre alkalmazható. Ez nem véletlen online színaugmentáció és nem jelent implementált Macenko-normalizálást. A jelenlegi felhasználói alapbeállításban az augmentáció ki van kapcsolva.
+
+C9. A mentett standard képek uint8 PNG-k; a szemantikus maszkot 0/255 formában írja, a példánymaszkot uint16-ként, a típustérképet uint8-ként. A kód a túl nagy pozitív címkét mentéskor ellenőrzi. Ez a belső cache szerződése, nem automatikusan a külső TIFF/PNG átadási séma jóváhagyása.
+
+C10. Fontos kódbeli szelekció: a preprocess_dataset a mentés után eltávolítja azokat a mintákat, amelyek referenciamaszkja teljesen üres. A függvény ezt szereptől függetlenül végzi; a cache-be kerülő validációs/tesztmintákból is kikerülhetnek üres referenciájú kivágások. Így a cache-alapú mérés nem értékeli automatikusan a teljesen háttérből álló kivágásokon jelentkező hamis pozitív viselkedést. A dolgozatban rögzíteni kell a szűrést, a végleges protokollban pedig dönteni a szerepenkénti szabályról és az üres minták külön ellenőrzéséről. A kódot e háttérgyűjtés nem változtatta meg.
+
+C11. A cache leíró állományának azonosítója az adatforrást, szerepet, felosztást, seedet, mintalistát, csempézést, augmentációt és forrásfájl-metaadatokat kapcsolja össze. A forrásleltár elérési utat, méretet és módosítási időt használ; ez nem minden forráskép tartalmának teljes kriptográfiai hash-ellenőrzése. A futások dataset_manifests.json pillanatképet tárolnak. A cache megosztott, nem minden futás saját képmásolata.
+
+C12. A belső alap inputadapter minden támogatott képet float32-re alakít, 255-tel oszt és HWC-ből CHW elrendezésre vált. A modellcsaládonként teljesen natív normalizálás nem általánosan kész. Különösen a Cellpose percentilis-normalizálása és csatornaválasztása, illetve a CellViT eredeti normalizálása referenciahűségi eltérésként marad. Az egységes pixelméret nem jelent azonos mikrométer/pixel értéket; az MPP-t leltározni kell.
+
+Források: datasets/dataset_loader.py; datasets/dataset_splitter.py; datasets/dataset_parsers/*.py; pipeline/preprocessing/main.py; pipeline/preprocessing/preprocess_dataset.py; models/input_adapter.py; utils/dataset_manifest.py; S07–S11 források.
+
+D. CSEMPÉZÉS ÉS A TÉRBELI GEOMETRIA
+
+D1. Két regisztrált stratégia van: overlap_average és center_valid. A csempeméret, lépésköz, kimeneti méret és padding együtt alkotják a geometriát. Az inference a nyers/köztes folytonos kimenetek összeállítására támaszkodik, majd az összerakott eredményből rekonstruálhat objektumokat. Ne írd le úgy, hogy már címkézett csempék objektumazonosítóit minden esetben egy kész globális egyesítő algoritmus fésüli össze.
+
+D2. Az overlap_average teljes csempekimeneteket átlagol. A tile_output_size a tile_size értékével egyezzen. A center_valid egy nagyobb bemenet kisebb érvényes középrégióját illeszti. A méretkülönbség nemnegatív páros szám, a stride nem lehet nagyobb az érvényes kimenetnél. HoVer-Net fast: 256→164; original: 270→80. A center_valid peremkiegészítése és végső visszavágása az eredeti képméretet támogatja.
+
+D3. A center_valid a margóval és lépésrácshoz igazított hátsó paddinggel dolgozik. Reflect padding egypixeles képdimenziónál edge-re válthat. A tile output váratlan alakját ellenőrzi. Ezek konkrétan bemutatható, tesztelhető geometriai döntések.
+
+D4. Az általános overlap_average tervépítőben a stride és a tile_size pozitivitásán túl nem látható ugyanaz a stride≤output_size ellenőrzés, mint center_valid esetén. A követelményben előírt általános hézagmentességet ezért ne állítsd minden geometriára bizonyítottnak. A végső teszttervben szerepeljen túl nagy stride és lefedetlen pixel ellenőrzése.
+
+D5. A patchalapú kiértékelés és a teljes képre összeillesztett predikció külön útvonal. A predikciós stitching megléte nem minősíti át a korábbi betöltött patchenként átlagolt metrikákat képszintűvé. HoVer-Netnél az értékelt referenciaterületet a natív kimenethez kell középre vágni.
+
+Források: pipeline/tiling.py; pipeline/inference/image.py; pipeline/inference/runner.py; pipeline/preprocessing/tiling.py; pipeline/evaluation/scoring.py.
+
+E. A HAT MODELL MEGVALÓSÍTÁSI SZERZŐDÉSE
+
+E0. A modellek családja és a konkrét kísérleti konfiguráció eltérő fogalom. A konstrukció, tanítási költség, előtanítás, inputadapter és dekódolás megváltoztatása módosíthatja az eredményt. A preset verziózott kiindulás, nem önmagában mért eredmény. A két belső viszonyítási alap internal_baseline, a négy referenciaillesztett változat reference_aligned. A native_reproduction besoroláshoz külön teljes körű összevetés szükséges.
+
+E1. U-Net, belső viszonyítási alap.
+A helyi háló két maxpool csökkentést tartalmazó, 64/128/256 csatornás kódolót és két visszafelskálázási szintet használ. A DoubleConv blokkok Conv–BatchNorm–ReLU párokat tartalmaznak. A skip kapcsolatok finom térbeli információt adnak a dekódolónak. Egy kimeneti csatorna a sejtmag-előtér logitja; sigmoid és küszöb ad bináris maszkot. Tanítási veszteség BCEWithLogitsLoss + soft Dice loss. Az egyszerű példánymaszk összefüggőkomponens-elemzéssel készül, kis objektumok szűrésével. A háló nem az eredeti 2015-ös U-Net minden részletében azonos reprodukció; a közös rendszer egyszerű saját referenciája.
+
+E2. DistanceMap U-Net, belső viszonyítási alap.
+Ugyanaz a fő kódoló–dekódoló váz, két kimeneti fejjel: nuclei_logits és distance_logits. A cél-távolságtérkép minden referenciapéldányra külön számított euklideszi belső távolság, az adott objektum maximumával normalizálva. A teljes veszteség a szemantikus BCE+Dice és a sigmoidált távolságág MSE-jének súlyozott összege. Az alap distance_loss_weight=1,0. A példányképzés a küszöbölt előtéren és tanult távolságon alapuló markerekből OpenCV watershedet használ. Marker hiányában összefüggő komponensekre eshet vissza. Ez különbözik a csak bináris maszkból számított távolságtranszformációs watersheddől.
+
+E3. StarDist, referenciaillesztett PyTorch-változat.
+Reprezentáció: objektumvalószínűség és több rögzített irányú sugártávolság; a jelöltekből csillagkonvex sokszögek rekonstruálhatók. Cél: példányonként normalizált távolság-alapú objektumvalószínűség és sugárhatár. Veszteség: valószínűségi BCE; foregroundra maszkolt sugár-MAE; kis háttérregularizáció. A dekódolás után a jelöltek NMS-szűrésen és raszterizáláson mennek át; a szemantikus maszk a végső példánymaszk pozitív pixeleiből készül.
+A jelenlegi v2 preset: 32 sugár; alapcsatorna 32; mélység 3; valószínűségi/sugárveszteség súlya 1,0/0,2; háttérregularizáció 1e-4; NMS 0,4; peremkizárás 2; legfeljebb 4096 jelölt; 400 epoch; batch 4; 100 batch/epoch; tanítási seed 42; Adam learning rate 3e-4. Ez 40 000 optimalizálási lépés költségkerete. A korábbi v1 teljes adathalmaz-bejárást használt, ezért azonos epochszám nem jelent azonos költséget.
+Az upstream TensorFlow/Keras; a helyi port PyTorch. A fix előfeldolgozott csempékből történő mintavétel nem az eredeti online crop/foreground mintavétel reprodukciója. A jelöltlimit és az egységes normalizálás is dokumentálandó. Upstream commit: e80c6de700693bc228ed3c9ba1dc19c3785667ee.
+
+E4. HoVer-Net, referenciaillesztett NP/HV-változat.
+Háló: preactivation ResNet50-jellegű kódoló; kétosztályos nuclear-pixel ág és kétcsatornás HV ág. Az objektumon belüli horizontális/vertikális eltérések a szomszédos magok elválasztását támogatják. A helyi integráció szegmentációs ágai nem jelentik az eredeti opcionális típuság teljes támogatását. Tanítás: NP cross entropy + Dice; HV MSE + a gradienshibára fókuszáló MSGE. Rekonstrukció: Sobel-alapú határválasz, marker és watershed. A geometria fast 256→164, original 270→80.
+A CoNSeP preset original módú: input 270, output 80, stride 80, reflect padding, center_valid; 100 epoch; batch 4; learning rate1e-4; 50 epoch encoder freeze; loss-súlyok 1/1/1/1; target-minsize 30; marker 0,4; minsize 10. Az encoder fagyasztásának lehetősége nem a teljes upstream kétszakaszos tanítás és scheduler igazolása.
+Nyitott: hivatalos checkpoint végponttól végpontig tartó ellenőrzése; eredeti augmentáció; checkpointkiválasztás; OpenCV/scikit-image rekonstrukciós eltérés; teljesképes metrikaegyezés. Upstream commit 67e2ce5e3f1a64a2ece77ad1c24233653a9e0901. Korábbi jegyzetben álló random-súlyos forward-egyezés nem helyettesíti a hivatalos modell pontossági reprodukcióját.
+
+E5. Cellpose v3, referenciaillesztett klasszikus CPnet.
+Megőrzött jelleg: residual kódoló–dekódoló, stílusvektor, Y/X flow és sejtvalószínűségi logit. A target példányonkénti diffúziós áramlási mező. A flow regresszió az ötszörösre skálázott célmezőhöz mért MSE, alap súlya0,5; a probability BCE súlya1,0. Az Euler-integrációt és konvergencia-alapú csoportosítást méretszűrés és flow-konzisztenciafeltétel egészíti ki.
+A preset3 RGB-csatorna; alapcsatorna32; stílusvektor bekapcsolva; mean_diameter 30; flowthreshold 0,4; dynamics 200 lépés; minsize 15; maxsizefraction 0,4; 100 epoch; batch 8; lr 1e-3; tile 256/stride 224/output 256. A konfigurált átmérőadat önmagában nem igazolja az eredeti teljes diameter-rescaling munkafolyamatot.
+Hivatalos CPnet súlyok gyakran két kiválasztott inputcsatornát várnak; a helyi RGB3 preset nem automatikusan kompatibilis velük. Csatornaadapter, percentilis-normalizálás, átméretezés, célmező- és dynamics-paritás, natív augmentáció/scheduler ellenőrzése szükséges. A v3.1.1.3 változat commitja e6eec1537501436c48a2c75d23f2aa61f8d715fd. Ez nem Cellpose v4/CP-SAM.
+
+E6. CellViT-256, referenciaillesztett binary/HV-változat.
+A preset ViT inputpatch 16, embedding 384, depth 12, 6 attentionhead; négy transzformer-skip és közös dekódoló. Binary, HV, nuclei-type és tissue outputfejek vannak. A közös profil két nuclei osztályt és egy placeholder tissue kategóriát használ. A binary CE/Dice alap súlya1/1, HV MSE/MSGE2,5/8; type CE/Dice0/0. A tissue fejhez a jelenlegi batchútvonal nem biztosít felügyeletet. Típuságat csak megfelelő típustérképekkel, osztályszámmal és bekapcsolt loss-súlyokkal lehet tanítani.
+A preset130 epoch, batch 1, lr 3e-4, AdamW beta0,85/0,95, weightdecay 1e-4, encoderfreeze 25 epoch, tile 256/stride 224/output 256, HV-watershed. Hivatalos checkpoint, eredeti normalizálás, weighted sampling, augmentáció, exponential scheduler és teljesképes postprocessing-paritás még ellenőrizendő. Upstream commit 05097e18e3d194a65121042f631b5753069f5ee3.
+A preset referencia-megjegyzése még azt írja, hogy a nuclei-type címkék hiányoznak; a jelenlegi parser és preprocessing alapján ez részben elavult. A helyes leírás: PanNuke nuclei-type maszkok megmaradnak, tissue-batchfelügyelet nincs; a közös preset típusköltsége ki van kapcsolva. A CellViT++ külön módszerváltozat, nem szabad a helyi CellViT-256 tulajdonságait vele összekeverni.
+
+E7. Közös korlát: az instance-aware postprocesszorok a szemantikus maszkot is rekonstruált objektumokból képezik. Az include_instances=False náluk a visszaadott példánymaszkot elhagyhatja, de a rekonstrukció számítását nem feltétlenül. Külön gyors szemantikus útvonalat csak külön implementáció és mérés után lehet állítani.
+
+Források: models/*.py; pipeline/training/trainer.py és *_targets.py; pipeline/decoding/*.py; pipeline/postprocessing/*.py; config/benchmark_presets/*.json; docs/research/*_notes.md. A presetek teljes változatlan tartalma az audit JSON-ban szerepel.
+
+F. TANÍTÁS, ISMÉTELHETŐSÉG ÉS CHECKPOINT
+
+F1. A train_steps_per_epoch=0 egy teljes kevert adathalmaz-bejárást jelent, az utolsó részleges batch megtartásával. Pozitív érték pontosan annyi teljes batchet ír elő. Az EpochBatchSampler epochonként a training_seed+epoch alapján új véletlen permutációt vesz; ha elfogy az adathalmaz, új permutációval folytat. Ez kis adathalmazon ismételt mintavételt jelenthet ugyanazon epochban. Az epoch ezért csak a mintaszabállyal együtt értelmezhető.
+
+F2. A training_seed az adatfelosztási seedtől külön kezelt, jelenleg alap42. Python random, NumPy, PyTorch CPU/CUDA állapotok beállítása megtörténik; a cuDNN benchmark kikapcsolt, determinisztikus mód bekapcsolt, strict deterministic algorithms bekapcsolt. A CUBLAS_WORKSPACE_CONFIG :4096:8 alapértékkel szerepel. A memória-előpróba után a véletlen állapotokat és loadergenerátort visszaállítja, hogy a próbamodell ne változtassa meg a valódi tanítás sorozatát. Támogatás nélküli determinisztikus művelet hiba lehet. Azonos seed nem garantál bitszintű egyezést külön hardver/szoftver környezetben.
+
+F3. CUDA memória-előpróba ideiglenes modellen egy teljes forward–loss–backward–optimizer lépést próbál. A cél az elégtelen memória korai jelzése, nem minden későbbi memóriahiba kizárása. A tényleges trainloader modellsaját instance/type célokat ad. A CellViT AdamW-t, a többi közös útvonal Adamot használ.
+
+F4. A TrainingService a beállított epochciklus végén checkpointot ment. A trainer checkpoint model_state, optimizer_state és epoch mezőket tárol. A modell konstrukciójához szükséges konfiguráció a futás config.json fájljában van, nem minden konstrukciós adat magában a checkpointban. Az optimizerállapot tárolása nem bizonyít teljes, felhasználó által indítható resume munkafolyamatot.
+
+F5. A training_environment.json menti a tényleges mintaszámot, batchszámot, mintavételi módot, seedet, környezeti verziókat, eszközt és determinisztikus beállításokat. Ez új képesség; a régi futásokat nem egészíti ki visszamenőleg. A végleges összevetéshez a költségkeretet, inicializálást, checkpointszabályt és kiválasztási metrikát előre rögzíteni kell.
+
+Források: pipeline/training/settings.py; reproducibility.py; main.py; trainer.py; preflight.py; pipeline/runner.py.
+
+G. KIÉRTÉKELÉS ÉS METRIKÁK
+
+G1. A normál all mód előfeldolgozást, tanítást és validációt indít. A végső teszt külön kiválasztott mentett futásból indul, új eredménykönyvtárba. Hiányzó validációs küszöb esetén a teszt hiba. A validáció átlagos Dice szerint választ valószínűségi küszöböt; a teszt ezt változtatás nélkül használja. A modell, checkpoint és többi feldolgozási beállítás kiválasztását is a teszttől függetlenül kell végezni.
+
+G2. A küszöbkeresés véges adaptív intervallumszűkítés 0 és1 között, jelenleg depth4. A végpontokat és iterációnként belső pontokat értékeli; az eredmények cache-eltek, a kulcs6 tizedesre kerekített. Ez nem a folytonos globális optimum bizonyítása. Normál eval nem jelent automatikus PQ-optimalizálást, NMS- vagy marker-többparaméterkeresést. A generikus ParameterSearch osztály megléte nem bizonyít minden ilyen munkafolyamatot.
+
+G3. Dice = 2|P∩G|/(|P|+|G|), IoU = |P∩G|/|P∪G|. A kód stabilizáló tagot használ. Két üres szemantikus maszkra1 adódik. Az értékelt szemantikus maszk a postprocesszor által visszaadott nézet; StarDist, HoVer-Net, Cellpose és CellViT esetén a végső instance>0 maszk. A saját neurális szemantikus ág és a rekonstruált objektumok uniója külön eredmény lehet, de a jelenlegi értékelés nem menti mindkettőt automatikusan külön alapmetrikaként.
+
+G4. PQ: a referencia és becsült objektumok IoU-táblájából szigorúan0,5-nél nagyobb párok, mohó egy-egy párosítás. TP=párok száma; FN=pár nélküli referencia; FP=pár nélküli becslés. DQ=TP/(TP+0,5FP+0,5FN). SQ=párosított objektumok átlagos IoU-ja. PQ=SQ×DQ ugyanazon mintán, ugyanazon párosításnál. Két objektummentes maszkra PQ/SQ/DQ=1; nem üres, de párosítás nélküli esetben SQ/PQ=0.
+
+G5. A helyi AJI-változat minden pozitív IoU-jú jelöltből mohó egy-egy párosítást készít. A párok metszetösszegét a párok uniója és a párosítatlan referenciák/becslések területösszege osztja. Ezt a variánst dokumentálni kell. Nem szabad automatikusan azonosnak nevezni minden publikált AJI- vagy AJI+-implementációval.
+
+G6. A tárolt alapmetrikák Dice, IoU és instanceadat esetén AJI, PQ, SQ, DQ, TP, FP, FN. A precision, recall és F1 a számlálókból képezhető; nem mindhárom automatikusan mentett alapmetrika. A nulla nevezőjű esetek konvencióját és a párosítást meg kell adni. Objektumszámhibához külön referencia-darabszám és eltérés is rögzíthető, de ezt ne állítsd minden régi futás meglévő mezőjének.
+
+G7. A scorer minden betöltött mintát külön értékel; összesítése mean/min/max. A TP/FP/FN összesítő is lehet átlag, nem teljes adathalmazra összegzett darabszám. Átlag(PQ) általában nem egyenlő átlag(SQ)×átlag(DQ). Átfedő csempék ugyanazt a szövetrészletet többször tartalmazhatják, ezért nem független minták. Konfidenciaintervallum/bootstrap egységének eredeti kép vagy valódi magasabb csoport javasolt, nem az egyes átfedő csempék.
+
+G8. Erőforrásmérés: az eval monitorja körülveszi a nyers inference-t, dekódolást, küszöbkeresést, végső pontozást, opcionális vizuális mentést és kapcsolódó írást. Az elapsed_seconds nem tiszta hálózati latency. A monitor Windows working set RAM-ot, processz CPU-időből számolt kihasználtságot, nvidia-smi GPU-kihasználtságot és PyTorch CUDA allocated/max_memory_allocated adatot gyűjt. Az utóbbi a PyTorch által allokált memória magasvízjele, nem minden más GPU-folyamatot és a teljes fizikai VRAM-ot mérő adat. A monitorban nem látható szakaszonkénti reset_peak_memory_stats hívás; a peak időtartományát ezért ellenőrizni kell. A mintavétel és az nvidia-smi saját költsége is megjelenhet az eltelt időben.
+
+G9. Javasolt végleges időmérési protokoll: azonos hardver, dokumentált szoftver, inputméret, batch és numerikus pontosság; bemelegítés; megfelelő CUDA-szinkronizálás; külön forward, rekonstrukció és teljes képtől kimenetig tartó idő; ismétlések és eloszlás; fájlművelet/keresés külön határa; CUDA-memory reset és a mérési kör leírása. Ezt tervként írjuk le, nem minden jelenlegi CSV garantált tulajdonságaként.
+
+Források: pipeline/evaluation/main.py; scoring.py; dice.py; iou.py; aji.py; pq.py; instance_matching.py; pipeline/tuning/parameter_search.py; pipeline/inference/resource_monitor.py; usecases/test.py; config/sys_config.py.
+
+H. PREDIKCIÓ, EXPORT ÉS PATHOVR
+
+H1. A PredictionUseCase mentett futásból konfigurációt, checkpointot és mentett validációs küszöböt vesz át; a felhasználói felülbírálást metaadatban jelöli. A predikció küszöb nélküli mentett futásnál0,5 alapra eshet vissza, míg a végső teszt szigorúan megköveteli a validációs küszöböt. Ezt a különbséget ne mosd össze.
+
+H2. A belső predikció PNG szemantikus/példánymaszkot, rávetített képeket, köztes scalar mapek vizualizációját, objektumszámot és JSON metaadatot menthet. A count_instances a különböző nemnulla címkék száma. A képként mentett probability/distance/flow térképek vizualizációs skálázásúak lehetnek; nem automatikusan veszteségmentes float32 tudományos nyerskimenetek. A TIFF-bemenethez TIFF-kimenet külső követelménye e belső PNG-mentésből még nem következik.
+
+H3. Két exportot különböztess meg. A Python release-export kódot, konfigurációt és PyTorch checkpointot csomagol futtatáshoz. Az ONNX-export a modell neurális forwardjának natív tenzorkimeneteit exportálja hordozható gráfba. Egyik export sem bizonyítja önmagában a feladatspecifikus modellválasztás helyességét vagy a partnerintegráció kész állapotát.
+
+H4. Az ONNX-export forrása csak mentett config.json és checkpoint.pth lehet. A tile_size a mentett konfigurációból származik, a mai GUI-alapérték nem írhatja felül. A shape fix batch 1, NCHW float32; a térbeli méret fix. A geometry validáció modellspecifikus oszthatóságot, illetve HoVer-Net natív méretet ellenőriz. Az input a jelenlegi közös RGB/255 adapterhez igazodik.
+
+H5. A torch.onnx.export dynamo=True és external_data=False beállításokkal fut, minimumopset18 mellett. ONNX checker full_check, CPUExecutionProvider összevetés követi. Két szintetikus bemenet: seed2026-egyenletes véletlen és konstans0,5; opcionálisan egy átméretezett RGB kép is megadható. Minden kimenetnél alak, végesség és numpy.allclose rtol/atol ellenőrzés van; alapértékük1e-3/1e-3. Ezek implementációs alapértékek, nem a partner által már elfogadott végső toleranciák.
+
+H6. A metadata_props org.nucleobench.export kulcsa tárolja többek között a modell/futás eredetét, checkpoint-SHA256-ot és epochot, verziókat, input/output szerződést, konfigurációt, dekódolót, postprocesszort, küszöböt és ellenőrzési összefoglalót. Az export metadata-roundtripet és a tényleges egyfájlos modell ismételt runtime-ellenőrzését is vizsgálja. Ideiglenes könyvtárban épít, és csak siker esetén teszi publikált kimeneti helyre; meglévő exportot nem ír felül. A source checkpoint változását hash-összevetés detektálja.
+
+H7. Az ONNX-gráfban nincs fájlolvasás, PNG/TIFF-írás, csempézés, teljes modellfüggő instance-dekódolás vagy objektumszám. Az ellenőrzés nyers tensorparitás, nem szegmentációs pontosság és nem a végső maszkkimenet egyezésének bizonyítéka. A DirectML vagy más partnerprovider ugyanazon gráfhoz külön ellenőrzést igényel. A metadata helyi source_run útvonalat is tartalmazhat; általános anonimizálást vagy minden útvonal eltávolítását nem állíthatjuk.
+
+H8. A december1-jén hozzáadott external/pathovr_files anyag külső referencia. A segment függvény ugyanazt a StarDist-alapú modellt külön paraméterezéssel alkalmazza sejtmagokra és erősen kicsinyített mirigyjelöltekre. Az eredményuint8 osztálymaszk0 háttér/1 sejtmag/2 mirigy és külön counts dict. A sokszögrajzolás osztályértékeket ír, ezért az egyes azonos osztályú objektumok indexét nem őrzi meg. A counts a jelöltek számából jön, nem a végső osztálymaszk külön címkéinek darabszámából. Ezt nem szabad a saját, egyedi példányazonosítós szerződéssel azonosítani.
+
+H9. A partnerkód idő- és hardveradatai a partneri fájl kommentjeiben szereplő állítások; ebben az ellenőrzésben nem mértük újra őket. A kicsinyített sejtmagmodell mirigyekre történő alkalmazása önmagában nem bizonyít tanított vagy validált mirigyszegmentációt. A partnerfájlok bemásolása nem kész NucleoBench–PathoVR-integráció.
+
+H10. Nyitott interfész: TIFF/PNG adattípus és veszteségmentes címketartomány; index/darabszám metadata; képszéli részleges objektumok; átfedő/egymásba ágyazott objektumok; JPEG elhagyása; szín/csatorna/alpha konvenció; gráfon kívüli lépések felelőse; fogadó runtime/provider és operátortámogatás. Az Excel egyedi címkés objektumfelosztást és címkeátnevezéstől független végső maszkegyezést vár. Egész objektumindexek puszta pixelenkénti számazonossága ennél szigorúbb és szükségtelen feltétel lehet.
+
+Források: usecases/predict.py; pipeline/export/main.py; pipeline/export/masks.py; pipeline/export/onnx_model.py; onnx_metadata.py; tools/export_release.py; external/pathovr_files/*.py; teljes követelménykivonat.
+
+I. KONFIGURÁCIÓ, FUTÁSEREDMÉNYEK ÉS HELYI KÖRNYEZET
+
+I1. A felhasználói alapkonfiguráció jelenleg DistanceMap U-Net, CoNSeP train/eval, official split, tile 256/stride 192/output 256, constant padding, augmentáció kikapcsolva, 1 epoch, batch 16, train_steps0, training_seed 42, lr 1e-4, watershed, minsize8, marker 0,35, distance-threshold-ratio0,4. Ez fejlesztési alapállapot, nem végleges benchmarkprotokoll vagy optimális beállítás.
+
+I2. A 2026-12-01-i helyi futásleltár29 summary.json-t talált a generated_files/runs közvetlen futásmappáiban:26DistanceMap U-Net,2StarDist,1Cellpose. Ez a helyi mappa leltára, nem a projekt összes lehetséges külső kísérlete és nem hatmodell-családos végső benchmark. A futások részletes protokollját és eredetét külön audit nélkül nem emeljük végső eredménytáblába.
+
+I3. Egy futás fájljai: config.json, checkpoint.pth, dataset_manifests.json, train_metrics.csv, eval_metrics.csv, külön teszt esetén test_metrics.csv, threshold_search.csv, resource CSV-k, summary.json, vizuális példák és ábrák; új tanításnál training_environment.json. A rövid futáskód tájékozódási segítség, a teljes kísérleti feltételt nem helyettesíti. A PROJECT_VERSION még Vx.y placeholder, ezért kiadott stabil1.0 verziót ne találj ki.
+
+I4. Az összehasonlító eszköz a mentett konfigurációkat, metrikákat és erőforrásadatokat hasonlítja, abszolút/relatív eltérést és jelentést készít. A meglévő jelentés nem feltétlenül ellenőriz automatikusan minden előtanítási, forrásátfedési vagy metrikaváltozat-feltételt. Az automatikus teljes követelményalapú/Pareto-profilválasztás a tervezési irány része, nem lezárt megvalósítási állítás.
+
+I5. A helyi környezet most: Python3.14.7; PyTorch2.11.0+cu128; CUDA-build12.8; NumPy2.5.3; Pillow12.3.0; OpenCV5.0.0.93; SciPy1.18.1; Matplotlib3.11.2; PySide6.11.2; ONNX1.23.2; ONNX Runtime1.32.0; ONNX Script0.7.2. GPU NVIDIA GeForce RTX 5060 Laptop GPU, CUDA szerint8546484224byte memória. Ez a gyűjtéskori környezet, nem minden történeti futás környezete. A requirements.txt több függőséget verziórögzítés nélkül sorol fel; a verziópillanatkép nem teljes lockfile.
+
+I6. A források és súlyok licence különbözhet. A négy referencia-checkout HEAD-je a dokumentált pinnek megfelelt. A Cellpose adaptált kódhoz THIRD_PARTY_NOTICES tartozik; a CellViT upstream-feltételek külön korlátozásokat is tartalmaznak. Ez forráseredet-leltár, nem minden felhasználás jogi megfelelőségének igazolása. A dolgozatban a felhasznált szoftver és súly eredetét pontosan nevezd meg.
+
+J. TECHNOLÓGIAI ÉS MÓDSZERVÁLASZTÁS INDOKLÁSI ALAPJAI
+
+J1. Python: közös környezetben elérhető neurálisháló-, numerikus, képfeldolgozási és elemzési eszközök; a prototípus és a mérési eszközök egységes kódnyelve. Korlát: natív függőségek és környezetverziók kezelése.
+J2. PyTorch: modellsaját forward, target és loss integrálása közös tanításba; CUDA-futtatás és ONNX-export. Korlát: közös port nem az eredeti teljes framework reprodukciója; determinisztikus mód költsége és operátortámogatás.
+J3. NumPy/OpenCV/SciPy/Pillow: tömbművelet, morfológia, poligon/instancekezelés, MAT/NPY és képfájlok. Korlát: adattípus, címkeérték, csatornasorrend és interpoláció megőrzése tesztelendő; eltérő watershed implementáció eltérő eredményt adhat.
+J4. Qt/PySide6/QML: helyi interaktív konfigurálás és eredményböngészés; a megjelenítés és Python-szolgáltatások szétválasztása. Korlát: háttérfolyamat, napló, megszakítás és erőforráshasználat összehangolása.
+J5. JSON/CSV + futáskönyvtár: könnyen olvasható és programból feldolgozható állapot, metrikák és eredetadat; a GUI nélkül is feldolgozható eredmény. Korlát: séma- és verziókezelés, hiányzó régi mezők, nagy adatok másolásának költsége.
+J6. ONNX és Runtime: kiválasztott hálózat gráfjának átadása az eredeti Python-kódtól eltérő környezetbe. Korlát: provider, operátorkészlet, fix alakok és gráfon kívüli rekonstrukció. Nem PNG-formátum, nem teljes alkalmazáscsomag és nem hozzáadott objektumosztályok forrása.
+J7. A közös keretrendszer indoka a közös mérési kód és eredetadat. A modellek saját tanítási/rekonstrukciós részét megőrizzük, mert eltüntetésük a módszert változtatná meg. A méltányos összevetésben rögzítendő, mi közös, mi modellfüggő és mi vizsgált változó.
+
+K. HASONLÓ RENDSZEREK ÖSSZEHASONLÍTÁSÁHOZ FELHASZNÁLHATÓ TÉNYEK
+
+K1. QuPath: digitális patológiai képelemző környezet; hivatalos dokumentációja StarDist2D-bővítményt és H&E-modellhasználatot, normalizálási és felbontásbeállításokat mutat. Saját releváns összehasonlítás: helyi képi munkafolyamat és előtanított detektor használata versus több modellsaját tanítási útvonal közös kísérleti mérése. Ne állítsd, hogy QuPath semmilyen összehasonlítást vagy bővíthetőséget nem támogat; a vizsgált képességeket és a vizsgálat körét nevezd meg.
+
+K2. CellProfiler: modulokból összeállítható képelemzési folyamat; ismételt automatikus képfeldolgozás; mérési adatok exportja. A NucleoBench lehetséges megkülönböztető célja a konkrét hat modell közös target/loss/dekódoló/mérési szerződése. Nem vizsgáltuk minden CellProfiler-bővítmény képességét, ezért általános hiányállítást ne írj.
+
+K3. Eredeti modellkeretrendszerek: saját adatnormalizálás, augmentáció, loss, sampling, training schedule és postprocessing tartozhat hozzájuk. Ezek jó referenciaforrások és előtanított modellek kiindulópontjai, de külön környezetben publikált eredményeikből nem állítható közös mérési rangsor. A NucleoBench összehasonlító szerepe és a natív reprodukció eltérő cél.
+
+K4. Javasolt összehasonlítási táblázat oszlopai: elsődleges cél; felhasználó munkafolyamata; választható módszerek; tanítás/finomhangolás; objektum- és osztálykimenet; WSI/patch-határ; mérés és eredetadat; export/integráció; megvizsgált korlátok. Ismeretlen mezőhöz „a vizsgált forrásból nem állapítható meg” kerüljön. A NucleoBench előnyét ne egy bizonyítatlanul egyedülálló piaci funkcióra alapozd.
+
+L. A TESZTELÉSI ÉS KÍSÉRLETI TERV KIDOLGOZÁSÁHOZ
+
+L1. A tesztterv három külön kérdésre válaszoljon. Szoftververifikáció: a program az előírt bemenetre megfelelő működést ad-e? Modellértékelés: mennyire egyezik az eredmény az annotált referenciával? Integrációs ellenőrzés: az átadott rendszer ugyanazt a feldolgozási szerződést valósítja-e meg? A tesztlefedettség egyik pontossági metrikát sem helyettesíti.
+
+L2. A tests mappában statikusan107 test_ nevű tesztfüggvény/metódus-definíció található kilenc fájlban. Ez nem107 most sikeresen lefuttatott teszt és nem sor/ág/függvény-lefedettség. A beszélgetés korábbi december1-jei célzott futtatása: .venv/Scripts/python.exe -X utf8 -m unittest tests.test_training_schedule tests.test_onnx_export; kimenet Ran 12 tests in 43.279s, OK. Az ONNX-teszt több kisméretű modellkonfigurációt is próbált, de nem minden lehetséges modellbeállítást vagy a partner teljes futtatását.
+
+L3. A jelenlegi lefedendő tesztterületek: adat- és konfigurációvalidáció; előfeldolgozás; target/loss; forward és dekódolás; maszk és geometria; metrikák; mentés/visszatöltés; validáció/test elkülönítés; predikció; export; összehasonlítás; GUI állapot; futási sor. A 100%-os saját funkcionális függvény/sor/ág célhoz előbb pontosítani kell a mérési kört, kizárásokat, eszközt és a jelentés módját. A szokásos sor/ág riport önmagában nem automatikus teljes függvényhívás-lefedettségi bizonyíték.
+
+L4. Javasolt tesztesetek (tervezési javaslatok, nem új, már implementált tesztek):
+T01 — Kép/maszk pár: hiányzó maszk, eltérő méret, árva maszk; elvárt konkrét hiba, nem csendes folytatás. Kapcsolat SysRS-DAT-001.
+T02 — Felosztás: ugyanazon inputleltár/seed ugyanazt a szerepkiosztást adja; csoportmetszetek üresek; külön csempék nem szakadnak el a forráscsoporttól. Kapcsolat SysRS-DAT-002.
+T03 — Forrásátfedés: Lizard–CoNSeP/PanNuke és előtanított checkpointok ismert átfedésének leltára; eltérés/ismeretlenség megjelenik az összehasonlításban. Kapcsolat SysRS-DAT-002, SysRS-RES-002. A konkrét deduplikációs eljárás még tervezendő.
+T04 — Geometria: kisebb mint a csempe, nem osztható képméret, peremobjektum, túl nagy stride, mindkét stitching stratégia; eredeti képméret és lefedettség ellenőrzése. Kapcsolat SysRS-PRE-001.
+T05 — Geometriai augmentáció: kép/instance/type azonos transzformációt kap; eval/test csak eredeti orientáció. Kapcsolat SysRS-DAT-002.
+T06 — Üres referenciaminta: dokumentálható szerepenkénti szűrés, valamint külön üresképes predikciós és metrika-szélsőesetek. Kapcsolat SysRS-EVL-002, SysRS-INF-001.
+T07 — Modellfüggő út: szintetikus két érintkező instance; megfelelő targetalakok, véges loss, backprop és dekódolt alak. Kapcsolat SysRS-MOD-002.
+T08 — Ismételhetőség: azonos támogatott környezetben azonos seed és batchbudget azonos inicializálást/mintamenetet ad; más seed eltérő sorozat; előpróba nem módosítja a tényleges RNG-útvonalat. Kapcsolat SysRS-TRN-001, SysRS-RES-001.
+T09 — Checkpoint: mentés és visszatöltés után azonos input kimenete egyezik a rögzített numerikus szabály szerint; hiányzó kiválasztott checkpoint konkrét hiba. Kapcsolat SysRS-TRN-002.
+T10 — Validáció/teszt: hiányzó valküszöbbel teszt nem indul; teszt nem keres új küszöböt és nem módosítja a forrásrun állományait; új futáseredmény készül. Kapcsolat SysRS-EVL-001.
+T11 — Metrikák: tökéletes, üres, minden háttér, kihagyott, többlet, összevont, szétdarabolt instance; az IoU=0,5 határeset és az átlagolt/összegzett számlálók megkülönböztetése. Kapcsolat SysRS-EVL-002.
+T12 — Nyers ONNX: minden kimenet shape/dtype/végesség, abszolút/relatív eltérés; siker és szándékos numerikus hiba; hibás export nem jelenik meg kész csomagként. Kapcsolat SysRS-VR-003, SysRS-QA-001.
+T13 — Végső PathoVR: azonos valós patch, egyeztetett teljes elő/utófeldolgozás, azonos objektumfelosztás címkeátnevezéstől függetlenül és azonos count. Kapcsolat SysRS-VR-002, SysRS-QA-001. A célprovider, hozzáférés, felelős és tolerancia nyitott.
+T14 — Fájlinterfész: PNG→PNG és TIFF→TIFF,256×256,0 háttér,veszteségmentes index,üres patch count0; hibás méret/formátum konkrét hiba. Kapcsolat SysRS-VR-001, SysRS-VR-002.
+T15 — GUI/futási sor: érvénytelen konfiguráció, indítás, siker, hiba, megszakítás, stabil futásazonosító, listaújratöltés és exportforrás. Kapcsolat SysRS-GUI-001 és SysRS-GUI-003.
+T16 — Követelménybizonyíték: forrásverzióval tárolt siker/sikertelenség/el nem végzett állapot, mérési körrel kísért coverage-jelentés. Kapcsolat SysRS-QA-002.
+
+L5. Minden tesztjegyzőkönyv tartalmazza: követelmény és teszteset; commit; konfiguráció/checkpoint; környezet; bemenet/fixture; elvárt és tényleges eredmény; elfogadási szabály; státusz; eredményfájl. Az objektumszám-teszt önmagában nem elég: kihagyott és többletobjektum kiegyenlítheti egymást, miközben a teljes count egyezik.
+
+L6. A végső modell-összehasonlítás javasolt menete: adatok/verziók és átfedések leltára → kiválasztott benchmark-alap rögzítése → input/scale és annotációs kompatibilitás → modellsaját út ellenőrzése → validációs/pilot alapján számítási költségkeret → végső adat/seed/checkpoint/küszöb protokoll rögzítése → annotált teszt egyszeri lezárt mérése → futásidő/memória külön protokoll → kvalitatív hibák → követelményalapú döntés → kiválasztott export és célkörnyezeti ellenőrzés.
+
+L7. A támogatott modellek száma6, a jelenlegi CRS-RES-003 legalább2 jelölt összehasonlítását írja. Régebbi belső tervek mind6 család benchmarkját célul tűzik ki. A végső kísérletsorozat körét ennek tudatában kell rögzíteni; e gyűjtés nem minősíti át a hatmodell-tervet automatikusan kétmodell-tervvé. Hasonlóképpen a7 betöltő támogatása nem indokol minden modell×adat×seed×augmentáció kombinációt. A fő összehasonlítás és opcionális ablation külön keretet kapjon.
+
+M. MEGFOGALMAZÁSI KIINDULÓPONTOK
+
+M1. Célkitűzéshez átdolgozható szöveg:
+„A munka célja olyan sejtmag-szegmentációs rendszer kialakítása, amely közös adatkezelési és értékelési környezetben teszi vizsgálhatóvá a kiválasztott módszereket. A NucleoBench a tanítás, az előrejelzés és az eredménymentés mellett támogatja a modellek pontossági és erőforrásigénybeli összehasonlítását. A kiválasztás célja az adott alkalmazási követelményeknek megfelelő megoldás indoklása; ennek egyik konkrét felhasználása a PathoVR számára átadható modell és feldolgozási szerződés előkészítése.”
+
+M2. Módszertanhoz átdolgozható szöveg:
+„Az összehasonlítás az adatfelosztás, a metrikaimplementáció és az eredmények eredetének közös kezelésére épül. A modellek tanítási célértékei, veszteségfüggvényei és rekonstrukciós eljárásai ugyanakkor megmaradnak, mert ezek a módszer lényegét határozzák meg. A validációs adatok a beállítások kiválasztását szolgálják, a tesztadatok pedig a már rögzített megoldás végső mérését. A következtetések az alkalmazott adatokra, geometriára, modellváltozatra és számítási környezetre vonatkoznak.”
+
+M3. Megvalósításhoz átdolgozható szöveg:
+„A megvalósítás külön kezeli az eredeti annotációs formátumok értelmezését és az előfeldolgozott minták feldolgozását. A futások konfigurációja, modellállapota és eredményállományai azonosított könyvtárba kerülnek. A grafikus felület és a parancssori használat ugyanazokra az alkalmazási folyamatokra támaszkodik, ezért az eredmények értelmezése a felülettől függetlenül is lehetséges. A jelenlegi rendszer működő fejlesztési alapot biztosít; a teljes összehasonlító vizsgálat és az átadás elfogadási ellenőrzése külön munkafázis.”
+
+M4. Exporthoz átdolgozható szöveg:
+„Az ONNX-export a kiválasztott mentett hálózat számítási gráfját és kimeneti szerződését adja át. Az exportáló a nyers PyTorch- és ONNX Runtime-kimenetek egyezését ellenőrzi, és az eredetadatokat a modellbe ágyazza. A különálló objektumok előállítása azonban a modellhez tartozó dekódolást és utófeldolgozást is igényli. Emiatt a sikeres gráfexport és a végső példánymaszkok célkörnyezeti egyezése két külön ellenőrzési szint.”
+
+Ezek javasolt megfogalmazások. A Word a fejezetek meglévő érveléséhez, a teljes követelménykivonathoz és a forráshivatkozásokhoz igazítsa őket; nem helyettesítik az elméleti háttér és az egyes módszerek teljes kidolgozását.
+
+
+========================================================================
+03_Teljes_kovetelmenyek.txt
+========================================================================
+
+TELJES KÖVETELMÉNYKIVONAT
+Forrás: docs/requirements/NucleoBench_kovetelmenyek.xlsx, 2026-12-01-i pillanatkép.
+A mezők tartalma változatlan; minden rekord jóváhagyási állapota külön mező. Ez nem megvalósítási vagy tesztteljesítési jelentés.
+
+
+CRS-VR-001 — Csempeformátum
+Forráshely: CRS!A6
+Csoport: PathoVR követelmény
+Követelmény: A NucleoBench a PathoVR számára 256 × 256 pixeles TIFF- vagy PNG-csempéket dolgozzon fel, és minden csempe példánymaszkját azonos méretben és fájlformátumban adja vissza.
+Elfogadási feltétel: TIFF-bemenethez TIFF-maszk, PNG-bemenethez PNG-maszk tartozik, azonos képmérettel és egyértelmű bemenet–kimenet párosítással.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-VR-001
+Pontosítás/megjegyzés: A JPEG elhagyása a PathoVR projekttel egyeztetendő. A TIFF/PNG formátumkör addig egyeztetési tervezet.
+
+
+CRS-VR-002 — Példányszintű sejtmag-szegmentáció
+Forráshely: CRS!A14
+Csoport: PathoVR követelmény
+Követelmény: Minden bemeneti csempéhez az egyes sejtmagokat külön objektumként jelölő maszkot, az objektumok egyedi indexeit és az objektumok darabszámát kell biztosítani.
+Elfogadási feltétel: Az eredményből az egyes objektumok külön azonosíthatók, és darabszámuk megegyezik a maszkban jelölt objektumok számával.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-VR-002
+Pontosítás/megjegyzés: Az indexek csempén belüli azonosítók. A csempeszéli részleges objektumok beszámítása még egyeztetendő.
+
+
+CRS-VR-003 — Betanított modell átadása ONNX-formátumban
+Forráshely: CRS!A22
+Csoport: PathoVR követelmény
+Követelmény: A kiválasztott betanított modellt ONNX-formátumban kell átadni a PathoVR fejlesztőinek, a használatához szükséges bemeneti, kimeneti és feldolgozási leírással.
+Elfogadási feltétel: Az átadás tartalmazza az ONNX-fájlt és annak használati leírását. Az export ellenőrzését a minőségi követelmények szabályozzák.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-VR-003
+Pontosítás/megjegyzés: Jelenleg StarDist van beépítve a PathoVR projektbe. Más modell bekötésének vagy a jelenlegi integráció bővítésének lehetősége nem ismert.
+
+
+CRS-QA-001 — Modulok egységtesztelése
+Forráshely: CRS!A30
+Csoport: Minőségi követelmény
+Követelmény: Minden saját, funkcionális kódot tartalmazó modul összes függvényét és metódusát automatizált egységtesztekkel kell ellenőrizni.
+Elfogadási feltétel: A saját funkcionális forráskódon az egységtesztek sikeresek; a függvény-, elágazás- és sorlefedettség külön-külön 100%. A mérés eredménye és szoftververziója visszakereshető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-QA-001, SysRS-QA-002
+Pontosítás/megjegyzés: A lefedettség mérési körét és a mérési eljárást rögzíteni kell. Külső függőségek nem részei a saját funkcionális forráskódnak. A 100%-os lefedettség tesztelési cél, önmagában nem bizonyít hibamentességet.
+
+
+CRS-QA-002 — PathoVR-integráció ellenőrzése
+Forráshely: CRS!A38
+Csoport: Minőségi követelmény
+Követelmény: A PathoVR-ba integrált ONNX-modell működését a NucleoBench eredményével összehasonlítva kell ellenőrizni, azonos bemeneti képpel és egyeztetett elő-, illetve utófeldolgozással.
+Elfogadási feltétel: Ugyanazon képen a PathoVR és a NucleoBench eredménye pixelenként azonos objektumfelosztást és azonos objektumszámot ad. Az objektumindexek puszta átnevezése nem számít eltérésnek.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-QA-001
+Pontosítás/megjegyzés: A nyers modellkimenetek numerikus toleranciáit előre rögzíteni kell. Ezek nem helyettesítik a végső maszk egyezését. A fogadó oldali próba hozzáférése és felelőse egyeztetendő. El nem végzett próba nem jelent igazolt teljesítést.
+
+
+CRS-QA-003 — Követelménykövetés és ellenőrzési bizonyítékok
+Forráshely: CRS!A46
+Csoport: Minőségi követelmény
+Követelmény: A követelményekhez és szoftververzióhoz visszakereshető ellenőrzési eredményeket, kétirányú levezetési kapcsolatokat, valamint függvény-, sor- és elágazáslefedettségi jelentést kell biztosítani.
+Elfogadási feltétel: Megkülönböztethető a sikeres, sikertelen és el nem végzett ellenőrzés. A hiányzó bizonyíték és kapcsolat látható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-QA-002
+Pontosítás/megjegyzés: nincs
+
+
+CRS-RES-001 — Szegmentációs modellek előkészítése összehasonlításhoz
+Forráshely: CRS!A54
+Csoport: Belső követelmény
+Követelmény: A NucleoBench-ben a támogatott modelleket hivatalos annotált adathalmazokon tanítani és finomhangolni lehessen, illetve hivatalos előtanított modellből értékelésre előkészíteni lehessen.
+Elfogadási feltétel: A támogatott modellek tanítása és finomhangolása konfigurálható, a mentett súlyállomány visszatölthető értékeléshez. A jelöltek között legalább egy azonosítható hivatalos előtanított modell szerepel.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-DAT-001, SysRS-DAT-002, SysRS-MOD-001, SysRS-MOD-002, SysRS-TRN-001, SysRS-TRN-002
+Pontosítás/megjegyzés: Az annotálatlan H&E képek önmagukban nem használhatók felügyelt tanításhoz.
+
+
+CRS-RES-002 — Kísérletek visszakereshetősége
+Forráshely: CRS!A62
+Csoport: Belső követelmény
+Követelmény: Minden mentett kísérlet eredményéhez visszakereshetően tartozzon a modell és súlyállomány, az adatfelosztás, a tényleges feldolgozási beállítások és a szoftververzió.
+Elfogadási feltétel: Egy mentett mérésnél azonosíthatók a bemenetek, a beállítások, a modellállapot és az értékelési eljárás.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-PRE-002, SysRS-RES-001, SysRS-TRN-002
+Pontosítás/megjegyzés: nincs
+
+
+CRS-RES-003 — Ellenőrzött modell-összehasonlítás és kiválasztás
+Forráshely: CRS!A70
+Csoport: Belső követelmény
+Követelmény: Egy közös összehasonlításban legalább két modelljelölt pontosságát, futásidejét és memóriaigényét összehasonlítható feltételekkel kell értékelni, az eltéréseket és a modellválasztás indokát rögzítve.
+Elfogadási feltétel: Az összehasonlíthatóság ellenőrzése kiterjed az adatokra, mérőszámokra, tanítási előzményekre és mérési környezetre. Az eltérő feltételek láthatók.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-DAT-002, SysRS-EVL-001, SysRS-EVL-002, SysRS-MOD-002, SysRS-RES-002, SysRS-RES-003
+Pontosítás/megjegyzés: Annotálatlan H&E képeken referenciaalapú pontosság nem állítható. Nincs még rögzített minimális pontosság vagy maximális futásidő. A modellek futtatása egymás után is történhet; párhuzamos végrehajtás nem követelmény.
+
+
+CRS-GUI-001 — Train & Eval
+Forráshely: CRS!A78
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó a Train & Eval menüpontban modellel és adathalmazzal konfigurált tanítást és validációt indíthasson, futási sort menthessen, valamint követhesse és leállíthassa a végrehajtást.
+Elfogadási feltétel: A konfiguráció, a futási sorrend, az állapot, a napló és a létrehozott futás elérhető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-GUI-001, SysRS-PRE-001, SysRS-TRN-001
+Pontosítás/megjegyzés: nincs
+
+
+CRS-GUI-002 — Datasets
+Forráshely: CRS!A86
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó a Datasets menüpontban áttekintse a támogatott adathalmazokat, annotációikat, adatfelosztásukat és beszerzési forrásukat, valamint a külső modellforrásokat.
+Elfogadási feltétel: Kiválasztáskor megjelenik az adathalmaz vagy modellforrás leírása és elérhetősége.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-DAT-001, SysRS-GUI-002
+Pontosítás/megjegyzés: nincs
+
+
+CRS-GUI-003 — Saved runs
+Forráshely: CRS!A94
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó a Saved runs menüpontban visszakereshesse a mentett futásokat, megnyithassa beállításaikat és eredményeiket, és kezdeményezhesse összehasonlításukat vagy a támogatott modell ONNX-exportját.
+Elfogadási feltétel: A kiválasztott futások adatai megnyithatók. Az összehasonlítás és export kiválasztott forrásfutása azonosítható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-GUI-003
+Pontosítás/megjegyzés: nincs
+
+
+CRS-GUI-004 — Compared runs
+Forráshely: CRS!A102
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó a Compared runs menüpontban megnyithassa a mentett összehasonlításokat, és áttekinthesse a konfigurációs eltéréseket, mérési eredményeket és összehasonlíthatósági megjegyzéseket.
+Elfogadási feltétel: A jelentésből azonosíthatók a részt vevő futások, az eltérések és a mért eredmények.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-GUI-004, SysRS-RES-002
+Pontosítás/megjegyzés: nincs
+
+
+CRS-GUI-005 — Test
+Forráshely: CRS!A110
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó a Test menüpontban kiválasztott mentett modellből, rögzített beállításokkal független tesztértékelést indíthasson, és követhesse annak állapotát és eredményét.
+Elfogadási feltétel: A teszt külön eredményt hoz létre, és nem módosítja a forrásfutás modelljét vagy validációs beállításait.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-EVL-001, SysRS-GUI-005
+Pontosítás/megjegyzés: nincs
+
+
+CRS-GUI-006 — Prediction
+Forráshely: CRS!A118
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó a Prediction menüpontban mentett modellel új képet vagy képkönyvtárat szegmentálhasson, a kapott maszkokat megtekinthesse és menthesse.
+Elfogadási feltétel: Kiválasztható a modell, a bemenet és a kimeneti hely. A feldolgozás állapota, hibája és eredménye elérhető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-GUI-006, SysRS-INF-001, SysRS-PRE-001
+Pontosítás/megjegyzés: nincs
+
+
+CRS-GUI-007 — About
+Forráshely: CRS!A126
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó az About menüpontban megtekinthesse az alkalmazás nevét, verzióját, szerzői és használati információit, valamint a futtatási függőségeket.
+Elfogadási feltétel: A megjelenített alkalmazásadatok az aktuális kiadáshoz tartoznak.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-GUI-007
+Pontosítás/megjegyzés: nincs
+
+
+CRS-GUI-008 — Settings
+Forráshely: CRS!A134
+Csoport: Belső / GUI követelmény
+Követelmény: A felhasználó a Settings menüpontban áttekinthesse az érvényes környezeti és munkakönyvtár-beállításokat, a futási korlátokat és a rendszerdiagnosztikát.
+Elfogadási feltétel: Megjelennek az érvényes beállítások és módosításuk helye. A diagnosztika indítható, eredménye megtekinthető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: nincs
+Alacsonyabb szintű kapcsolatok: SysRS-GUI-008
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-VR-001 — Patch-bemenet és fájlformátum-egyezés
+Forráshely: SysRS!A6
+Csoport: VR
+Követelmény: A VR-átadási munkafolyamat ellenőrizze a 256 × 256 pixeles TIFF/PNG bemenetet, és az eredményt azonos formátumú és méretű maszkként, egyértelmű bemenet–kimenet párral adja vissza.
+Elfogadási feltétel: Mindkét támogatott formátum kipróbálva. A hibás méret vagy nem támogatott formátum értelmezhető hibát ad.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-VR-001
+Alacsonyabb szintű kapcsolatok: SWRS-VR-001
+Pontosítás/megjegyzés: A JPEG kizárása a VR-projekttel egyeztetendő. A 256 × 256 korlát csak a VR-interfészre vonatkozik.
+
+
+SysRS-VR-002 — Példánymaszk, indexek és darabszám
+Forráshely: SysRS!A14
+Csoport: VR
+Követelmény: A patch eredménye veszteségmentesen megőrizze az objektumindexeket, megkülönböztesse a hátteret, és tartalmazza az objektumok számát. Az érintkező külön objektumok külön indexet kapjanak.
+Elfogadási feltétel: Üres patch-nél a szám 0. Más eredménynél a szám a maszk különböző, háttértől eltérő indexeinek darabszáma.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-VR-002
+Alacsonyabb szintű kapcsolatok: SWRS-VR-002, SWRS-VR-003
+Pontosítás/megjegyzés: A háttérkód és a szám/index kísérőadatának pontos átadási sémája SWRS-tervezet. A patch-széli objektumok szabálya nyitott.
+
+
+SysRS-VR-003 — ONNX-modell és interfészleírás
+Forráshely: SysRS!A22
+Csoport: VR
+Követelmény: Kiválasztott mentett modellállapotból ONNX-modell és használati leírás készüljön. A leírás rögzítse a tenzorok alakját, típusát, normalizálását, valamint a szükséges dekódolást és elő-/utófeldolgozást.
+Elfogadási feltétel: Az export betölthető. Azonosítható a forrásmodell és minden olyan feldolgozási lépés, amely az ONNX-gráfon kívül szükséges.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-VR-003
+Alacsonyabb szintű kapcsolatok: SWRS-VR-004
+Pontosítás/megjegyzés: Az ONNX-gráf numerikus tenzorokat kezel. A fájlolvasás/-írás és a dekódolás fogadó oldali felelőse még egyeztetendő.
+
+
+SysRS-QA-001 — Automatizált működési és exportellenőrzés
+Forráshely: SysRS!A30
+Csoport: Minőségi
+Követelmény: A saját funkcionális kód függvényeit és metódusait egységtesztek, a fő munkafolyamatokat integrációs ellenőrzések fedjék. Az eredeti és ONNX Runtime-mal futtatott modell nyers kimeneteit azonos bemeneten össze kell vetni. A PathoVR-integráció végső példánymaszkját és objektumszámát a NucleoBench eredményével is ellenőrizni kell.
+Elfogadási feltétel: Rögzített verzióhoz és modellállapothoz tartozó tesztjelentés mutatja az egységtesztek eredményét, a nyers kimeneti eltéréseket és toleranciákat, valamint a PathoVR és NucleoBench azonos objektumfelosztását és objektumszámát.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-QA-001, CRS-QA-002
+Alacsonyabb szintű kapcsolatok: SWRS-QA-001, SWRS-QA-002
+Pontosítás/megjegyzés: A fogadó StarDist-bekötés bővíthetősége nem igazolt. A célkörnyezeti próba feltételeit külön kell egyeztetni.
+
+
+SysRS-QA-002 — Követhetőség és ellenőrzési csomag
+Forráshely: SysRS!A38
+Csoport: Minőségi
+Követelmény: A minőségi csomag tartalmazzon egyedi követelményazonosítókat, kétirányú CRS–SysRS–SWRS kapcsolatokat, követelményenkénti ellenőrzési állapotot és bizonyítékot, valamint verziózott függvény-, sor- és elágazáslefedettségi jelentést.
+Elfogadási feltétel: A saját funkcionális forráskód függvény-, sor- és elágazáslefedettsége külön-külön 100%. A mérési kör, mérési eljárás és külső függőségek elkülönítése dokumentált; a hiányzó levezetés és az el nem végzett ellenőrzés látható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-QA-001, CRS-QA-003
+Alacsonyabb szintű kapcsolatok: SWRS-QA-003, SWRS-QA-004
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-DAT-001 — Annotált adathalmazok betöltése
+Forráshely: SysRS!A46
+Csoport: Belső
+Követelmény: A rendszer támogassa a CoNSeP, CPM17, PanNuke, MoNuSAC, MoNuSeg, Lizard és NuInsSeg képeinek és annotációinak betöltését, az elérhető példányazonosítók megőrzésével és a kép–maszk párosítás ellenőrzésével.
+Elfogadási feltétel: A kép és maszk térben egyezik, az elérhető példányazonosítók megmaradnak. A hiányzó vagy eltérő pár hibát jelez.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-002, CRS-RES-001
+Alacsonyabb szintű kapcsolatok: SWRS-DAT-001
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-DAT-002 — Elkülönített, ismételhető adatfelosztás
+Forráshely: SysRS!A54
+Csoport: Belső
+Követelmény: Hivatalos felosztást, ennek hiányában rögzített magú, forráscsoportok szerinti felosztást kell használni. Tanítás, validáció és teszt ne osszon meg forráscsoportot. Adatbővítés csak tanításhoz alkalmazható.
+Elfogadási feltétel: A felosztás visszaállítható. Nincs forráscsoport-átfedés, és a validációs/tesztadatok nem tartalmaznak tanítási augmentációt.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-001, CRS-RES-003
+Alacsonyabb szintű kapcsolatok: SWRS-DAT-002
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-EVL-001 — Validációs kiválasztás és független teszt
+Forráshely: SysRS!A62
+Csoport: Belső
+Követelmény: A modell- és küszöbválasztás validáción történjen. A tanítás ne indítson automatikus végső tesztet. A külön tesztfutás a kiválasztott checkpointot és befagyasztott elő-/utófeldolgozást használja.
+Elfogadási feltétel: A teszt új eredményfutásba kerül, és a teszthalmaz nem vesz részt a beállításválasztásban.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-005, CRS-RES-003
+Alacsonyabb szintű kapcsolatok: SWRS-EVL-001
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-EVL-002 — Egyértelmű pontossági mérés
+Forráshely: SysRS!A70
+Csoport: Belső
+Követelmény: Annotált adatokon mintánként és összesítve számítani kell a Dice/IoU szemantikus és elérhető példánymaszkoknál az AJI, PQ, SQ, DQ, TP, FP, FN példánymetrikákat, az értékelési egység és metrikaváltozat rögzítésével.
+Elfogadási feltétel: Megkülönböztethető a csempe- és képszintű mérés, a natív és példánymaszkból származtatott szemantikus eredmény. Referencia nélkül nincs pontossági szám.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-003
+Alacsonyabb szintű kapcsolatok: SWRS-EVL-002
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-INF-001 — Új képek feldolgozása mentett modellből
+Forráshely: SysRS!A78
+Csoport: Belső
+Követelmény: Annotáció nélküli kép vagy könyvtár feldolgozható legyen mentett konfigurációval és kiválasztott checkpointtal. A maszkokat és az eredetük azonosításához szükséges adatokat a kimeneti helyre kell menteni.
+Elfogadási feltétel: A maszk visszarendelhető a forrásképhez és modellhez. Üres eredmény, sikeres feldolgozás és hiba megkülönböztethető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-006
+Alacsonyabb szintű kapcsolatok: SWRS-INF-001
+Pontosítás/megjegyzés: A belső predikció nagyobb képeket is kezelhet. A VR-patchkorlátot a SysRS-VR-004 írja elő.
+
+
+SysRS-MOD-001 — Választható és előtanított modelljelöltek
+Forráshely: SysRS!A86
+Csoport: Belső
+Követelmény: A modellkör tartalmazza az U-Net, DistanceMap U-Net, StarDist, HoVer-Net, Cellpose és CellViT családokat. Legalább egy hivatalos előtanított modell azonosítható checkpointtal legyen közösen értékelhető.
+Elfogadási feltétel: A támogatott modell kiválasztható. Az előtanított referencia eredete, verziója és használati feltételei rögzítettek.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-001
+Alacsonyabb szintű kapcsolatok: SWRS-MOD-001
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-MOD-002 — Modellsaját feldolgozás megőrzése
+Forráshely: SysRS!A94
+Csoport: Belső
+Követelmény: A rendszer minden modellhez a saját bemeneti feldolgozását, tanítási célértékeit, veszteségét, nyers kimenetét és dekódolóját rendelje hozzá, és a kiválasztott utófeldolgozást rögzítse.
+Elfogadási feltétel: A nyers modellkimenet és a dekódolt eredmény megkülönböztethető. A közös mérés nem írja felül a modell saját tanítási és dekódolási szabályait.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-001, CRS-RES-003
+Alacsonyabb szintű kapcsolatok: SWRS-MOD-002
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-PRE-001 — Belső csempézés és kép-összeállítás
+Forráshely: SysRS!A102
+Csoport: Belső
+Követelmény: A belső tanítási és predikciós folyamat konfigurálható csempeméretet és lépésközt támogasson, utasítsa el a hézagos geometriát, és képméretű eredményt állítson össze. A belső csempehatár ne okozzon kettős objektumszámlálást.
+Elfogadási feltétel: Az összeállított maszk mérete a forrásképével egyezik. A belső határokat átlépő objektumok kezelése külön ellenőrizhető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-001, CRS-GUI-006
+Alacsonyabb szintű kapcsolatok: SWRS-PRE-001
+Pontosítás/megjegyzés: Ez belső képkezelési elvárás. A VR-oldali WSI-felosztás és globális objektumegyesítés nincs vállalva.
+
+
+SysRS-PRE-002 — Azonosítható előfeldolgozás és gyorsítótár
+Forráshely: SysRS!A110
+Csoport: Belső
+Követelmény: Az előfeldolgozás adatfelosztását, geometriáját és transzformációit leíró állományban kell megőrizni. Gyorsítótár csak az aktuális előállítási beállításoknak megfelelő leíróval használható újra.
+Elfogadási feltétel: Releváns beállítás vagy forrásadat változásakor a korábbi gyorsítótár nem használható észrevétlenül.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-002
+Alacsonyabb szintű kapcsolatok: SWRS-PRE-002
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-RES-001 — Futás és eredet megőrzése
+Forráshely: SysRS!A118
+Csoport: Belső
+Követelmény: Minden futás önálló azonosítóval őrizze a tényleges konfigurációt, adatleíró-pillanatfelvételeket, modellállapot-hivatkozást, szoftververziót és mérési eredményeket. Rögzíteni kell az ismételhetőség ismert korlátait.
+Elfogadási feltétel: Egy korábbi eredmény forrása és mérési körülményei a futásból visszakereshetők.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-002
+Alacsonyabb szintű kapcsolatok: SWRS-RES-001
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-RES-002 — Összehasonlíthatóság ellenőrzése
+Forráshely: SysRS!A126
+Csoport: Belső
+Követelmény: Az összehasonlítás jelentse a konfigurációs és mérési eltéréseket, és ellenőrizze az adatok, felosztások, metrikák, értékelési egység, tanítási előzmények, hardver és idő-/memóriamérési szakasz egyezését.
+Elfogadási feltétel: A hiányzó vagy eltérő feltételek külön láthatók. Az eredmények nem jelenhetnek meg feltétel nélkül összevethető rangsorként.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-004, CRS-RES-003
+Alacsonyabb szintű kapcsolatok: SWRS-RES-002
+Pontosítás/megjegyzés: Az összehasonlítási tervben előre rögzítendők a jelöltek, adatok, tanítási keret és mérési határok.
+
+
+SysRS-RES-003 — Indokolt modellkiválasztás
+Forráshely: SysRS!A134
+Csoport: Belső
+Követelmény: A kiválasztási döntés rögzítse a feladatcélt, az összehasonlítás eredményét, a pontosság–idő–memória kompromisszumot, az exportálhatóságot és az ismert integrációs korlátokat.
+Elfogadási feltétel: A választás mért adatokra hivatkozik, és elkülöníti az igazolt eredményeket a VR-célképekre vonatkozó feltételezésektől.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-003
+Alacsonyabb szintű kapcsolatok: SWRS-RES-003
+Pontosítás/megjegyzés: Nincs automatikus vállalás a beépített StarDist lecserélésére vagy túlteljesítésére.
+
+
+SysRS-TRN-001 — Konfigurálható tanítás
+Forráshely: SysRS!A142
+Csoport: Belső
+Követelmény: A tanítás modellje, adathalmaza, epochkerete, batchmérete, tanulási rátája és a támogatott modellspecifikus beállításai megadhatók legyenek. A ténylegesen használt értékeket menteni kell.
+Elfogadási feltétel: A mentett konfiguráció a végrehajtott tanítás beállításait tartalmazza, beleértve az alapértékeket.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-001, CRS-RES-001
+Alacsonyabb szintű kapcsolatok: SWRS-TRN-001
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-TRN-002 — Azonosítható, visszatölthető modellállapot
+Forráshely: SysRS!A150
+Csoport: Belső
+Követelmény: A tanítás visszatölthető modellállapotot mentsen a modellazonosítóval és a tanítási állapot leírásával. Értékeléshez és exporthoz a választott checkpoint egyértelműen azonosítható legyen.
+Elfogadási feltétel: Visszatöltés után ugyanaz a modellállapot használható. A kiválasztott checkpoint nem helyettesíthető észrevétlenül másikkal.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-RES-001, CRS-RES-002
+Alacsonyabb szintű kapcsolatok: SWRS-TRN-002
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-001 — Tanítási és validációs munkafolyamat
+Forráshely: SysRS!A158
+Csoport: Belső / GUI
+Követelmény: A Train & Eval oldal a konfigurációból menthető, sorban végrehajtott kísérletsort állítson össze. Jelenítse meg a lépésenkénti állapotot és naplót, és biztosítsa a leállítást.
+Elfogadási feltétel: Mentés és visszatöltés megőrzi a sorrendet és beállításokat. Befejezés, hiba és megszakítás megkülönböztethető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-001
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-001, SWRS-TRN-001
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-002 — Adathalmaz- és modellforrás-katalógus
+Forráshely: SysRS!A166
+Csoport: Belső / GUI
+Követelmény: A Datasets oldal adathalmazonként mutassa a támogatott feladatot, annotációt, forráselrendezést, felosztást és hozzáférést. A külső modellforrások eredete is legyen megtekinthető.
+Elfogadási feltétel: A kiválasztott katalóguselemhez a hozzá tartozó leírás és forrás jelenik meg.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-002
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-002
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-003 — Mentett futások és export
+Forráshely: SysRS!A174
+Csoport: Belső / GUI
+Követelmény: A Saved runs oldal a mentett futások listájából jelenítse meg a kiválasztott futás konfigurációját és eredményét. Az összehasonlítás és ONNX-export a kijelölt futásazonosítókat használja.
+Elfogadási feltétel: Az export egyértelmű forrásfutással indítható. A hiányos vagy nem támogatott modellhez értelmezhető jelzés tartozik.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-003
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-003
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-004 — Mentett összehasonlítások
+Forráshely: SysRS!A182
+Csoport: Belső / GUI
+Követelmény: A Compared runs oldal a mentett jelentést a részt vevő futásokkal, konfigurációs eltérésekkel, metrikákkal és az összehasonlíthatósági ellenőrzés eredményével nyissa meg.
+Elfogadási feltétel: A jelentés azonosítható és később ismét megnyitható, résztvevői és eltérései láthatók.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-004
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-004
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-005 — Önálló tesztértékelés
+Forráshely: SysRS!A190
+Csoport: Belső / GUI
+Követelmény: A Test oldal mutassa a forrásmodell és befagyasztott értékelési beállítások állapotát. Hiányzó előfeltételnél ne indítson tesztet. A létrehozott tesztfutás legyen megnyitható.
+Elfogadási feltétel: A teszt eredménye külön futásazonosítót kap, a forrásfutás változatlan marad.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-005
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-005
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-006 — Predikció beállítása és eredménye
+Forráshely: SysRS!A198
+Csoport: Belső / GUI
+Követelmény: A Prediction oldal tegye kiválaszthatóvá a forrásfutást, képet vagy könyvtárat és kimeneti helyet. Mutassa a feldolgozás állapotát, hibáját és az elkészült maszkokat vagy azok megnyitását.
+Elfogadási feltétel: Hiányos bemenet vagy modellállapot esetén az indítás helyett konkrét hiba jelenik meg.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-006
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-006
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-007 — Alkalmazásinformációk
+Forráshely: SysRS!A206
+Csoport: Belső / GUI
+Követelmény: Az About oldal az aktuális kiadás nevét, verzióját, buildadatát, szerzőjét, használati információit és futtatási függőségeit jelenítse meg.
+Elfogadási feltétel: A kiadási adatok a futó alkalmazás verzióadataival egyeznek.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-007
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-007
+Pontosítás/megjegyzés: nincs
+
+
+SysRS-GUI-008 — Érvényes beállítások és diagnosztika
+Forráshely: SysRS!A214
+Csoport: Belső / GUI
+Követelmény: A Settings oldal az érvényes konfigurációból mutassa a könyvtárakat, modelleket és futási korlátokat, jelezze a módosítás helyét, és tegye indíthatóvá a környezeti diagnosztikát.
+Elfogadási feltétel: Konfigurációváltozás után a releváns érték frissül. A diagnosztika állapota és vizsgált hibája látható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: CRS-GUI-008
+Alacsonyabb szintű kapcsolatok: SWRS-GUI-008
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-VR-001 — Patch-fájl ellenőrzése
+Forráshely: SWRS!A6
+Csoport: VR
+Követelmény: A fájlbeolvasás ellenőrizze a dekódolhatóságot, a TIFF/PNG formátumot és a 256 × 256 méretet. A maszk ugyanazon patch-azonosítóval, formátumban és méretben kerüljön kiírásra.
+Elfogadási feltétel: Érvényes TIFF/PNG feldolgozható. Eltérő méret, JPEG vagy sérült fájl konkrét hibát ad.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-VR-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: A JPEG elhagyása a VR-projekttel egyeztetendő. A belső fájlszűrőkre ebből nem következik általános JPEG-tiltás.
+
+
+SWRS-VR-002 — Veszteségmentes objektumindexek
+Forráshely: SWRS!A14
+Csoport: VR
+Követelmény: A maszkkódolás a hátteret 0-val, az objektumokat patch-en belüli egyedi pozitív egész indexszel jelölje. A TIFF/PNG kódolás minden indexet pontosan őrizzen meg, túlcsordulás nélkül.
+Elfogadási feltétel: Kiírás és visszaolvasás után minden pixel objektumindexe azonos, beleértve a 255-nél nagyobb indexeket is.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-VR-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: A 0 háttér és a pozitív objektumindex szoftverszintű javaslat. A VR-oldali adattípus és dekódolás egyeztetendő.
+
+
+SWRS-VR-003 — Patch-eredmény és objektumszám
+Forráshely: SWRS!A22
+Csoport: VR
+Követelmény: A patch eredménye tartalmazza a patch azonosítóját, maszkját, az előforduló objektumindexeket és azok darabszámát. A darabszám a különböző pozitív indexek száma legyen.
+Elfogadási feltétel: Üres maszknál üres indexlista és 0 darab. A kísérőadat és maszk indexei megegyeznek.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-VR-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: Az indexlista és darabszám átadási formája egyeztetendő. A patch-szélen megőrzött objektumok beszámítási szabályát rögzíteni kell.
+
+
+SWRS-VR-004 — ONNX-export forrása és leírója
+Forráshely: SWRS!A30
+Csoport: VR
+Követelmény: Az export a megadott checkpointot használja. Az ONNX-fájlhoz mentse a forrásfutás és checkpoint azonosítóját, modellverziót, opsetet, tenzorneveket, alakokat, adattípusokat, normalizálást és külső feldolgozási lépéseket.
+Elfogadási feltétel: A leíróból a modell betöltése és bemeneti előkészítése megismételhető. Nem támogatott export konkrét hibát ad.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-VR-003
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: A dekódoló ONNX-gráfon belüli vagy külső elhelyezése és a fogadó támogatása modellenként egyeztetendő.
+
+
+SWRS-QA-001 — Automatizált ellenőrzési készlet
+Forráshely: SWRS!A38
+Csoport: Minőségi
+Követelmény: Az ellenőrzések fedjék az adatbetöltést, konfigurációt, modellállapot-visszatöltést, értékelést, predikciót, futásmentést és a GUI fő munkafolyamatainak vezérlését, a hibás és üres bemenetekkel együtt.
+Elfogadási feltétel: A tesztfutás menti az egyes ellenőrzések eredményét és a vizsgált verziót.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-QA-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-QA-002 — Eredeti–ONNX összehasonlító eljárás
+Forráshely: SWRS!A46
+Csoport: Minőségi
+Követelmény: Az eljárás azonos előkészített tenzoron, kiértékelési módban futtassa az eredeti és exportált modellt, és mérje a nyers kimeneti eltéréseket. A fogadó PathoVR környezetében is hasonlítsa össze az azonos képből és egyeztetett feldolgozásból kapott végső példánymaszkot és objektumszámot a NucleoBench eredményével.
+Elfogadási feltétel: A jelentés tartalmazza a tesztmintákat, modellállapotot, környezetet, nyers kimeneti toleranciákat és mért eltéréseket. A végső maszk objektumfelosztása pixelenként, az objektumindexek átnevezésétől eltekintve egyezik; az objektumszám azonos. A fogadó oldali próba eredménye külön azonosítható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-QA-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: A nyers numerikus tolerancia előre rögzítendő. A végső maszkra a CRS-QA-002 szerinti egyezés érvényes. A fogadó oldali hozzáférés és a feldolgozási felelősségek egyeztetendők; hiányzó próba esetén az állapot el nem végzett.
+
+
+SWRS-QA-003 — Kapcsolatok és bizonyítékok nyilvántartása
+Forráshely: SWRS!A54
+Csoport: Minőségi
+Követelmény: A nyilvántartás követelményazonosítónként tárolja a szülő- és gyermekkapcsolatot, az ellenőrzés azonosítóját, verzióját, eredményét és bizonyítékát. Ismerje fel a hiányzó azonosítót és egyoldalú kapcsolatot.
+Elfogadási feltétel: Minden aktív kapcsolat mindkét irányban feloldható. Az el nem végzett ellenőrzés külön állapotot kap.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-QA-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-QA-004 — Függvény-, sor- és elágazáslefedettség mérése
+Forráshely: SWRS!A62
+Csoport: Minőségi
+Követelmény: Az egységtesztek futtatásakor mérni és jelenteni kell a saját funkcionális forráskód függvény-, sor- és elágazáslefedettségét a szoftververzió, mért modulok, mérési eljárás, külső függőségek elkülönítése és tesztparancs megadásával.
+Elfogadási feltétel: Mindhárom lefedettség külön-külön 100%, és az egységtesztek sikeresek. A mentett jelentésből visszakereshető a mérési kör, a tesztfutás és a vizsgált szoftververzió.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-QA-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: A függvénylefedettség mérési módját és a mérőeszközöket a végrehajtás előtt rögzíteni kell. A három százalékos értéket külön kell jelenteni.
+
+
+SWRS-DAT-001 — Kép–annotáció betöltési szerződés
+Forráshely: SWRS!A70
+Csoport: Belső
+Követelmény: A támogatott parser RGB-képet és az elérhető példánymaszkot adja át közös mintakulccsal. Ellenőrizze a pár meglétét és méretét. A bináris maszk származtatása ne írja felül a példányannotációt.
+Elfogadási feltétel: A hiányos pár elutasítható. A bináris maszk és az eredeti példányindexek külön hozzáférhetők.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-DAT-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-DAT-002 — Felosztási tagság és tanítási augmentáció
+Forráshely: SWRS!A78
+Csoport: Belső
+Követelmény: A felosztás mentse a mintakulcsot, forráscsoportot, részhalmazt és generált felosztásnál a véletlenmagot. Ellenőrizze a csoportátfedést, és augmentációt kizárólag a tanítási részhalmazon alkalmazzon.
+Elfogadási feltétel: Azonos forrás és mag azonos tagságot ad. A csoportátfedés és teszt-/validációs augmentáció ellenőrizhető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-DAT-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-EVL-001 — Befagyasztott tesztkonfiguráció
+Forráshely: SWRS!A86
+Csoport: Belső
+Követelmény: A tesztindítás a kiválasztott forrásfutás checkpointját, validáción választott küszöbét, előfeldolgozását, dekóderét és utófeldolgozását töltse be. Új futásban tárolja a tesztet, a forrás módosítása nélkül.
+Elfogadási feltétel: A tesztelő nem keres küszöböt a tesztadaton. Az eredmény a forrásfutásra és checkpoint-ra hivatkozik.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-EVL-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-EVL-002 — Metrikák és értékelési egység tárolása
+Forráshely: SWRS!A94
+Csoport: Belső
+Követelmény: A metrikakimenet mintakulccsal őrizze a Dice/IoU és elérhető példányadatoknál AJI/PQ/SQ/DQ/TP/FP/FN eredményt. Az összesítés tartalmazza az aggregációt, egységet, metrikaváltozatot és a szemantikus maszk eredetét.
+Elfogadási feltétel: Azonosítható, hogy csempe vagy összeállított kép volt a mérés alapja. Hiányzó referencia nem eredményez látszólagos pontossági számot.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-EVL-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-INF-001 — Predikció és menthető eredmény
+Forráshely: SWRS!A102
+Csoport: Belső
+Követelmény: A predikció kiválasztott checkpointból és mentett konfigurációból fusson. Képenként mentse a maszkot, forrásazonosítót, modellállapotot és a tényleges beállításokat. Feldolgozási hibát különítsen el az üres maszktól.
+Elfogadási feltétel: A kimeneti kép, maszk és eredetadat összerendelhető. Az üres, érvényes eredmény sikeres feldolgozásnak számít.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-INF-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-MOD-001 — Modellregisztráció és checkpoint-eredet
+Forráshely: SWRS!A110
+Csoport: Belső
+Követelmény: A modellválaszték minden eleméhez azonosítható konstrukció és képességleírás tartozzon. Az előtanított referencia rögzítse az upstream forrást, verziót, checkpointot és használati feltételeket.
+Elfogadási feltétel: A felsorolt modellcsaládok feloldhatók. A hivatalos referencia eredete visszakereshető.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-MOD-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-MOD-002 — Modellsaját tanítási és kimeneti szerződés
+Forráshely: SWRS!A118
+Csoport: Belső
+Követelmény: A modell adaptere a saját targetet, losst, kimeneti értelmezést és dekódolást adja. A nyers kimenetet a példánymaszktól és bináris eredménytől megkülönböztetve továbbítsa, a postprocessing paramétereit mentse.
+Elfogadási feltétel: A közös értékelő dokumentált adaptereredményt kap, a modellsaját tanítási logika megmarad.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-MOD-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-PRE-001 — Csempekoordináták és összeállítás
+Forráshely: SWRS!A126
+Csoport: Belső
+Követelmény: A csempézés ellenőrizze a méretet, lépést és lefedettséget, őrizze a koordinátákat és a paddinget. Összeállításkor állítsa vissza az eredeti méretet, és kezelje az átfedésben felismert objektumazonosságot.
+Elfogadási feltétel: Nincs lefedetlen belső pixel. Az összeállított példánymaszkban egy egyeztetett objektum egy indexet kap.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-PRE-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: Az egyesítési szabály és a külső képszél kezelése külön tesztesetekkel pontosítandó.
+
+
+SWRS-PRE-002 — Előfeldolgozási leíró és cache-azonosság
+Forráshely: SWRS!A134
+Csoport: Belső
+Követelmény: Az előfeldolgozási leíró őrizze a forrásadat és felosztás azonosságát, geometriát, transzformációkat és verziót. A cache-kulcs minden, a feldolgozott adatot befolyásoló beállítást tartalmazzon.
+Elfogadási feltétel: Releváns szűrő, geometria, felosztás vagy forrás módosítása eltérő cache-azonosságot eredményez.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-PRE-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-RES-001 — Futáscsomag és eredethivatkozások
+Forráshely: SWRS!A142
+Csoport: Belső
+Követelmény: A futáskönyvtár őrizze a feloldott konfigurációt, adatmanifest-pillanatképeket, modell-/checkpoint-azonosítót, szoftververziót, seedet, környezeti leírást és eredményfájlokat, a hiányzó eredetadatot jelölve.
+Elfogadási feltétel: A futás önállóan azonosítható, a modellállapot és mérési források visszakereshetők.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-RES-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-RES-002 — Összehasonlítási feltételek vizsgálata
+Forráshely: SWRS!A150
+Csoport: Belső
+Követelmény: A jelentéskészítő futáspáronként hasonlítsa össze az adatok/felosztások azonosítóját, metrikát, egységet, tanítási előzményt, hardvert és mérési szakaszt. Hiányzó értéket ne kezeljen egyezésként.
+Elfogadási feltétel: Minden vizsgált feltételhez egyezés, eltérés vagy hiányzó adat állapot és a tényleges értékek tartoznak.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-RES-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-RES-003 — Modellválasztási döntés tárolása
+Forráshely: SWRS!A158
+Csoport: Belső
+Követelmény: A döntési rekord a választott modellt, checkpointot, feladatcélt, hivatkozott mérési futásokat, erőforrás-kompromisszumot és export-/integrációs korlátokat tárolja.
+Elfogadási feltétel: A következtetés mérési hivatkozásai feloldhatók. A VR-képekre vonatkozó feltételezés elkülönül az annotált teszteredménytől.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-RES-003
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-TRN-001 — Érvényesített és mentett futáskonfiguráció
+Forráshely: SWRS!A166
+Csoport: Belső
+Követelmény: A futásindítás a központi alapértékeket és felhasználói értékeket egyetlen érvényes konfigurációvá oldja fel. Ellenőrizze a kötelező mezőket, modellparamétereket és tartományokat, majd mentse a tényleges konfigurációt.
+Elfogadási feltétel: A GUI és CLI azonos beállításhoz azonos feloldott konfigurációt használ. Hibás konfiguráció nem indít tanítást.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-001, SysRS-TRN-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-TRN-002 — Checkpoint mentése és pontos visszatöltése
+Forráshely: SWRS!A174
+Csoport: Belső
+Követelmény: A checkpoint őrizze a modell súlyait és konstrukciós adatait, az epochot és a támogatott folytatáshoz szükséges állapotot. Értékelés és export konkrét checkpoint-azonosítót kapjon.
+Elfogadási feltétel: A kiválasztott checkpoint hiánya hibát ad. A program nem vált észrevétlenül a legutóbbi vagy másik checkpoint-ra.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-TRN-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-001 — Futási sor vezérlése
+Forráshely: SWRS!A182
+Csoport: Belső / GUI
+Követelmény: A felület soronként a feloldott konfigurációt adja a végrehajtónak, mentse és állítsa vissza a sorrendet. Indítás, futás, siker, hiba és megszakítás látható állapotként jelenjen meg.
+Elfogadási feltétel: A leállítás megszakítja az aktív munkát. A felület követhető marad, és a napló a megfelelő futáshoz tartozik.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-001
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-002 — Katalóguselemek részletei
+Forráshely: SWRS!A190
+Csoport: Belső / GUI
+Követelmény: Az adathalmaz- és modellforrás-katalógus elemkulcs alapján mutassa a feladatot, annotációt, elrendezést, felosztási szabályt és ellenőrizhető forráshivatkozást.
+Elfogadási feltétel: Elemváltáskor minden részlet az új elemhez tartozik, a forráshivatkozás megnyitható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-002
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-003 — Forrásfutás megtartása a műveleteknél
+Forráshely: SWRS!A198
+Csoport: Belső / GUI
+Követelmény: A Saved runs listában a kijelölés stabil futásazonosítót használjon. Az eredménymegnyitás, összehasonlítás és export ezt adja tovább; az export státusza, hibája és kimeneti helye jelenjen meg.
+Elfogadási feltétel: Listaújratöltés vagy névazonosság nem cseréli fel a forrásfutást. Nem támogatott export indítása konkrét jelzést ad.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-003
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-004 — Összehasonlítási jelentés megnyitása
+Forráshely: SWRS!A206
+Csoport: Belső / GUI
+Követelmény: A Compared runs lista a jelentés azonosítójával nyissa meg a mentett tartalmat. Jelenítse meg a résztvevő futásokat, eltéréseket, metrikákat és a hiányzó összehasonlítási adatokat.
+Elfogadási feltétel: A megnyitott jelentés a kijelölt fájlhoz tartozik, és tartalma nem módosul a megtekintéstől.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-004
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-005 — Tesztindítás előfeltételei
+Forráshely: SWRS!A214
+Csoport: Belső / GUI
+Követelmény: A Test felület ellenőrizze a forráskonfigurációt, checkpointot és tesztfelosztást. Indítás előtt mutassa a befagyasztott beállításokat, utána az állapotot, hibát és új eredményfutást.
+Elfogadási feltétel: Hiányzó előfeltételnél az indítás tiltott és az ok látható. A tesztmérés során a beállítások nem módosíthatók.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-005
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-006 — Predikciós űrlap és maszkmegnyitás
+Forráshely: SWRS!A222
+Csoport: Belső / GUI
+Követelmény: A Prediction felület validálja a forrásfutást, bemenetet és kimeneti helyet, jelenítse meg a tényleges predikciós beállításokat, állapotot és hibát, majd tegye megnyithatóvá a maszkot és kimeneti könyvtárat.
+Elfogadási feltétel: Hiányzó útvonal vagy checkpoint konkrét jelzést ad. Siker után a megfelelő kimenet megnyitható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-006
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-007 — Kiadási információk közös forrása
+Forráshely: SWRS!A230
+Csoport: Belső / GUI
+Követelmény: Az About adatai a futó alkalmazás kiadási metaadataiból származzanak. A szükséges függőségek és használati információk olvashatóan jelenjenek meg.
+Elfogadási feltétel: A felületen látható verzió egyezik a futó alkalmazás verziójával.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-007
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+SWRS-GUI-008 — Konfigurációs értékek és diagnosztika frissítése
+Forráshely: SWRS!A238
+Csoport: Belső / GUI
+Követelmény: A Settings a tényleges konfigurációból jelenítse meg a könyvtárakat, modelllistát és futási limitet, és jelezze a beállítás módosításának helyét. A diagnosztikai művelet adjon futási állapotot és vizsgálatonkénti eredményt.
+Elfogadási feltétel: Konfigurációváltozás után nem marad elavult kijelzett érték. A diagnosztikai hiba oka látható.
+Jóváhagyási állapot: Tervezet
+Magasabb szintű kapcsolatok: SysRS-GUI-008
+Alacsonyabb szintű kapcsolatok: nincs
+Pontosítás/megjegyzés: nincs
+
+
+========================================================================
+06_Szakmai_forrasjegyzek.txt
+========================================================================
+
+ELSŐDLEGES SZAKMAI FORRÁSOK ÉS ELLENŐRZÉSI TERJEDELEM
+Megtekintés/ellenőrzés napja: 2026-12-01.
+
+A forrásazonosítók az átadási csomag belső azonosítói, nem a diplomamunka végleges irodalomjegyzékének sorszámai. A kézirat meglévő irodalomjegyzékét a 08-as fájl megőrzi. Az alábbi lista célzott ellenőrzés, nem a teljes 32 tételes bibliográfia vagy minden állítás teljes auditja. A kivonatok saját rövid összefoglalók; ábrákat és teljes cikkeket nem másolunk át.
+
+S01 — U-Net alapmódszer.
+Ronneberger, O.; Fischer, P.; Brox, T. (2015): U-Net: Convolutional Networks for Biomedical Image Segmentation.
+https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/
+https://arxiv.org/abs/1505.04597
+DOI:10.1007/978-3-319-24574-4_28
+Szerzői intézményi oldal és eredeti publikációs rekord. Az encoder–decoder és skip kapcsolatok szakirodalmi alapja. A helyi két lefelé mintavételezéses hálózatot nem teszi az eredeti architektúra pontos reprodukciójává.
+
+S02 — StarDist.
+Schmidt, U.; Weigert, M.; Broaddus, C.; Myers, G. (2018): Cell Detection with Star-convex Polygons.
+https://arxiv.org/abs/1806.03535
+DOI:10.1007/978-3-030-00934-2_30
+https://github.com/stardist/stardist
+Az eredeti cikk csillagkonvex sokszöges objektumleírást használ a zsúfolt objektumok lokalizálásához. Az eredeti absztrakt fluoreszcens adatokkal végzett vizsgálatot is leír; ezt nem szabad minden H&E-feladatra általános pontossági bizonyítékként alkalmazni. Helyi verziópin az auditban.
+
+S03 — HoVer-Net és CoNSeP.
+Graham, S. és mtsai. (2019): HoVer-Net: Simultaneous Segmentation and Classification of Nuclei in Multi-Tissue Histology Images.
+https://arxiv.org/abs/1812.06499
+https://github.com/vqdang/hover_net
+DOI:10.1016/j.media.2019.101563
+Eredeti módszer és szerzői kódtár. A sejtmagpixelek horizontális/vertikális centrumhoz viszonyított reprezentációja segíti a példányszétválasztást. A helyi segmentation-only integráció és a publikált osztályozási képesség külön kezelendő.
+
+S04 — Cellpose eredeti reprezentációja.
+Stringer, C.; Wang, T.; Michaelos, M.; Pachitariu, M. (2021): Cellpose: a generalist algorithm for cellular segmentation. Nature Methods18,100–106.
+https://www.nature.com/articles/s41592-020-01018-x
+DOI:10.1038/s41592-020-01018-x
+Kiadói forrás. A módszercsalád szakirodalmi alapja, nem a helyileg választott v3.1.1.3 minden megvalósítási részletének dokumentuma. A kiválasztott v3 kódot külön verzió azonosítja: https://github.com/MouseLand/cellpose/tree/v3.1.1.3
+
+S05 — CellViT.
+Hörst, F. és mtsai. (2024): CellViT: Vision Transformers for precise cell segmentation and classification. Medical Image Analysis94,103143.
+https://arxiv.org/abs/2306.15350
+https://pubmed.ncbi.nlm.nih.gov/38507894/
+https://github.com/TIO-IKIM/CellViT
+DOI:10.1016/j.media.2024.103143
+Az arXiv-változat2023-as, a folyóiratcikk2024-es. A cikk transzformer-alapú példányszegmentációt és PanNuke-értékelést mutat. A helyi binary/HV preset nem az összes publikált modellváltozat vagy előtanított encoder vizsgálata. A cikk pontossági számait ne nevezzük helyi eredménynek.
+
+S06 — Hasonló képelemző rendszerek.
+QuPath szerzői dokumentáció, StarDist2D-integráció:
+https://qupath.readthedocs.io/en/stable/docs/deep/stardist.html
+A dokumentáció bővítményen keresztüli nuclei-detekciót, H&E-hez használható modellt, percentilis-normalizálást és pixelskála-beállítást mutat. A leírt képességekkel hasonlítsuk össze a helyi munkafolyamatot; teljes versenytársfunkció-audit nem készült.
+CellProfiler hivatalos oldal:
+https://cellprofiler.org/
+Modulokból álló képelemzési folyamatok, automatikus képfeldolgozás és mérési export szerepel. Ez a rövid összevetés nem zárja ki további bővítmények létezését.
+A kézirat meglévő QuPath publikációja: Bankhead és mtsai.(2017), DOI:10.1038/s41598-017-17204-5. A teljes publikációt ebben a körben nem auditáltuk állításonként.
+
+S07 — PanNuke.
+https://warwick.ac.uk/fac/cross_fac/tia/data/pannuke/
+https://arxiv.org/abs/2003.10778
+Az intézményi forrás három konkrét reprodukciós felosztást sorol fel. A helyi kód jelenleg fold1/train,fold2/eval,fold3/test leképezést alkalmaz. Az adatbázis19szövettípust és öt sejtmagkategóriát tartalmaz; a háttérrel együtt hatcsatornás forrásmaszk nem hat külön pozitív objektumosztályt jelent. Az intézményi oldal kutatási felhasználási feltételeket is közöl; a pontos feltételeket a felhasznált kiadásnál rögzíteni kell.
+
+S08 — Lizard és a források átfedésének kockázata.
+Graham, S. és mtsai.(2021): Lizard: A Large-Scale Dataset for Colonic Nuclear Instance Segmentation and Classification.
+https://openaccess.thecvf.com/content/ICCV2021W/CDPath/html/Graham_Lizard_A_Large-Scale_Dataset_for_Colonic_Nuclear_Instance_Segmentation_and_ICCVW_2021_paper.html
+https://openaccess.thecvf.com/content/ICCV2021W/CDPath/papers/Graham_Lizard_A_Large-Scale_Dataset_for_Colonic_Nuclear_Instance_Segmentation_and_ICCVW_2021_paper.pdf
+Az eredeti publikáció több forrásból, köztük CoNSeP- és PanNuke-képekből történő építkezést ír le. Ez forrásszintű bizonyíték az átfedési kockázatra. Az adott helyi train/test minták tényleges egyezését külön kell vizsgálni; azt a forrásolvasás nem bizonyította.
+
+S09 — NuInsSeg.
+Mahbod, A. és mtsai.(2024): NuInsSeg: A fully annotated dataset for nuclei instance segmentation in H&E-stained histological images.
+https://www.nature.com/articles/s41597-024-03117-2
+DOI:10.1038/s41597-024-03117-2
+A kiadói rekord és keresőben elérhető kivonat ellenőrzött; a közvetlen újranyitást a kiadó hozzáférési átirányítása akadályozta. A teljes cikk minden adatát nem auditáltuk. A helyi parser működését külön a kódvizsgálat támasztja alá.
+
+S10 — MoNuSAC és MoNuSeg.
+MoNuSAC meglévő bibliográfiai alap: Verma és mtsai.(2021), DOI:10.1109/TMI.2021.3085712.
+MoNuSeg meglévő alap: Kumar és mtsai.(2017), DOI:10.1109/TMI.2017.2677499.
+Az adatoldalak https://monusac-2020.grand-challenge.org/Data/ és https://monuseg.grand-challenge.org/Data/ közvetlen lekérése ebben a körben403-at adott. Ezekhez itt nem állítunk új, teljes adat- vagy licencellenőrzést. A dolgozatban számszerű adatleltárhoz a megfelelő publikáció és tényleges kiadás ellenőrzése szükséges. A helyi formátumkezelés a kódból vizsgált.
+
+S11 — CPM17 és kihíváskörnyezet.
+Vu, Q. D. és mtsai.(2019): Methods for Segmentation and Classification of Digital Microscopy Tissue Images.
+https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2019.00053/full
+DOI:10.3389/fbioe.2019.00053
+Kiadói forrás és publikációazonosító ellenőrzött. A helyi CPM17-kiadás konkrét képszámát és native train/test listáját a tényleges adatokból kell rögzíteni, nem hasonló nevű challenge-ek adataiból következtetni.
+
+S12 — PyTorch ismételhetőség.
+https://docs.pytorch.org/docs/2.11/notes/randomness.html
+A gyűjtéskori PyTorch2.11 verzió dokumentációja. A randomseed és a determinisztikus beállítások szerepe, valamint a verziók/platformok közötti teljes reprodukálhatóság korlátai. A helyi konkrét beállításokat a reproducibility.py kódja igazolja.
+
+S13 — ONNX-export és végrehajtás.
+https://docs.pytorch.org/docs/2.11/onnx.html
+https://onnxruntime.ai/docs/get-started/with-python.html
+Hivatalos framework/runtime dokumentáció. A gráfexport és a runtime végrehajtás alapja. A projekt fix batch1, fix inputméret, metadata és numerikus ellenőrzési döntései a helyi exportáló kódból származnak. A Python példák nem bizonyítják a partner választott providerén való helyességet.
+
+S14 — Qt for Python.
+https://doc.qt.io/qtforpython-6/
+Hivatalos Qt/PySide dokumentáció a Python/Qt és QML használatának technológiai alapjához. A konkrét GUI-szerkezetet és háttérfolyamat-vezérlést a helyi kód írja le.
+
+S15 — Kari útmutató.
+A felhasználó által átadott NIK_SZD_DM_TAJ_20252601_2025.pdf teljes szövegét kiolvastuk; a lényeges formai/táblázatos oldalak vizuális ellenőrzést is kaptak. A forrásváltozat2025/2026/1-től jelölt. A csomagban változatlan PDF és teljes szövegkivonat is van. A forrásban szereplő adminisztrációs eljárásokat a dolgozat szerkesztésére szóló felhasználói kéréstől külön kezeljük.
+
+MEGMARADT SZAKIRODALMI FELADATOK
+Az eredeti kézirat biológiai/H&E-háttérhivatkozásait, a metrikák eredeti definíciós forrásait, az ábrák eredetét és felhasználási feltételeit, valamint az összes bibliográfiai mezőt a végleges dolgozat előtt ellenőrizni kell. Az új forráslistában nincs minden ilyen állításra kiterjedő garancia. A hivatkozásokat a végleges szöveg adott állításához rendeljük, ne egy fejezet végére halmozzuk őket. Az online megtekintés dátuma csak a ténylegesen ellenőrzött forrásokhoz2026-12-01; a sikertelen lekérést ne nevezd sikeres megtekintésnek.
+
+
+========================================================================
+07_Dec11_megfeleltetes_es_nyitott_dontesek.txt
+========================================================================
+
+DECEMBER 11-I MEGFELELTETÉS ÉS NYITOTT DÖNTÉSEK
+
+A felhasználó teljes, jelenleg megalapozható diplomamunkát kér. Az alábbi ellenőrzés a mérföldkő követelményeinek kimaradását akadályozza meg; nem korlátozza az elkészülő megvalósítási fejezet vagy további igazolt tartalom terjedelmét.
+
+MIL-01 — Elméleti háttér és tudományos szakirodalom feldolgozása.
+Dolgozati bizonyíték: érthető H&E/nuclei háttér; semantic/instance/type feladat; a választott modellek elve és korlátja; állításhoz kötött források.
+Alapanyag: jelenlegi2.fejezet, 02-es háttérA/E, 06-os forrásjegyzék.
+Még szükséges: ismétlések kiszűrése; ábraeredet és a teljes bibliográfia végső ellenőrzése; eredeti módszer és helyi változat pontos elválasztása.
+
+MIL-02 — Létező módszerek és hasonló megoldások elemzése, összehasonlítása.
+Bizonyíték: összehasonlító érvelés és táblázat a modellek reprezentációjáról, tanításáról, rekonstrukciójáról, erőforrás-/integrációs kompromisszumáról; külön hasonló rendszerek, például QuPath és CellProfiler vizsgált szerepe.
+Alapanyag: 02E/J/K és elsődleges források.
+Még szükséges: ne puszta modellsorolás legyen; ismeretlen vagy nem mért cella jelölése; a publikált pontossági számok összehasonlíthatósági feltételei.
+
+MIL-03 — Pontos célkitűzés.
+Bizonyíték: konkrét feladat, célfelhasználók/munkafolyamatok, bemenet és kimenet, PathoVR-felelősségi határ, vállalt és opcionális képességek.
+Alapanyag: teljes követelménykivonat, 02A/B/H.
+Még szükséges: végső kísérleti kör és partneri interfész nyitott kérdéseinek pontos rögzítése. A bizonytalan célt ne fedd el általános megfogalmazással.
+
+MIL-04 — Tervvázlat és specifikáció.
+Bizonyíték: azonosított követelmények; ellenőrizhető elfogadási feltételek; rendszer- és adatszerződések; architektúra és folyamatábrák.
+Alapanyag:03-as74rekordos kivonat;02B/C/D/H; kódbizonyítékok.
+Még szükséges: a követelmény jóváhagyási állapota és megvalósítási állapota maradjon külön; az elavult GUI- és belső szöveghivatkozások jelölése; fő interfészek a törzsszövegben is.
+
+MIL-05 — Eszközök, módszerek, megoldások kiválasztása indoklással.
+Bizonyíték: döntésenként igény → mérlegelt lehetőségek → választás → indok → korlát. A tényleges Python/PyTorch/Qt/QML/JSON/CSV/ONNX választások és a közös modellsaját feldolgozási szerződés magyarázata.
+Alapanyag:02E/J/K; aktuális konfigurációk és források.
+Még szükséges: a korábban nem dokumentált döntést utólagos mérnöki indoklásként lehet kifejteni, de nem kitalált történeti összehasonlító mérésként.
+
+MIL-06 — Tesztelés és tesztelhetőség terve.
+Bizonyíték: szoftveregység-, integrációs/GUI-, export/célkörnyezeti ellenőrzés; referenciaalapú modellmérés; input/expected/acceptance/evidence; követelménykapcsolat; coverage-kör.
+Alapanyag:02L16javasolt teszteset; teljes QA-követelmények; tests/*.py leltár.
+Még szükséges: követelményenkénti végső megfeleltetés, toleranciák, környezet és a hiányzó ellenőrzések vállalható menete. A tervezett teszt nem sikeres tesztjelentés.
+
+MIL-07 — A későbbi implementálás, tesztelés és kiértékelés menete.
+Bizonyíték: függőségekkel, eredménytermékekkel és lezárási pontokkal megadott munkamenet. Már kész funkció ne maradjon tervként; hátralévő tudományos döntés ne maradjon névtelen.
+Javasolt fázisok: protokoll és interfész lezárása → adatok/átfedések auditja → hiányzó integrációk/céltámogatás → célzott teszt és coverage → pilot/hardverkeret → befagyasztott kísérletsorozat → végső teszt → eredményelemzés → kiválasztott export és célkörnyezeti próba → végleges szöveg/PDF.
+Konkrét számítási órákat, vállalt naptári határidőket és partneri feladatkiosztást ne találj ki.
+
+MIL-08 — Kari forma és beszámolócsomag.
+Bizonyíték:01-es utasítás formai része szerinti Word-stílusok, margók, oldalszámozás, előlapok, forrásjelölés, képaláírások; konzulensi napló és prezentáció ellenőrzési listája.
+Még szükséges: a végső DOCX és exportált PDF vizuális ellenőrzése. A kari tájékoztató végleges dolgozatra vonatkozó60/80oldalas kerete és a mostani20–30oldalas mérföldkő nem ugyanaz a követelmény.
+
+JELENLEG NYITOTT VAGY PONTOSÍTANDÓ DÖNTÉSEK
+
+O01 — Végső összehasonlítás köre: a6támogatott modellből melyik lesz a kötelező közös mérés része? A régi terv mind6-ot céloz, az aktív CRS minimum2jelöltet ír. A különbséget jelezni kell, nem automatikusan leszűkíteni.
+O02 — Hivatalos előtanított referencia: a követelmény legalább egy azonosítható hivatalos előtanított jelöltet vár; melyik checkpoint és hozzá tartozó natív inputadapter/kimenet lesz az?
+O03 — Benchmarkadatok: mely adathalmaz(ok) fő összehasonlításra, melyek külső tesztre, melyek csak betöltési támogatásra? Mik a kiadások, MPP-k és csoportazonosítók?
+O04 — Forrásátfedés: Lizard/CoNSeP/PanNuke és az előtanítás adatai közötti ismert/ismeretlen közös képek kezelése. A distinct datasetnév nem bizonyít függetlenséget.
+O05 — Üres referenciaminták: a jelenlegi cache-szűrés fennmarad-e minden szerepnél? Ha igen, milyen külön mérés vizsgálja a háttérképes hamis pozitívakat?
+O06 — Mérési egység: a fő eredmények csempeszintűek vagy összeillesztett képszintűek? Mi az aggregálás és a statisztikai csoportegység?
+O07 — Költségkeret és ismétlések: epoch vagy optimizálási lépésszám; batch; előtanítás; seedlista; memóriahatár. Minden modell ugyanannyi epochja nem automatikusan azonos költség.
+O08 — Checkpointszabály: jelenleg végső epoch. Marad ez előre rögzített költségkerettel, vagy külön validációs checkpointválasztás készül? Az utóbbi nem meglévő funkció.
+O09 — Fő kiválasztási metrika és küszöbkeret: jelenleg meanDice szerinti probability threshold. A végleges instance-feladatnál szükséges-e ettől eltérő vagy többparaméteres, kizárólag validációs kiválasztás?
+O10 — Osztály- és objektumkör: csak nuclei-instance a kötelező feladat, vagy typednuclei/mirigy is? A partner2osztályos maszkja nem tanítási bizonyíték egy saját glandmodellre.
+O11 — PathoVR input/output: TIFF/PNG pontos bitmélység, indexséma, countmetaadat, széli objektum, JPEG, alpha/csatorna/pixelskála.
+O12 — Fogadó környezet: ki végzi a pre/postprocesszálást, milyen provider/runtimeverzió fut, ki fér hozzá a célkörnyezeti próbához?
+O13 — Toleranciák: nyers tensorhibák rtol/atol végső értékei, végső maszkegyezési szabály, reális pontosság/idő/memória elfogadási határok. Az1e-3 exportalapérték nem partneri jóváhagyás.
+O14 — Tesztlefedettség: saját funkcionális kód mérési köre, függvény/sor/ág100%külön értelmezése, kizárások és eszközök; a cél még nem igazolt teljesítés.
+O15 — A kihagyandó külön felépítés-alfejezet és a kari bevezetési elvárás kezelése; absztrakt és záró bilingual összefoglaló külön szerepe.
+O16 — Az Exportedruns új nézet követelményének felvétele; régi, szövegbe írt követelményhivatkozások ellenőrzése. A kapcsolati oszlopok célazonosítói érvényesek voltak, ez nem jelenti minden szabad szöveges ID helyességét.
+O17 — Szakirodalom és ábrák teljes végső ellenőrzése; engedélyek; helyes forrás- és szoftver/súly-verziók; a kiválasztott hivatalos modell használati feltételei.
+
+LEADÁS ELŐTTI SZERZŐI ELLENŐRZÉS
+Minden MIL-ponthoz konkrét fejezet és megfelelő tartalom tartozik-e? Minden kész funkció igazolható kódforráshoz köthető-e? Minden eredménynek van-e tényleges futás- és protokollhivatkozása? Van-e kitalált vagy átnevezett követelmény? A még nyitott döntést nyitottként mutatjuk-e? A formázás a megadott útmutató szerint ellenőrzött-e? A konzulensi aláírás és a beszámoló adminisztrációja valóban megtörtént-e? A prezentáció az elkészült dokumentummal egyezik-e?
+

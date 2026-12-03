@@ -161,7 +161,8 @@ class RunListModel(QAbstractListModel):
         self.refresh()
         if errors:
             self._set_operation_message(
-                f"Deleted {deleted} run(s); {len(errors)} could not be deleted."
+                f"Deleted {deleted} run(s); {len(errors)} could not be deleted.\n"
+                + "\n".join(errors)
             )
         else:
             self._set_operation_message(f"Deleted {deleted} run(s).")

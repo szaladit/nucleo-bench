@@ -1,0 +1,101 @@
+﻿NUCLEOBENCH HÁTTÉRÁTADÁS — 2/7 RÉSZ
+
+B6. Fő adatobjektumok: RawPredictionArtifact: nyers, modellsaját kimeneti tömbök és metaadat; DecodedPredictionArtifact: közös probability_map, opcionális distance_map, star_distances, hover_map, flow_map, nuclei_type_map; SegmentationArtifact: semantic_mask, opcionális instance_mask és metaadat; PredictionRecord: az értékeléshez összerendelt predikció és referencia. A végső SegmentationArtifact nem rendelkezik külön nevesített típustérképmezővel és két külön nevesített szemantikus maszknézettel. Típuskimenet a köztes reprezentációban és vizuális exportban már lehet, ettől még nem kész a teljes osztálytudatos értékelési szerződés.
+
+B7. A modellregiszter ModelDefinition rekordjai a konstruktor útját, képességeket, dekódoló-, target- és loss-azonosítókat, GUI-paramétereket és konstruktorparamétereket rögzítik. A tanítási veszteségek tényleges kiválasztása a trainer.py modellkimeneti ágaihoz is kötött. A regiszter ezért nem jelenti azt, hogy tetszőleges idegen modell kódmódosítás nélkül bővítményként csatlakozik.
+
+Források: models/model_factory.py; pipeline/contracts.py; pipeline/runner.py; usecases/*.py; gui/qml/components/Sidebar.qml; gui/backend/queue_controller.py; gui/main.py.
+
+C. ADATKEZELÉS ÉS ELŐFELDOLGOZÁS
+
+C1. A hét támogatott forrásadathalmaz: CoNSeP, CPM17, PanNuke, MoNuSAC, MoNuSeg, Lizard és NuInsSeg. Az all_dataset ezek megfelelő szerepű részeit fogja össze, nem új, önállóan annotált adatbázis. A NuCLS jelenleg szakirodalmi példa, nem regisztrált kötelező adatbetöltő.
+
+C2. CoNSeP: PNG képek és MAT inst_map; vastagbélből származó képi tartomány. CPM17: natív train/test mappák, PNG és MAT példányannotáció. MoNuSeg: TIFF és XML poligonok. MoNuSAC: képek és XML poligonok, csoportazonosító a szülőmappából. Lizard: képek és MAT példánymaszkok, vastagbél. NuInsSeg: szöveti mappákba rendezett képek és címkézett maszkok. A parser támogatás nem igazolja, hogy minden helyi adathalmaz teljes, hibátlan vagy minden annotációtípusa felhasznált.
+
+C3. PanNuke: memóriatérképezett NPY tömbök; a parser 256×256×3 képet és 256×256×6 maszkot vár. Az első öt csatorna az objektumosztályokhoz tartozó példánytérkép. A parser ezekből új, ütközésmentes pozitív példányazonosítókat és 1–5 típuskódot épít, a háttér 0. A types.npy mintaszintű szövettípus a rétegzéshez rendelkezésre áll, de a jelenlegi tanítási batch nem viszi át a CellViT szövettípusfejének felügyeletéhez. Nem helyes azt írni, hogy a PanNuke típustérképei teljesen hiányoznak: a sejtmag-típusmaszkok már megmaradnak.
+
+C4. Az official stratégia CoNSeP és CPM17 esetén megtartja a natív teszthalmazt; az eredeti train anyagot tanításra és validációra osztja. A fejlesztési arány a konfigurált 0,70/0,15 arány normalizált megfelelője, körülbelül 82,35/17,65 a natív tanítóanyagon, nem automatikus 70/15/15 az egész adathalmazon. PanNuke esetén fold1=train, fold2=eval, fold3=test. A PanNuke forrásoldala több reprodukciós felosztást ír le; a projekt jelenlegi egy leképezése nem a teljes többfelosztásos protokoll.
+
+C5. A generated stratégia az adott forrás natív szerepeit összevonja és csoportok szerint névlegesen 70/15/15 arányban felosztja, 42-es kezdőértékkel. Használható natív szerepek hiányában az official útvonal is e mechanizmusra támaszkodik. A csoportok egyben tartása miatt a tényleges képszámarány eltérhet. A csoport és rétegzés az adathalmazhoz tartozó metaadatból származik.
+
+C6. A tényleges csoportazonosítás erőssége korlátozott: CoNSeP, CPM17, MoNuSeg, Lizard, PanNuke és NuInsSeg parsernél jellemzően a forrásmintát/képet azonosítja; a MoNuSAC szülőmappát használ. Ez nem igazolja minden esetben a betegszintű függetlenséget. A beteg/tárgylemez függetlenséghez valódi megfelelő metaadat szükséges. A csempék csak az eredeti minták szerepkiosztása után készüljenek.
+
+C7. Külön módszertani kockázat: a Lizard publikációja CoNSeP- és PanNuke-forrásképek felhasználását is leírja. A projekt CombinedDataset útvonala külön forrásnevekkel egyesít; azonos szövetrészlet más adatbázisnéven való előfordulását önmagában nem deríti fel. A források közötti adatátfedést a többadathalmazos tanítás és a külső generalizáció állítása előtt ellenőrizni kell. Itt átfedési kockázatot állapítunk meg, nem a helyi konkrét train/test képpárok bizonyított azonosságát.
+
+C8. Az előfeldolgozás azonos geometriai tükrözést/forgatást alkalmaz a képre, bináris, példány- és típustérképre. Választható fix offline változatok: original, hflip, vflip, rot90, rot270. Az augmentáció csak a train szerepre alkalmazható. Ez nem véletlen online színaugmentáció és nem jelent implementált Macenko-normalizálást. A jelenlegi felhasználói alapbeállításban az augmentáció ki van kapcsolva.
+
+C9. A mentett standard képek uint8 PNG-k; a szemantikus maszkot 0/255 formában írja, a példánymaszkot uint16-ként, a típustérképet uint8-ként. A kód a túl nagy pozitív címkét mentéskor ellenőrzi. Ez a belső cache szerződése, nem automatikusan a külső TIFF/PNG átadási séma jóváhagyása.
+
+C10. Fontos kódbeli szelekció: a preprocess_dataset a mentés után eltávolítja azokat a mintákat, amelyek referenciamaszkja teljesen üres. A függvény ezt szereptől függetlenül végzi; a cache-be kerülő validációs/tesztmintákból is kikerülhetnek üres referenciájú kivágások. Így a cache-alapú mérés nem értékeli automatikusan a teljesen háttérből álló kivágásokon jelentkező hamis pozitív viselkedést. A dolgozatban rögzíteni kell a szűrést, a végleges protokollban pedig dönteni a szerepenkénti szabályról és az üres minták külön ellenőrzéséről. A kódot e háttérgyűjtés nem változtatta meg.
+
+C11. A cache leíró állományának azonosítója az adatforrást, szerepet, felosztást, seedet, mintalistát, csempézést, augmentációt és forrásfájl-metaadatokat kapcsolja össze. A forrásleltár elérési utat, méretet és módosítási időt használ; ez nem minden forráskép tartalmának teljes kriptográfiai hash-ellenőrzése. A futások dataset_manifests.json pillanatképet tárolnak. A cache megosztott, nem minden futás saját képmásolata.
+
+C12. A belső alap inputadapter minden támogatott képet float32-re alakít, 255-tel oszt és HWC-ből CHW elrendezésre vált. A modellcsaládonként teljesen natív normalizálás nem általánosan kész. Különösen a Cellpose percentilis-normalizálása és csatornaválasztása, illetve a CellViT eredeti normalizálása referenciahűségi eltérésként marad. Az egységes pixelméret nem jelent azonos mikrométer/pixel értéket; az MPP-t leltározni kell.
+
+Források: datasets/dataset_loader.py; datasets/dataset_splitter.py; datasets/dataset_parsers/*.py; pipeline/preprocessing/main.py; pipeline/preprocessing/preprocess_dataset.py; models/input_adapter.py; utils/dataset_manifest.py; S07–S11 források.
+
+D. CSEMPÉZÉS ÉS A TÉRBELI GEOMETRIA
+
+D1. Két regisztrált stratégia van: overlap_average és center_valid. A csempeméret, lépésköz, kimeneti méret és padding együtt alkotják a geometriát. Az inference a nyers/köztes folytonos kimenetek összeállítására támaszkodik, majd az összerakott eredményből rekonstruálhat objektumokat. Ne írd le úgy, hogy már címkézett csempék objektumazonosítóit minden esetben egy kész globális egyesítő algoritmus fésüli össze.
+
+D2. Az overlap_average teljes csempekimeneteket átlagol. A tile_output_size a tile_size értékével egyezzen. A center_valid egy nagyobb bemenet kisebb érvényes középrégióját illeszti. A méretkülönbség nemnegatív páros szám, a stride nem lehet nagyobb az érvényes kimenetnél. HoVer-Net fast: 256→164; original: 270→80. A center_valid peremkiegészítése és végső visszavágása az eredeti képméretet támogatja.
+
+D3. A center_valid a margóval és lépésrácshoz igazított hátsó paddinggel dolgozik. Reflect padding egypixeles képdimenziónál edge-re válthat. A tile output váratlan alakját ellenőrzi. Ezek konkrétan bemutatható, tesztelhető geometriai döntések.
+
+D4. Az általános overlap_average tervépítőben a stride és a tile_size pozitivitásán túl nem látható ugyanaz a stride≤output_size ellenőrzés, mint center_valid esetén. A követelményben előírt általános hézagmentességet ezért ne állítsd minden geometriára bizonyítottnak. A végső teszttervben szerepeljen túl nagy stride és lefedetlen pixel ellenőrzése.
+
+D5. A patchalapú kiértékelés és a teljes képre összeillesztett predikció külön útvonal. A predikciós stitching megléte nem minősíti át a korábbi betöltött patchenként átlagolt metrikákat képszintűvé. HoVer-Netnél az értékelt referenciaterületet a natív kimenethez kell középre vágni.
+
+Források: pipeline/tiling.py; pipeline/inference/image.py; pipeline/inference/runner.py; pipeline/preprocessing/tiling.py; pipeline/evaluation/scoring.py.
+
+E. A HAT MODELL MEGVALÓSÍTÁSI SZERZŐDÉSE
+
+E0. A modellek családja és a konkrét kísérleti konfiguráció eltérő fogalom. A konstrukció, tanítási költség, előtanítás, inputadapter és dekódolás megváltoztatása módosíthatja az eredményt. A preset verziózott kiindulás, nem önmagában mért eredmény. A két belső viszonyítási alap internal_baseline, a négy referenciaillesztett változat reference_aligned. A native_reproduction besoroláshoz külön teljes körű összevetés szükséges.
+
+E1. U-Net, belső viszonyítási alap.
+A helyi háló két maxpool csökkentést tartalmazó, 64/128/256 csatornás kódolót és két visszafelskálázási szintet használ. A DoubleConv blokkok Conv–BatchNorm–ReLU párokat tartalmaznak. A skip kapcsolatok finom térbeli információt adnak a dekódolónak. Egy kimeneti csatorna a sejtmag-előtér logitja; sigmoid és küszöb ad bináris maszkot. Tanítási veszteség BCEWithLogitsLoss + soft Dice loss. Az egyszerű példánymaszk összefüggőkomponens-elemzéssel készül, kis objektumok szűrésével. A háló nem az eredeti 2015-ös U-Net minden részletében azonos reprodukció; a közös rendszer egyszerű saját referenciája.
+
+E2. DistanceMap U-Net, belső viszonyítási alap.
+Ugyanaz a fő kódoló–dekódoló váz, két kimeneti fejjel: nuclei_logits és distance_logits. A cél-távolságtérkép minden referenciapéldányra külön számított euklideszi belső távolság, az adott objektum maximumával normalizálva. A teljes veszteség a szemantikus BCE+Dice és a sigmoidált távolságág MSE-jének súlyozott összege. Az alap distance_loss_weight=1,0. A példányképzés a küszöbölt előtéren és tanult távolságon alapuló markerekből OpenCV watershedet használ. Marker hiányában összefüggő komponensekre eshet vissza. Ez különbözik a csak bináris maszkból számított távolságtranszformációs watersheddől.
+
+E3. StarDist, referenciaillesztett PyTorch-változat.
+Reprezentáció: objektumvalószínűség és több rögzített irányú sugártávolság; a jelöltekből csillagkonvex sokszögek rekonstruálhatók. Cél: példányonként normalizált távolság-alapú objektumvalószínűség és sugárhatár. Veszteség: valószínűségi BCE; foregroundra maszkolt sugár-MAE; kis háttérregularizáció. A dekódolás után a jelöltek NMS-szűrésen és raszterizáláson mennek át; a szemantikus maszk a végső példánymaszk pozitív pixeleiből készül.
+A jelenlegi v2 preset: 32 sugár; alapcsatorna 32; mélység 3; valószínűségi/sugárveszteség súlya 1,0/0,2; háttérregularizáció 1e-4; NMS 0,4; peremkizárás 2; legfeljebb 4096 jelölt; 400 epoch; batch 4; 100 batch/epoch; tanítási seed 42; Adam learning rate 3e-4. Ez 40 000 optimalizálási lépés költségkerete. A korábbi v1 teljes adathalmaz-bejárást használt, ezért azonos epochszám nem jelent azonos költséget.
+Az upstream TensorFlow/Keras; a helyi port PyTorch. A fix előfeldolgozott csempékből történő mintavétel nem az eredeti online crop/foreground mintavétel reprodukciója. A jelöltlimit és az egységes normalizálás is dokumentálandó. Upstream commit: e80c6de700693bc228ed3c9ba1dc19c3785667ee.
+
+E4. HoVer-Net, referenciaillesztett NP/HV-változat.
+Háló: preactivation ResNet50-jellegű kódoló; kétosztályos nuclear-pixel ág és kétcsatornás HV ág. Az objektumon belüli horizontális/vertikális eltérések a szomszédos magok elválasztását támogatják. A helyi integráció szegmentációs ágai nem jelentik az eredeti opcionális típuság teljes támogatását. Tanítás: NP cross entropy + Dice; HV MSE + a gradienshibára fókuszáló MSGE. Rekonstrukció: Sobel-alapú határválasz, marker és watershed. A geometria fast 256→164, original 270→80.
+A CoNSeP preset original módú: input 270, output 80, stride 80, reflect padding, center_valid; 100 epoch; batch 4; learning rate1e-4; 50 epoch encoder freeze; loss-súlyok 1/1/1/1; target-minsize 30; marker 0,4; minsize 10. Az encoder fagyasztásának lehetősége nem a teljes upstream kétszakaszos tanítás és scheduler igazolása.
+Nyitott: hivatalos checkpoint végponttól végpontig tartó ellenőrzése; eredeti augmentáció; checkpointkiválasztás; OpenCV/scikit-image rekonstrukciós eltérés; teljesképes metrikaegyezés. Upstream commit 67e2ce5e3f1a64a2ece77ad1c24233653a9e0901. Korábbi jegyzetben álló random-súlyos forward-egyezés nem helyettesíti a hivatalos modell pontossági reprodukcióját.
+
+E5. Cellpose v3, referenciaillesztett klasszikus CPnet.
+Megőrzött jelleg: residual kódoló–dekódoló, stílusvektor, Y/X flow és sejtvalószínűségi logit. A target példányonkénti diffúziós áramlási mező. A flow regresszió az ötszörösre skálázott célmezőhöz mért MSE, alap súlya0,5; a probability BCE súlya1,0. Az Euler-integrációt és konvergencia-alapú csoportosítást méretszűrés és flow-konzisztenciafeltétel egészíti ki.
+A preset3 RGB-csatorna; alapcsatorna32; stílusvektor bekapcsolva; mean_diameter 30; flowthreshold 0,4; dynamics 200 lépés; minsize 15; maxsizefraction 0,4; 100 epoch; batch 8; lr 1e-3; tile 256/stride 224/output 256. A konfigurált átmérőadat önmagában nem igazolja az eredeti teljes diameter-rescaling munkafolyamatot.
+Hivatalos CPnet súlyok gyakran két kiválasztott inputcsatornát várnak; a helyi RGB3 preset nem automatikusan kompatibilis velük. Csatornaadapter, percentilis-normalizálás, átméretezés, célmező- és dynamics-paritás, natív augmentáció/scheduler ellenőrzése szükséges. A v3.1.1.3 változat commitja e6eec1537501436c48a2c75d23f2aa61f8d715fd. Ez nem Cellpose v4/CP-SAM.
+
+E6. CellViT-256, referenciaillesztett binary/HV-változat.
+A preset ViT inputpatch 16, embedding 384, depth 12, 6 attentionhead; négy transzformer-skip és közös dekódoló. Binary, HV, nuclei-type és tissue outputfejek vannak. A közös profil két nuclei osztályt és egy placeholder tissue kategóriát használ. A binary CE/Dice alap súlya1/1, HV MSE/MSGE2,5/8; type CE/Dice0/0. A tissue fejhez a jelenlegi batchútvonal nem biztosít felügyeletet. Típuságat csak megfelelő típustérképekkel, osztályszámmal és bekapcsolt loss-súlyokkal lehet tanítani.
+A preset130 epoch, batch 1, lr 3e-4, AdamW beta0,85/0,95, weightdecay 1e-4, encoderfreeze 25 epoch, tile 256/stride 224/output 256, HV-watershed. Hivatalos checkpoint, eredeti normalizálás, weighted sampling, augmentáció, exponential scheduler és teljesképes postprocessing-paritás még ellenőrizendő. Upstream commit 05097e18e3d194a65121042f631b5753069f5ee3.
+A preset referencia-megjegyzése még azt írja, hogy a nuclei-type címkék hiányoznak; a jelenlegi parser és preprocessing alapján ez részben elavult. A helyes leírás: PanNuke nuclei-type maszkok megmaradnak, tissue-batchfelügyelet nincs; a közös preset típusköltsége ki van kapcsolva. A CellViT++ külön módszerváltozat, nem szabad a helyi CellViT-256 tulajdonságait vele összekeverni.
+
+E7. Közös korlát: az instance-aware postprocesszorok a szemantikus maszkot is rekonstruált objektumokból képezik. Az include_instances=False náluk a visszaadott példánymaszkot elhagyhatja, de a rekonstrukció számítását nem feltétlenül. Külön gyors szemantikus útvonalat csak külön implementáció és mérés után lehet állítani.
+
+Források: models/*.py; pipeline/training/trainer.py és *_targets.py; pipeline/decoding/*.py; pipeline/postprocessing/*.py; config/benchmark_presets/*.json; docs/research/*_notes.md. A presetek teljes változatlan tartalma az audit JSON-ban szerepel.
+
+F. TANÍTÁS, ISMÉTELHETŐSÉG ÉS CHECKPOINT
+
+F1. A train_steps_per_epoch=0 egy teljes kevert adathalmaz-bejárást jelent, az utolsó részleges batch megtartásával. Pozitív érték pontosan annyi teljes batchet ír elő. Az EpochBatchSampler epochonként a training_seed+epoch alapján új véletlen permutációt vesz; ha elfogy az adathalmaz, új permutációval folytat. Ez kis adathalmazon ismételt mintavételt jelenthet ugyanazon epochban. Az epoch ezért csak a mintaszabállyal együtt értelmezhető.
+
+F2. A training_seed az adatfelosztási seedtől külön kezelt, jelenleg alap42. Python random, NumPy, PyTorch CPU/CUDA állapotok beállítása megtörténik; a cuDNN benchmark kikapcsolt, determinisztikus mód bekapcsolt, strict deterministic algorithms bekapcsolt. A CUBLAS_WORKSPACE_CONFIG :4096:8 alapértékkel szerepel. A memória-előpróba után a véletlen állapotokat és loadergenerátort visszaállítja, hogy a próbamodell ne változtassa meg a valódi tanítás sorozatát. Támogatás nélküli determinisztikus művelet hiba lehet. Azonos seed nem garantál bitszintű egyezést külön hardver/szoftver környezetben.
+
+F3. CUDA memória-előpróba ideiglenes modellen egy teljes forward–loss–backward–optimizer lépést próbál. A cél az elégtelen memória korai jelzése, nem minden későbbi memóriahiba kizárása. A tényleges trainloader modellsaját instance/type célokat ad. A CellViT AdamW-t, a többi közös útvonal Adamot használ.
+
+F4. A TrainingService a beállított epochciklus végén checkpointot ment. A trainer checkpoint model_state, optimizer_state és epoch mezőket tárol. A modell konstrukciójához szükséges konfiguráció a futás config.json fájljában van, nem minden konstrukciós adat magában a checkpointban. Az optimizerállapot tárolása nem bizonyít teljes, felhasználó által indítható resume munkafolyamatot.
+
+F5. A training_environment.json menti a tényleges mintaszámot, batchszámot, mintavételi módot, seedet, környezeti verziókat, eszközt és determinisztikus beállításokat. Ez új képesség; a régi futásokat nem egészíti ki visszamenőleg. A végleges összevetéshez a költségkeretet, inicializálást, checkpointszabályt és kiválasztási metrikát előre rögzíteni kell.
+
+Források: pipeline/training/settings.py; reproducibility.py; main.py; trainer.py; preflight.py; pipeline/runner.py.
+
+G. KIÉRTÉKELÉS ÉS METRIKÁK
+
+A háttérátadás a következő résszel folytatódik.

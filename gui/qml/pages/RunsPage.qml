@@ -337,6 +337,8 @@ Item {
             text: runModel.operationMessage
             color: Theme.textSecondary
             font.pixelSize: 10
+            wrapMode: Text.WrapAnywhere
+            textFormat: Text.PlainText
         }
 
         Text {

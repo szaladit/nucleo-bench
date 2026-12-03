@@ -1,0 +1,157 @@
+﻿NUCLEOBENCH HÁTTÉRÁTADÁS — 7/7 RÉSZ
+
+S02 — StarDist.
+Schmidt, U.; Weigert, M.; Broaddus, C.; Myers, G. (2018): Cell Detection with Star-convex Polygons.
+https://arxiv.org/abs/1806.03535
+DOI:10.1007/978-3-030-00934-2_30
+https://github.com/stardist/stardist
+Az eredeti cikk csillagkonvex sokszöges objektumleírást használ a zsúfolt objektumok lokalizálásához. Az eredeti absztrakt fluoreszcens adatokkal végzett vizsgálatot is leír; ezt nem szabad minden H&E-feladatra általános pontossági bizonyítékként alkalmazni. Helyi verziópin az auditban.
+
+S03 — HoVer-Net és CoNSeP.
+Graham, S. és mtsai. (2019): HoVer-Net: Simultaneous Segmentation and Classification of Nuclei in Multi-Tissue Histology Images.
+https://arxiv.org/abs/1812.06499
+https://github.com/vqdang/hover_net
+DOI:10.1016/j.media.2019.101563
+Eredeti módszer és szerzői kódtár. A sejtmagpixelek horizontális/vertikális centrumhoz viszonyított reprezentációja segíti a példányszétválasztást. A helyi segmentation-only integráció és a publikált osztályozási képesség külön kezelendő.
+
+S04 — Cellpose eredeti reprezentációja.
+Stringer, C.; Wang, T.; Michaelos, M.; Pachitariu, M. (2021): Cellpose: a generalist algorithm for cellular segmentation. Nature Methods18,100–106.
+https://www.nature.com/articles/s41592-020-01018-x
+DOI:10.1038/s41592-020-01018-x
+Kiadói forrás. A módszercsalád szakirodalmi alapja, nem a helyileg választott v3.1.1.3 minden megvalósítási részletének dokumentuma. A kiválasztott v3 kódot külön verzió azonosítja: https://github.com/MouseLand/cellpose/tree/v3.1.1.3
+
+S05 — CellViT.
+Hörst, F. és mtsai. (2024): CellViT: Vision Transformers for precise cell segmentation and classification. Medical Image Analysis94,103143.
+https://arxiv.org/abs/2306.15350
+https://pubmed.ncbi.nlm.nih.gov/38507894/
+https://github.com/TIO-IKIM/CellViT
+DOI:10.1016/j.media.2024.103143
+Az arXiv-változat2023-as, a folyóiratcikk2024-es. A cikk transzformer-alapú példányszegmentációt és PanNuke-értékelést mutat. A helyi binary/HV preset nem az összes publikált modellváltozat vagy előtanított encoder vizsgálata. A cikk pontossági számait ne nevezzük helyi eredménynek.
+
+S06 — Hasonló képelemző rendszerek.
+QuPath szerzői dokumentáció, StarDist2D-integráció:
+https://qupath.readthedocs.io/en/stable/docs/deep/stardist.html
+A dokumentáció bővítményen keresztüli nuclei-detekciót, H&E-hez használható modellt, percentilis-normalizálást és pixelskála-beállítást mutat. A leírt képességekkel hasonlítsuk össze a helyi munkafolyamatot; teljes versenytársfunkció-audit nem készült.
+CellProfiler hivatalos oldal:
+https://cellprofiler.org/
+Modulokból álló képelemzési folyamatok, automatikus képfeldolgozás és mérési export szerepel. Ez a rövid összevetés nem zárja ki további bővítmények létezését.
+A kézirat meglévő QuPath publikációja: Bankhead és mtsai.(2017), DOI:10.1038/s41598-017-17204-5. A teljes publikációt ebben a körben nem auditáltuk állításonként.
+
+S07 — PanNuke.
+https://warwick.ac.uk/fac/cross_fac/tia/data/pannuke/
+https://arxiv.org/abs/2003.10778
+Az intézményi forrás három konkrét reprodukciós felosztást sorol fel. A helyi kód jelenleg fold1/train,fold2/eval,fold3/test leképezést alkalmaz. Az adatbázis19szövettípust és öt sejtmagkategóriát tartalmaz; a háttérrel együtt hatcsatornás forrásmaszk nem hat külön pozitív objektumosztályt jelent. Az intézményi oldal kutatási felhasználási feltételeket is közöl; a pontos feltételeket a felhasznált kiadásnál rögzíteni kell.
+
+S08 — Lizard és a források átfedésének kockázata.
+Graham, S. és mtsai.(2021): Lizard: A Large-Scale Dataset for Colonic Nuclear Instance Segmentation and Classification.
+https://openaccess.thecvf.com/content/ICCV2021W/CDPath/html/Graham_Lizard_A_Large-Scale_Dataset_for_Colonic_Nuclear_Instance_Segmentation_and_ICCVW_2021_paper.html
+https://openaccess.thecvf.com/content/ICCV2021W/CDPath/papers/Graham_Lizard_A_Large-Scale_Dataset_for_Colonic_Nuclear_Instance_Segmentation_and_ICCVW_2021_paper.pdf
+Az eredeti publikáció több forrásból, köztük CoNSeP- és PanNuke-képekből történő építkezést ír le. Ez forrásszintű bizonyíték az átfedési kockázatra. Az adott helyi train/test minták tényleges egyezését külön kell vizsgálni; azt a forrásolvasás nem bizonyította.
+
+S09 — NuInsSeg.
+Mahbod, A. és mtsai.(2024): NuInsSeg: A fully annotated dataset for nuclei instance segmentation in H&E-stained histological images.
+https://www.nature.com/articles/s41597-024-03117-2
+DOI:10.1038/s41597-024-03117-2
+A kiadói rekord és keresőben elérhető kivonat ellenőrzött; a közvetlen újranyitást a kiadó hozzáférési átirányítása akadályozta. A teljes cikk minden adatát nem auditáltuk. A helyi parser működését külön a kódvizsgálat támasztja alá.
+
+S10 — MoNuSAC és MoNuSeg.
+MoNuSAC meglévő bibliográfiai alap: Verma és mtsai.(2021), DOI:10.1109/TMI.2021.3085712.
+MoNuSeg meglévő alap: Kumar és mtsai.(2017), DOI:10.1109/TMI.2017.2677499.
+Az adatoldalak https://monusac-2020.grand-challenge.org/Data/ és https://monuseg.grand-challenge.org/Data/ közvetlen lekérése ebben a körben403-at adott. Ezekhez itt nem állítunk új, teljes adat- vagy licencellenőrzést. A dolgozatban számszerű adatleltárhoz a megfelelő publikáció és tényleges kiadás ellenőrzése szükséges. A helyi formátumkezelés a kódból vizsgált.
+
+S11 — CPM17 és kihíváskörnyezet.
+Vu, Q. D. és mtsai.(2019): Methods for Segmentation and Classification of Digital Microscopy Tissue Images.
+https://www.frontiersin.org/journals/bioengineering-and-biotechnology/articles/10.3389/fbioe.2019.00053/full
+DOI:10.3389/fbioe.2019.00053
+Kiadói forrás és publikációazonosító ellenőrzött. A helyi CPM17-kiadás konkrét képszámát és native train/test listáját a tényleges adatokból kell rögzíteni, nem hasonló nevű challenge-ek adataiból következtetni.
+
+S12 — PyTorch ismételhetőség.
+https://docs.pytorch.org/docs/2.11/notes/randomness.html
+A gyűjtéskori PyTorch2.11 verzió dokumentációja. A randomseed és a determinisztikus beállítások szerepe, valamint a verziók/platformok közötti teljes reprodukálhatóság korlátai. A helyi konkrét beállításokat a reproducibility.py kódja igazolja.
+
+S13 — ONNX-export és végrehajtás.
+https://docs.pytorch.org/docs/2.11/onnx.html
+https://onnxruntime.ai/docs/get-started/with-python.html
+Hivatalos framework/runtime dokumentáció. A gráfexport és a runtime végrehajtás alapja. A projekt fix batch1, fix inputméret, metadata és numerikus ellenőrzési döntései a helyi exportáló kódból származnak. A Python példák nem bizonyítják a partner választott providerén való helyességet.
+
+S14 — Qt for Python.
+https://doc.qt.io/qtforpython-6/
+Hivatalos Qt/PySide dokumentáció a Python/Qt és QML használatának technológiai alapjához. A konkrét GUI-szerkezetet és háttérfolyamat-vezérlést a helyi kód írja le.
+
+S15 — Kari útmutató.
+A felhasználó által átadott NIK_SZD_DM_TAJ_20252601_2025.pdf teljes szövegét kiolvastuk; a lényeges formai/táblázatos oldalak vizuális ellenőrzést is kaptak. A forrásváltozat2025/2026/1-től jelölt. A csomagban változatlan PDF és teljes szövegkivonat is van. A forrásban szereplő adminisztrációs eljárásokat a dolgozat szerkesztésére szóló felhasználói kéréstől külön kezeljük.
+
+MEGMARADT SZAKIRODALMI FELADATOK
+Az eredeti kézirat biológiai/H&E-háttérhivatkozásait, a metrikák eredeti definíciós forrásait, az ábrák eredetét és felhasználási feltételeit, valamint az összes bibliográfiai mezőt a végleges dolgozat előtt ellenőrizni kell. Az új forráslistában nincs minden ilyen állításra kiterjedő garancia. A hivatkozásokat a végleges szöveg adott állításához rendeljük, ne egy fejezet végére halmozzuk őket. Az online megtekintés dátuma csak a ténylegesen ellenőrzött forrásokhoz2026-12-01; a sikertelen lekérést ne nevezd sikeres megtekintésnek.
+
+========================================================================
+07_Dec11_megfeleltetes_es_nyitott_dontesek.txt
+========================================================================
+
+DECEMBER 11-I MEGFELELTETÉS ÉS NYITOTT DÖNTÉSEK
+
+A felhasználó teljes, jelenleg megalapozható diplomamunkát kér. Az alábbi ellenőrzés a mérföldkő követelményeinek kimaradását akadályozza meg; nem korlátozza az elkészülő megvalósítási fejezet vagy további igazolt tartalom terjedelmét.
+
+MIL-01 — Elméleti háttér és tudományos szakirodalom feldolgozása.
+Dolgozati bizonyíték: érthető H&E/nuclei háttér; semantic/instance/type feladat; a választott modellek elve és korlátja; állításhoz kötött források.
+Alapanyag: jelenlegi2.fejezet, 02-es háttérA/E, 06-os forrásjegyzék.
+Még szükséges: ismétlések kiszűrése; ábraeredet és a teljes bibliográfia végső ellenőrzése; eredeti módszer és helyi változat pontos elválasztása.
+
+MIL-02 — Létező módszerek és hasonló megoldások elemzése, összehasonlítása.
+Bizonyíték: összehasonlító érvelés és táblázat a modellek reprezentációjáról, tanításáról, rekonstrukciójáról, erőforrás-/integrációs kompromisszumáról; külön hasonló rendszerek, például QuPath és CellProfiler vizsgált szerepe.
+Alapanyag: 02E/J/K és elsődleges források.
+Még szükséges: ne puszta modellsorolás legyen; ismeretlen vagy nem mért cella jelölése; a publikált pontossági számok összehasonlíthatósági feltételei.
+
+MIL-03 — Pontos célkitűzés.
+Bizonyíték: konkrét feladat, célfelhasználók/munkafolyamatok, bemenet és kimenet, PathoVR-felelősségi határ, vállalt és opcionális képességek.
+Alapanyag: teljes követelménykivonat, 02A/B/H.
+Még szükséges: végső kísérleti kör és partneri interfész nyitott kérdéseinek pontos rögzítése. A bizonytalan célt ne fedd el általános megfogalmazással.
+
+MIL-04 — Tervvázlat és specifikáció.
+Bizonyíték: azonosított követelmények; ellenőrizhető elfogadási feltételek; rendszer- és adatszerződések; architektúra és folyamatábrák.
+Alapanyag:03-as74rekordos kivonat;02B/C/D/H; kódbizonyítékok.
+Még szükséges: a követelmény jóváhagyási állapota és megvalósítási állapota maradjon külön; az elavult GUI- és belső szöveghivatkozások jelölése; fő interfészek a törzsszövegben is.
+
+MIL-05 — Eszközök, módszerek, megoldások kiválasztása indoklással.
+Bizonyíték: döntésenként igény → mérlegelt lehetőségek → választás → indok → korlát. A tényleges Python/PyTorch/Qt/QML/JSON/CSV/ONNX választások és a közös modellsaját feldolgozási szerződés magyarázata.
+Alapanyag:02E/J/K; aktuális konfigurációk és források.
+Még szükséges: a korábban nem dokumentált döntést utólagos mérnöki indoklásként lehet kifejteni, de nem kitalált történeti összehasonlító mérésként.
+
+MIL-06 — Tesztelés és tesztelhetőség terve.
+Bizonyíték: szoftveregység-, integrációs/GUI-, export/célkörnyezeti ellenőrzés; referenciaalapú modellmérés; input/expected/acceptance/evidence; követelménykapcsolat; coverage-kör.
+Alapanyag:02L16javasolt teszteset; teljes QA-követelmények; tests/*.py leltár.
+Még szükséges: követelményenkénti végső megfeleltetés, toleranciák, környezet és a hiányzó ellenőrzések vállalható menete. A tervezett teszt nem sikeres tesztjelentés.
+
+MIL-07 — A későbbi implementálás, tesztelés és kiértékelés menete.
+Bizonyíték: függőségekkel, eredménytermékekkel és lezárási pontokkal megadott munkamenet. Már kész funkció ne maradjon tervként; hátralévő tudományos döntés ne maradjon névtelen.
+Javasolt fázisok: protokoll és interfész lezárása → adatok/átfedések auditja → hiányzó integrációk/céltámogatás → célzott teszt és coverage → pilot/hardverkeret → befagyasztott kísérletsorozat → végső teszt → eredményelemzés → kiválasztott export és célkörnyezeti próba → végleges szöveg/PDF.
+Konkrét számítási órákat, vállalt naptári határidőket és partneri feladatkiosztást ne találj ki.
+
+MIL-08 — Kari forma és beszámolócsomag.
+Bizonyíték:01-es utasítás formai része szerinti Word-stílusok, margók, oldalszámozás, előlapok, forrásjelölés, képaláírások; konzulensi napló és prezentáció ellenőrzési listája.
+Még szükséges: a végső DOCX és exportált PDF vizuális ellenőrzése. A kari tájékoztató végleges dolgozatra vonatkozó60/80oldalas kerete és a mostani20–30oldalas mérföldkő nem ugyanaz a követelmény.
+
+JELENLEG NYITOTT VAGY PONTOSÍTANDÓ DÖNTÉSEK
+
+O01 — Végső összehasonlítás köre: a6támogatott modellből melyik lesz a kötelező közös mérés része? A régi terv mind6-ot céloz, az aktív CRS minimum2jelöltet ír. A különbséget jelezni kell, nem automatikusan leszűkíteni.
+O02 — Hivatalos előtanított referencia: a követelmény legalább egy azonosítható hivatalos előtanított jelöltet vár; melyik checkpoint és hozzá tartozó natív inputadapter/kimenet lesz az?
+O03 — Benchmarkadatok: mely adathalmaz(ok) fő összehasonlításra, melyek külső tesztre, melyek csak betöltési támogatásra? Mik a kiadások, MPP-k és csoportazonosítók?
+O04 — Forrásátfedés: Lizard/CoNSeP/PanNuke és az előtanítás adatai közötti ismert/ismeretlen közös képek kezelése. A distinct datasetnév nem bizonyít függetlenséget.
+O05 — Üres referenciaminták: a jelenlegi cache-szűrés fennmarad-e minden szerepnél? Ha igen, milyen külön mérés vizsgálja a háttérképes hamis pozitívakat?
+O06 — Mérési egység: a fő eredmények csempeszintűek vagy összeillesztett képszintűek? Mi az aggregálás és a statisztikai csoportegység?
+O07 — Költségkeret és ismétlések: epoch vagy optimizálási lépésszám; batch; előtanítás; seedlista; memóriahatár. Minden modell ugyanannyi epochja nem automatikusan azonos költség.
+O08 — Checkpointszabály: jelenleg végső epoch. Marad ez előre rögzített költségkerettel, vagy külön validációs checkpointválasztás készül? Az utóbbi nem meglévő funkció.
+O09 — Fő kiválasztási metrika és küszöbkeret: jelenleg meanDice szerinti probability threshold. A végleges instance-feladatnál szükséges-e ettől eltérő vagy többparaméteres, kizárólag validációs kiválasztás?
+O10 — Osztály- és objektumkör: csak nuclei-instance a kötelező feladat, vagy typednuclei/mirigy is? A partner2osztályos maszkja nem tanítási bizonyíték egy saját glandmodellre.
+O11 — PathoVR input/output: TIFF/PNG pontos bitmélység, indexséma, countmetaadat, széli objektum, JPEG, alpha/csatorna/pixelskála.
+O12 — Fogadó környezet: ki végzi a pre/postprocesszálást, milyen provider/runtimeverzió fut, ki fér hozzá a célkörnyezeti próbához?
+O13 — Toleranciák: nyers tensorhibák rtol/atol végső értékei, végső maszkegyezési szabály, reális pontosság/idő/memória elfogadási határok. Az1e-3 exportalapérték nem partneri jóváhagyás.
+O14 — Tesztlefedettség: saját funkcionális kód mérési köre, függvény/sor/ág100%külön értelmezése, kizárások és eszközök; a cél még nem igazolt teljesítés.
+O15 — A kihagyandó külön felépítés-alfejezet és a kari bevezetési elvárás kezelése; absztrakt és záró bilingual összefoglaló külön szerepe.
+O16 — Az Exportedruns új nézet követelményének felvétele; régi, szövegbe írt követelményhivatkozások ellenőrzése. A kapcsolati oszlopok célazonosítói érvényesek voltak, ez nem jelenti minden szabad szöveges ID helyességét.
+O17 — Szakirodalom és ábrák teljes végső ellenőrzése; engedélyek; helyes forrás- és szoftver/súly-verziók; a kiválasztott hivatalos modell használati feltételei.
+
+LEADÁS ELŐTTI SZERZŐI ELLENŐRZÉS
+Minden MIL-ponthoz konkrét fejezet és megfelelő tartalom tartozik-e? Minden kész funkció igazolható kódforráshoz köthető-e? Minden eredménynek van-e tényleges futás- és protokollhivatkozása? Van-e kitalált vagy átnevezett követelmény? A még nyitott döntést nyitottként mutatjuk-e? A formázás a megadott útmutató szerint ellenőrzött-e? A konzulensi aláírás és a beszámoló adminisztrációja valóban megtörtént-e? A prezentáció az elkészült dokumentummal egyezik-e?
+
+EZ AZ UTOLSÓ RÉSZ. Az összes kapott háttéranyagot együttesen használd. Kezdd a megnyitott diplomamunka felmérésével és a megadott fejezetenkénti szerkesztéssel.

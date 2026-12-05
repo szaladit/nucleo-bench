@@ -290,14 +290,14 @@ Cel: Python package jelolo fajl. Kozvetlenul nem kell futtatni.
 
 ## Developer/Internal Tools
 
-A `tools/dev/` mappa olyan segedeszkozoket tartalmaz, amelyeket foleg fejlesztes, migracio, dokumentumfeldolgozas vagy hibakereses kozben hasznalunk. Ezek nem reszei a normal felhasznaloi workflow-nak.
+A dokumentumfeldolgozas es az egyszeri hibakereses segedszkriptjei, koztes fajljai, renderelt oldalai es naploi a gyokerbeli, Git altal ignoralt `tmp/` mappaba kerulnek, feladatonkenti almappakba. A `tools/` a karbantartott projekteszkozok helye; a `tests/` a tesztek forraskodjae. Az alkalmazas tartos kimenetei tovabbra is a konfiguralt `generated_files/` mappakba kerulnek.
 
-### `dev/extract_docx_text.py`
+### `tmp/document_tools/extract_docx_text.py` (helyi segedszkript)
 
 Cel: `.docx` fajlbol nyers szoveget nyer ki, hogy a szakdolgozat aktualis tartalma gyorsan osszevetheto legyen a kodbazissal es a research jegyzetekkel.
 
 Pelda:
 
 ```powershell
-py tools\dev\extract_docx_text.py Diplomamunka_piszkozat.docx generated_files\diplomamunka_text.txt
+.\.venv\Scripts\python.exe -B tmp\document_tools\extract_docx_text.py docs\ThesisFolder\finalthesis\Diplomamunka_piszkozat.docx tmp\diplomamunka_text.txt
 ```

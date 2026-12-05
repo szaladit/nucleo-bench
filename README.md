@@ -60,3 +60,12 @@ python tools/reevaluate_run.py 20260623_093713 --eval-dataset cpm17
 ```
 
 Az eredeti run nem modosul. Az ujraertekeles csak az eval halmazon valaszt uj thresholdot es szamol eval metrikakat; vegso testet nem futtat. Az eredmeny uj timestampelt run mappaba kerul a `generated_files/runs` alatt.
+
+## Temporary working files
+
+- Put all agent-created temporary files under the repository-root `tmp/` directory, grouped by task. This includes one-off scripts, document text extractions, PDF/Word/slide renders, contact sheets, intermediate documents, backups, logs, test reports and temporary test data.
+- Create `tmp/` when needed. It is ignored by Git; do not force-add its contents.
+- Keep `docs/` for maintained documentation and requested deliverables, `tools/` for maintained project tools, and `tests/` for maintained test source. Keep application outputs (runs, checkpoints, predictions, exports, comparisons and preprocessed datasets) in their configured `generated_files/` locations.
+- For background Python commands and tests, set process-local `TMP`, `TEMP` and `TMPDIR` to an absolute directory under `tmp/`. Set `PYTHONPYCACHEPREFIX` to an absolute directory under `tmp/` as well, or use Python's `-B` flag. Create these directories first. Do not change global or user environment settings.
+- Route tool-specific caches and reports under `tmp/` too. For pytest, use `-o cache_dir=tmp/pytest-cache --basetemp=tmp/pytest`. For Matplotlib, set process-local `MPLCONFIGDIR` under `tmp/`. Pass explicit output paths to document/rendering tools.
+- During cleanup, preserve source files, datasets, model weights, saved runs, requested final documents and active document lock files. Move uncertain working artifacts into a task folder under `tmp/` rather than deleting them. Keep a relocation manifest for bulk cleanup.

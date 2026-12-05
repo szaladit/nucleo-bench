@@ -28,6 +28,6 @@ A 2026. október 21-i felülvizsgálat az absztraktokra, az 1–8. fejezetekre, 
 
 ## DOCX és ellenőrzés
 
-A felhasználó kérésére a kézirat dolgozati törzsszövege átkerült a `docs/Diplomamunka_piszkozat.docx` munkaváltozatába. A Markdown készültségi jelölései, belső fájlhivatkozásai és szerkesztési tervei nem kerültek a dolgozat szövegébe. Az eredményfüggő kitöltési helyek megmaradtak. A címlap, feladatkiírás, nyilatkozatok és meglévő ábrák megmaradtak; az eredeti fájlról a figyelmen kívül hagyott `generated_files/thesis_review_20261021/` munkakönyvtárban biztonsági másolat készült.
+A felhasználó kérésére a kézirat dolgozati törzsszövege átkerült a `docs/Diplomamunka_piszkozat.docx` munkaváltozatába. A Markdown készültségi jelölései, belső fájlhivatkozásai és szerkesztési tervei nem kerültek a dolgozat szövegébe. Az eredményfüggő kitöltési helyek megmaradtak. A címlap, feladatkiírás, nyilatkozatok és meglévő ábrák megmaradtak; az eredeti fájlról a figyelmen kívül hagyott `tmp/thesis_review_20261021/` munkakönyvtárban biztonsági másolat készült.
 
 A Word frissítette a tartalomjegyzéket és a számozást. Az ellenőrzési PDF-ből Windows PDF-rendereléssel oldalképek készültek. A tartalomvesztést külön XML-alapú ellenőrzés vizsgálja: az átvitt szövegrészletek jelenléte és az eredeti hat képi csomagelem változatlan SHA-256 lenyomata ellenőrzött. A tördelési szemlén a táblázatok, a javított képletek és a 3–4. fejezet fejezetkezdései külön ellenőrzést kaptak. A mérési eredményfüggő munkajelölések miatt ez továbbra is piszkozat.

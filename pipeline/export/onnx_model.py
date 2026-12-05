@@ -227,6 +227,9 @@ def export_onnx_run(run, output_dir=None, opset=18,
         checks = verify_outputs(session, wrapper, samples, names, rtol, atol)
         print(f"Raw-output verification passed on {len(samples)} inputs: {', '.join(names)}", flush=True)
         definition = get_model_definition(config)
+        from pipeline.image_processing.settings import preprocessing_settings, processing_settings
+
+        image_filter = preprocessing_settings(config)
         metadata = {
             "schema_version": 2, "model": definition.name, "source_run": str(run_dir),
             "checkpoint_sha256": checkpoint_hash, "checkpoint_epoch": epoch,
@@ -235,11 +238,13 @@ def export_onnx_run(run, output_dir=None, opset=18,
                          "onnxruntime": ort.__version__},
             "input": {"name": "image", "dtype": "float32", "layout": "NCHW",
                       "shape": list(shape), "dynamic_dimensions": False,
-                      "preprocessing": "RGB uint8 -> float32 / 255 -> CHW -> batch dimension"},
+                      "preprocessing": "Full RGB image filter -> tiling -> float32 / 255 -> CHW -> batch dimension",
+                      "image_filter": image_filter},
             "outputs": [{"name": value.name, "type": value.type, "shape": value.shape,
                          "meaning": OUTPUT_MEANINGS.get(value.name, "Model-native tensor.")}
                         for value in session.get_outputs()],
             "decoder": definition.decoder_name, "postprocessing": config["postprocessing"],
+            "probability_map_filter": processing_settings(config, "postprocessing"),
             "prediction_threshold": resolve_threshold(run_dir, None),
             "effective_config": config,
             "graph_scope": "Native forward outputs only; no instance mask or object count.",
@@ -258,6 +263,10 @@ def export_onnx_run(run, output_dir=None, opset=18,
             f"NucleoBench ONNX export. Model: {definition.display_name}. Source: {run_dir.name}.\n"
             f"Fixed batch=1; patch size {shape[2]} x {shape[3]} inherited from training. "
             "Input: NCHW float32, RGB divided by 255.\n"
+            f"Apply the configured image filter to full RGB images before tiling: {image_filter}. "
+            "Image filtering is external to this graph.\n"
+            f"After decoding, apply the scalar-map filter {processing_settings(config, 'postprocessing')} "
+            "before instance reconstruction; this step is also external.\n"
             f"Configuration, input/output descriptions and verification are in metadata_props['{EXPORT_METADATA_KEY}'].\n"
             f"Native tensor outputs require the {definition.decoder_name} decoder and "
             f"{config['postprocessing']} postprocessing; tiling and mask writing are external.\n"

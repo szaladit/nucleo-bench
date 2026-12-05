@@ -213,6 +213,7 @@ Item {
                                     id: thresholdOverride
                                     text: "Override"
                                     enabled: !predictionController.running
+                                        && !predictionController.sourceDetails.automaticThreshold
                                 }
                                 FormTextField {
                                     id: threshold
@@ -414,6 +415,8 @@ Item {
     Connections {
         target: predictionController
         function onSourceChanged() {
+            if (predictionController.sourceDetails.automaticThreshold)
+                thresholdOverride.checked = false
             if (!thresholdOverride.checked)
                 threshold.text = predictionController.sourceDetails.threshold || ""
         }

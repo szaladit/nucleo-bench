@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from config.sys_config import (
     DEFAULT_POSTPROCESSING_BY_MODEL,
     INSTANCE_MARKER_THRESHOLD,
@@ -20,21 +20,38 @@ class Postprocessor:
     code: str
 
     def process(self, record, threshold, config, include_instances=True):
-        from pipeline.postprocessing.thresholding import probability_to_binary_mask
+        from pipeline.image_processing.settings import processing_settings
+        from pipeline.image_processing.scalar import apply_image_processing
 
-        semantic_mask = probability_to_binary_mask(record.probability_map, threshold)
+        settings = processing_settings(config, "postprocessing")
+        if settings["method"] != "none":
+            record = replace(record, probability_map=apply_image_processing(record.probability_map, config))
+        processed = self._process(record, threshold, config, include_instances)
+        if settings["method"] != "none":
+            processed.metadata["map_filter"] = settings
+        return processed
+
+    def _process(self, record, threshold, config, include_instances=True):
+        from pipeline.image_processing.scalar import threshold_probability_map, clean_binary_mask
+
+        semantic_mask, effective_threshold = threshold_probability_map(
+            record.probability_map, threshold, config.get("threshold_method", "fixed"),
+        )
+        semantic_mask = clean_binary_mask(semantic_mask, config)
         instance_mask = None
         if include_instances:
-            instance_mask = self._extract_instances(record, threshold, config)
-        return PostprocessedPrediction(semantic_mask, instance_mask)
+            instance_mask = self._extract_instances(record, semantic_mask, config)
+        return PostprocessedPrediction(semantic_mask, instance_mask, metadata={
+            "threshold_method": config.get("threshold_method", "fixed"),
+            "effective_threshold": effective_threshold,
+        })
 
-    def _extract_instances(self, record, threshold, config):
+    def _extract_instances(self, record, binary_mask, config):
         min_size = int(config.get("instance_min_size", INSTANCE_MIN_SIZE))
-        from pipeline.postprocessing.instance_extraction import probability_to_instances
+        from pipeline.image_processing.scalar import binary_mask_to_instances
 
-        return probability_to_instances(
-            record.probability_map,
-            threshold,
+        return binary_mask_to_instances(
+            binary_mask,
             method=self.name,
             min_area=min_size,
         )
@@ -45,13 +62,13 @@ class ConnectedComponentsPostprocessor(Postprocessor):
 
 
 class WatershedPostprocessor(Postprocessor):
-    def _extract_instances(self, record, threshold, config):
-        from pipeline.postprocessing.instance_extraction import probability_to_instances
+    def _extract_instances(self, record, binary_mask, config):
+        from pipeline.image_processing.scalar import binary_mask_to_instances
 
-        return probability_to_instances(
-            record.probability_map,
-            threshold,
+        return binary_mask_to_instances(
+            binary_mask,
             method=self.name,
+            probability_map=record.probability_map,
             distance_map=record.distance_map,
             marker_threshold=float(
                 config.get("instance_marker_threshold", INSTANCE_MARKER_THRESHOLD)
@@ -67,7 +84,7 @@ class WatershedPostprocessor(Postprocessor):
 
 
 class StarDistPostprocessor(Postprocessor):
-    def process(self, record, threshold, config, include_instances=True):
+    def _process(self, record, threshold, config, include_instances=True):
         if record.star_distances is None:
             raise ValueError("StarDist postprocessing requires radial distance predictions.")
         from pipeline.postprocessing.stardist import stardist_to_instances
@@ -89,7 +106,7 @@ class StarDistPostprocessor(Postprocessor):
 
 
 class HoVerNetPostprocessor(Postprocessor):
-    def process(self, record, threshold, config, include_instances=True):
+    def _process(self, record, threshold, config, include_instances=True):
         if record.hover_map is None:
             raise ValueError("HoVer-Net postprocessing requires horizontal/vertical maps.")
         from pipeline.postprocessing.hovernet import hovernet_to_instances
@@ -110,7 +127,7 @@ class HoVerNetPostprocessor(Postprocessor):
 
 
 class CellposePostprocessor(Postprocessor):
-    def process(self, record, threshold, config, include_instances=True):
+    def _process(self, record, threshold, config, include_instances=True):
         if record.flow_map is None:
             raise ValueError("Cellpose postprocessing requires Y/X flow predictions.")
         from pipeline.postprocessing.cellpose import cellpose_to_instances
@@ -132,7 +149,7 @@ class CellposePostprocessor(Postprocessor):
 
 
 class CellViTPostprocessor(Postprocessor):
-    def process(self, record, threshold, config, include_instances=True):
+    def _process(self, record, threshold, config, include_instances=True):
         if record.hover_map is None:
             raise ValueError("CellViT postprocessing requires horizontal/vertical maps.")
         from pipeline.postprocessing.hovernet import hovernet_to_instances

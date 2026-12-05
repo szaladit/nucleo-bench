@@ -30,6 +30,7 @@ REQUIREMENTS = [
     "numpy",
     "Pillow",
     "opencv-python",
+    "scipy",
 ]
 
 

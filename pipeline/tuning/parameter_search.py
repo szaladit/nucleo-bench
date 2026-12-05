@@ -1,5 +1,6 @@
 import numpy as np
 
+from pipeline.image_processing.settings import uses_otsu
 from config.sys_config import (
     THRESHOLD_SEARCH_DEPTH,
     THRESHOLD_SEARCH_MAX,
@@ -59,6 +60,10 @@ def evaluate_threshold_if_needed(
 
 
 def select_best_threshold(prediction_records, metric_names, visual_metric, postprocessor, config):
+    if uses_otsu(config, postprocessor.name):
+        # Otsu has no global threshold to tune. 0.5 is retained solely for the
+        # numeric eval/test/prediction API; the processor ignores it per image.
+        return 0.5, {}
     low = THRESHOLD_SEARCH_MIN
     high = THRESHOLD_SEARCH_MAX
     evaluated_thresholds = {}

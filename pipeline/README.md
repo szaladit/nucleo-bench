@@ -23,6 +23,36 @@ The supporting project modules stay outside this directory:
 
 The `pipeline/` packages are reusable processing components. Application workflows live in `usecases/`: `train_eval`, `test`, and `predict`. CLI tools and the GUI call these use cases instead of duplicating pipeline logic.
 
+## Shared Image Processing
+
+Classical algorithms, their helpers and settings live together in
+`pipeline/image_processing/`:
+
+```text
+image_processing/
+    rgb.py       # HWC uint8 image algorithms and configurable selection
+    scalar.py    # Scalar prediction-map, binary-mask and instance-label algorithms
+    utils.py     # Shared numerical helpers and diagnostic output
+    settings.py  # Defaults, validation and GUI parameter descriptions
+    __init__.py  # Lazy package entry point
+```
+
+Call the algorithms by name through the appropriate input domain:
+
+```python
+from pipeline.image_processing import rgb, scalar
+
+enhanced_image = rgb.clahe(image, clip_limit=2.0)
+smoothed_prediction = scalar.gaussian_filter(probability_map, radius=1, sigma=1.0)
+```
+
+Preprocessing prepares a native source copy in `preprocessing/source_copy.py`
+before the ordinary loader assigns splits. The same source path is used with
+filtering enabled or disabled; tiling and augmentation then operate as before. Postprocessing keeps the model-specific strategy
+registry and reconstruction orchestration in its own package. Both call the
+shared image-processing implementations. The `settings` module is independent
+of numerical runtimes and can be loaded during GUI startup.
+
 Each stage package uses `main.py` for its public programmatic entry point. These
 modules compose the smaller algorithms in their package; they are not separate
 command-line applications. User-facing workflow entry points remain under

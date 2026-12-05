@@ -1,4 +1,5 @@
 from config.sys_config import THRESHOLD_SELECTION_METRIC, VISUAL_SELECTION_METRIC
+from pipeline.image_processing.settings import uses_otsu, diagnostics_settings
 from pipeline.contracts import EvaluationResult
 from pipeline.inference.runner import decode_dataset_predictions, run_dataset_inference
 from pipeline.evaluation.metrics import METRIC_FUNCTIONS
@@ -63,7 +64,12 @@ class EvaluationService:
         prediction_records = decode_dataset_predictions(raw_predictions, dataset, config)
 
         evaluated_thresholds = {}
-        if prediction_threshold is None:
+        automatic_threshold = uses_otsu(config, postprocessor.name)
+        selection_metric = "otsu_per_image" if automatic_threshold else THRESHOLD_SELECTION_METRIC
+        if automatic_threshold:
+            best_threshold = 0.5
+            print("Using Otsu thresholding independently per image; global threshold search is skipped.")
+        elif prediction_threshold is None:
             best_threshold, evaluated_thresholds = select_best_threshold(
                 prediction_records,
                 metric_names,
@@ -97,9 +103,20 @@ class EvaluationService:
             progress_state=final_progress,
         )
 
+        analysis = diagnostics_settings(config, "postprocessing")
+        if analysis["save_histogram"] or analysis["save_feature_points"]:
+            from pathlib import Path
+            from pipeline.image_processing.scalar import apply_image_processing, save_processing_diagnostics
+
+            root = Path(output_paths[f"{output_role}_metrics"]).parent / "image_processing" / "postprocessing" / output_role
+            for record in prediction_records[:analysis["limit"]]:
+                save_processing_diagnostics(
+                    apply_image_processing(record.probability_map, config), config, root / f"sample_{record.index:06d}",
+                )
+
         metrics = summarize_metric_scores(final_score["scores"])
         metrics["prediction_threshold"] = best_threshold
-        metrics["threshold_selection_metric"] = THRESHOLD_SELECTION_METRIC
+        metrics["threshold_selection_metric"] = selection_metric
 
         if config["save_eval_visuals"]:
             selections = select_best_worst_samples(
@@ -135,7 +152,7 @@ class EvaluationService:
         return EvaluationResult(
             metrics=metrics,
             prediction_threshold=best_threshold,
-            threshold_selection_metric=THRESHOLD_SELECTION_METRIC,
+            threshold_selection_metric=selection_metric,
             output_role=output_role,
             threshold_search_rows=threshold_search_rows,
         )

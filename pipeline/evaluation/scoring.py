@@ -113,6 +113,8 @@ def score_predictions(
             name: metric_values[name]
             for name in order_evaluation_metric_names(metric_values)
         })
+        if processed.metadata.get("threshold_method") == "otsu":
+            row["effective_threshold"] = processed.metadata["effective_threshold"]
         rows.append(row)
         update_metric_progress(progress_state)
 

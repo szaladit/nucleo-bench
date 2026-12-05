@@ -724,8 +724,10 @@ def get_model_config_schema(model_or_config):
 
 
 def apply_model_defaults(config, source_config=None):
+    from pipeline.image_processing.settings import apply_classical_processing_defaults
     from pipeline.training.settings import apply_training_defaults
 
+    apply_classical_processing_defaults(config, source_config=source_config)
     apply_training_defaults(config)
     definition = get_model_definition(config)
     for field in definition.config_fields:

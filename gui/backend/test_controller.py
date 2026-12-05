@@ -13,6 +13,8 @@ from config.sys_config import (
     SUMMARY_FILENAME,
 )
 from gui.backend.tool_process_controller import ROOT_DIR, ToolProcessController
+from pipeline.image_processing.settings import uses_otsu
+from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 
 
 class TestController(ToolProcessController):
@@ -176,6 +178,8 @@ class TestController(ToolProcessController):
         except (TypeError, ValueError):
             threshold_text = "Unavailable"
             threshold_ready = False
+        if uses_otsu(config, resolve_postprocessing_name(config)):
+            threshold_text = "Otsu per image"
         dataset_name = config.get("eval_dataset", "")
         dataset_ready = config_ready and self._dataset_available(dataset_name)
         use_tiling = bool(config.get("use_tiling", False))

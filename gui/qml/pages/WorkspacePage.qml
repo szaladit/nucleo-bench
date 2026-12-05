@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Window
 import ".."
 import "../components"
 
@@ -13,6 +14,15 @@ Item {
     property var postprocessingOptions: configController.availablePostprocessors
     property var configuredModes: page.cfg.mode || []
     property string decoderName: configController.currentDecoderName
+    property bool classicalPostprocessing: page.cfg.postprocessing === "connected_components"
+        || page.cfg.postprocessing === "watershed"
+    property var morphologyKernelOptions: ["0", "1", "3", "5", "7", "9", "11", "13", "15", "17", "19", "21", "23", "25", "27", "29", "31"]
+
+    ImagePreprocessingWindow {
+        id: imagePreprocessingWindow
+        controller: configController.imagePreprocessingEditor
+        transientParent: page.Window.window
+    }
 
     FileDialog {
         id: presetFileDialog
@@ -235,6 +245,38 @@ Item {
                         ConfigSection {
                             Layout.fillWidth: true
                             title: "Preprocessing"
+                            ConfigSubsection { title: "Image Preprocessing" }
+                            ConfigRow {
+                                label: "Enable"
+                                alignEditorLeft: true
+                                Switch {
+                                    objectName: "imagePreprocessingEnable"
+                                    checked: configController.imagePreprocessingEnabled
+                                    onClicked: configController.setImagePreprocessingEnabled(checked)
+                                }
+                            }
+                            ConfigRow {
+                                label: "Filter settings"
+                                alignEditorLeft: true
+                                Button {
+                                    id: openPreprocessingButton
+                                    objectName: "imagePreprocessingSettingsButton"
+                                    text: "Open"
+                                    background: Rectangle {
+                                        implicitWidth: 80
+                                        implicitHeight: 32
+                                        radius: 4
+                                        color: openPreprocessingButton.down ? Theme.border : Theme.surfaceRaised
+                                        border.color: openPreprocessingButton.activeFocus ? Theme.accent : Theme.border
+                                    }
+                                    onClicked: {
+                                        if (configController.editImagePreprocessing()) {
+                                            imagePreprocessingWindow.visible = true
+                                            imagePreprocessingWindow.requestActivate()
+                                        }
+                                    }
+                                }
+                            }
                             ConfigSubsection { title: "Dataset split" }
                             ConfigRow {
                                 label: "Split strategy"
@@ -364,7 +406,8 @@ Item {
                                 alignEditorLeft: true
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "Adaptive threshold search"
+                                    text: page.classicalPostprocessing && page.cfg.threshold_method === "otsu"
+                                        ? "Otsu per image (no threshold search)" : "Adaptive threshold search"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     horizontalAlignment: Text.AlignLeft
@@ -375,7 +418,8 @@ Item {
                                 alignEditorLeft: true
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "Dice"
+                                    text: page.classicalPostprocessing && page.cfg.threshold_method === "otsu"
+                                        ? "Automatic histogram threshold" : "Dice"
                                     color: Theme.textSecondary
                                     font.pixelSize: 11
                                     horizontalAlignment: Text.AlignLeft
@@ -415,6 +459,76 @@ Item {
                                     to: 100000
                                     value: Number(page.cfg.instance_min_size ?? 8)
                                     onValueModified: configController.setIntValue("instance_min_size", value)
+                                }
+                            }
+                            ConfigSubsection { title: "Prediction map processing" }
+                            ConfigRow {
+                                label: "Map filter"
+                                description: "Processes decoded predictions before thresholding or instance reconstruction"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    objectName: "postprocessingFilterSelector"
+                                    Layout.fillWidth: true
+                                    model: configController.availablePostprocessingFilters
+                                    currentIndex: Math.max(0, model.indexOf(page.cfg.postprocessing_filter ?? "none"))
+                                    onActivated: configController.setStringValue("postprocessing_filter", currentText)
+                                }
+                            }
+                            Repeater {
+                                model: configController.currentPostprocessingFields
+                                delegate: DynamicConfigField {
+                                    required property var modelData
+                                    field: modelData
+                                    config: page.cfg
+                                    Layout.fillWidth: true
+                                }
+                            }
+                            ConfigSubsection { visible: page.classicalPostprocessing; title: "Classical mask cleanup" }
+                            ConfigRow {
+                                visible: page.classicalPostprocessing
+                                label: "Threshold method"
+                                description: "Fixed uses the eval-selected value; Otsu computes a threshold per image"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    objectName: "classicalThresholdSelector"
+                                    Layout.fillWidth: true
+                                    model: ["fixed", "otsu"]
+                                    currentIndex: Math.max(0, model.indexOf(page.cfg.threshold_method ?? "fixed"))
+                                    onActivated: configController.setStringValue("threshold_method", currentText)
+                                }
+                            }
+                            ConfigRow {
+                                visible: page.classicalPostprocessing
+                                label: "Opening kernel size"
+                                description: "0 disables; otherwise an odd width in pixels"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    Layout.fillWidth: true
+                                    model: page.morphologyKernelOptions
+                                    currentIndex: Math.max(0, model.indexOf(String(page.cfg.morphology_opening_size ?? 0)))
+                                    onActivated: configController.setIntValue("morphology_opening_size", Number(currentText))
+                                }
+                            }
+                            ConfigRow {
+                                visible: page.classicalPostprocessing
+                                label: "Closing kernel size"
+                                description: "Applied after opening; 0 disables, otherwise odd"
+                                alignEditorLeft: true
+                                FormComboBox {
+                                    Layout.fillWidth: true
+                                    model: page.morphologyKernelOptions
+                                    currentIndex: Math.max(0, model.indexOf(String(page.cfg.morphology_closing_size ?? 0)))
+                                    onActivated: configController.setIntValue("morphology_closing_size", Number(currentText))
+                                }
+                            }
+                            ConfigRow {
+                                visible: page.classicalPostprocessing
+                                label: "Fill enclosed holes"
+                                description: "Applied after opening and closing"
+                                alignEditorLeft: true
+                                Switch {
+                                    checked: Boolean(page.cfg.fill_holes)
+                                    onClicked: configController.setBoolValue("fill_holes", checked)
                                 }
                             }
                             ConfigRow {

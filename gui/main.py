@@ -82,6 +82,7 @@ def main():
     app.aboutToQuit.connect(onnx_export_controller.shutdown)
     app.aboutToQuit.connect(diagnostics_controller.shutdown)
     app.aboutToQuit.connect(sleep_policy_guard.restore)
+    app.aboutToQuit.connect(config_controller.imagePreprocessingEditor.shutdown)
     compare_controller.comparisonCompleted.connect(comparison_model.refresh)
     compare_controller.comparisonCompleted.connect(lambda: gui_controller.navigate(3))
     test_controller.executionCompleted.connect(lambda succeeded: run_model.refresh() if succeeded else None)
@@ -90,6 +91,7 @@ def main():
     )
 
     engine = QQmlApplicationEngine()
+    engine.addImageProvider("imagepreprocessing", config_controller.imagePreprocessingEditor.provider)
     context = engine.rootContext()
     context.setContextProperty("guiController", gui_controller)
     context.setContextProperty("configController", config_controller)

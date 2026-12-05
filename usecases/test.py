@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from config import CONFIG
+from pipeline.image_processing.settings import apply_classical_processing_defaults
 from config.sys_config import (
     CHECKPOINT_FILENAME,
     CONFIG_SNAPSHOT_FILENAME,
@@ -52,6 +53,7 @@ def load_source_run(run_arg):
     saved_config = read_json(config_path)
     config = dict(CONFIG)
     config.update(saved_config)
+    apply_classical_processing_defaults(config, source_config=saved_config)
     config["postprocessing"] = resolve_postprocessing_name(saved_config)
     config["mode"] = ["test"]
     config["tested_from_run"] = run_dir.name
@@ -132,32 +134,32 @@ class TestUseCase:
         if copied:
             print("Copied source artifacts:", ", ".join(copied))
         print()
-        runner = PipelineRunner(config, output_paths=output_paths)
-        print("TEST_STAGE|prepare|started")
-        runner.preprocess(roles=("test",))
-        print("TEST_STAGE|prepare|completed")
-        print("TEST_STAGE|inference|started")
-        model = runner.create_model().to(runner.device)
-        load_checkpoint(model, checkpoint_path, runner.device)
-        result = runner.evaluate(model, role="test", prediction_threshold=threshold)
-        print("TEST_STAGE|inference|completed")
-        print("TEST_STAGE|output|started")
-        save_json(
-            build_test_summary(
-                source_summary,
-                result.metrics,
-                load_source_loss_stats(source_run_dir),
-                config,
-                threshold,
-            ),
-            output_paths["summary"],
-        )
-        create_run_plots(output_paths["run_dir"])
-        print("TEST_STAGE|output|completed")
-        print()
-        print("End of final test.")
-        print("Created run:", output_paths["run_dir"])
-        return output_paths["run_dir"]
+        with PipelineRunner(config, output_paths=output_paths) as runner:
+            print("TEST_STAGE|prepare|started")
+            runner.preprocess(roles=("test",))
+            print("TEST_STAGE|prepare|completed")
+            print("TEST_STAGE|inference|started")
+            model = runner.create_model().to(runner.device)
+            load_checkpoint(model, checkpoint_path, runner.device)
+            result = runner.evaluate(model, role="test", prediction_threshold=threshold)
+            print("TEST_STAGE|inference|completed")
+            print("TEST_STAGE|output|started")
+            save_json(
+                build_test_summary(
+                    source_summary,
+                    result.metrics,
+                    load_source_loss_stats(source_run_dir),
+                    config,
+                    threshold,
+                ),
+                output_paths["summary"],
+            )
+            create_run_plots(output_paths["run_dir"])
+            print("TEST_STAGE|output|completed")
+            print()
+            print("End of final test.")
+            print("Created run:", output_paths["run_dir"])
+            return output_paths["run_dir"]
 
 
 def run_test(source_run):

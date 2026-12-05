@@ -4,9 +4,9 @@ import cv2
 import numpy as np
 from scipy import ndimage
 
-from pipeline.postprocessing.connected_components import (
+from pipeline.image_processing.scalar import (
     relabel_instances,
-    remove_small_instances,
+    remove_small_objects,
 )
 
 
@@ -32,7 +32,7 @@ def hovernet_to_instances(
         return np.zeros(probability_map.shape, dtype=np.uint16)
 
     _, components = cv2.connectedComponents(binary, connectivity=8)
-    components = remove_small_instances(components, int(min_size))
+    components = remove_small_objects(components, int(min_size))
     binary = (components > 0).astype(np.uint8)
     if not np.any(binary):
         return np.zeros(probability_map.shape, dtype=np.uint16)
@@ -96,7 +96,7 @@ def hovernet_to_instances(
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     marker = cv2.morphologyEx(marker, cv2.MORPH_OPEN, kernel)
     marker, _ = ndimage.label(marker)
-    marker = remove_small_instances(marker, int(min_size))
+    marker = remove_small_objects(marker, int(min_size))
     if not np.any(marker):
         return relabel_instances(components)
 
@@ -116,5 +116,5 @@ def hovernet_to_instances(
     watershed_labels = cv2.watershed(watershed_image, marker_image)
     instances = np.where(watershed_labels > 1, watershed_labels - 1, 0)
     instances[binary == 0] = 0
-    instances = remove_small_instances(instances, int(min_size))
+    instances = remove_small_objects(instances, int(min_size))
     return relabel_instances(instances)

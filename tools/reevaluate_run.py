@@ -11,6 +11,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config import CONFIG
+from pipeline.image_processing.settings import apply_classical_processing_defaults
 from config.sys_config import GENERATED_SPLIT_RATIOS, GENERATED_SPLIT_SEED
 from pipeline.evaluation.metrics import INSTANCE_METRIC_NAMES, SEMANTIC_METRIC_NAMES
 from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
@@ -58,6 +59,7 @@ def load_run_config(run_dir):
     saved_config = read_json(config_path)
     config = dict(CONFIG)
     config.update(saved_config)
+    apply_classical_processing_defaults(config, source_config=saved_config)
     config["postprocessing"] = resolve_postprocessing_name(saved_config)
     config["mode"] = ["eval"]
     config.setdefault("split_strategy", "official")
@@ -174,42 +176,43 @@ def main():
         config["eval_dataset"] = args.eval_dataset
 
     output_paths = create_run_paths(config)
-    runner = PipelineRunner(config, output_paths=output_paths)
-    copied_artifacts = copy_source_training_artifacts(source_run_dir, output_paths)
-    save_json(config, output_paths["config_snapshot"])
-    runner.save_manifest(roles=("eval",))
+    with PipelineRunner(config, output_paths=output_paths) as runner:
+        runner.preprocess(roles=("eval",))
+        copied_artifacts = copy_source_training_artifacts(source_run_dir, output_paths)
+        save_json(config, output_paths["config_snapshot"])
+        runner.save_manifest(roles=("eval",))
 
-    print("Reevaluating run:", os.path.normpath(source_run_dir))
-    print("Checkpoint:", os.path.normpath(checkpoint_path))
-    print("Eval dataset:", config["eval_dataset"])
-    print("Model:", config["model"])
-    print_evaluation_metric_info()
-    print("New run output:", output_paths["run_dir"])
-    if copied_artifacts:
-        print("Copied source artifacts:", ", ".join(copied_artifacts))
-    print()
+        print("Reevaluating run:", os.path.normpath(source_run_dir))
+        print("Checkpoint:", os.path.normpath(checkpoint_path))
+        print("Eval dataset:", config["eval_dataset"])
+        print("Model:", config["model"])
+        print_evaluation_metric_info()
+        print("New run output:", output_paths["run_dir"])
+        if copied_artifacts:
+            print("Copied source artifacts:", ", ".join(copied_artifacts))
+        print()
 
-    model = runner.create_model().to(runner.device)
-    load_checkpoint(model, checkpoint_path, runner.device)
-    print("Loaded checkpoint:", os.path.normpath(checkpoint_path))
-    print()
+        model = runner.create_model().to(runner.device)
+        load_checkpoint(model, checkpoint_path, runner.device)
+        print("Loaded checkpoint:", os.path.normpath(checkpoint_path))
+        print()
 
-    eval_result = runner.evaluate(model, role="eval")
-    eval_scores = eval_result.metrics
+        eval_result = runner.evaluate(model, role="eval")
+        eval_scores = eval_result.metrics
 
-    save_json(
-        build_summary(
-            eval_scores,
-            load_source_loss_stats(source_run_dir),
-            config,
-        ),
-        output_paths["summary"],
-    )
+        save_json(
+            build_summary(
+                eval_scores,
+                load_source_loss_stats(source_run_dir),
+                config,
+            ),
+            output_paths["summary"],
+        )
 
-    create_run_plots(output_paths["run_dir"])
-    print()
-    print("End of reevaluation.")
-    print("Created run:", output_paths["run_dir"])
+        create_run_plots(output_paths["run_dir"])
+        print()
+        print("End of reevaluation.")
+        print("Created run:", output_paths["run_dir"])
 
 
 if __name__ == "__main__":

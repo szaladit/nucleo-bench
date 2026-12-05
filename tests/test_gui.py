@@ -60,6 +60,64 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(controller.currentConfig["epochs"], 3)
         self.assertEqual(controller.count, 2)
 
+    def test_classical_processing_settings_roundtrip_and_legacy_import(self):
+        controller = ConfigController()
+        self.assertTrue({"none", "clahe", "median", "negate", "gamma", "logarithmic", "grayscale",
+                         "equalize", "average", "gaussian", "sobel", "laplacian"}.issubset(controller.availablePreprocessingFilters))
+        self.assertEqual(controller.availablePostprocessingFilters, controller.availablePreprocessingFilters)
+        controller.setStringValue("preprocessing_filter", "clahe")
+        controller.setFloatValue("clahe_clip_limit", 3.0)
+        controller.setStringValue("threshold_method", "otsu")
+        controller.setIntValue("morphology_opening_size", 3)
+        controller.setBoolValue("fill_holes", True)
+        self.assertTrue(controller.addTab())
+        controller.setStringValue("preprocessing_filter", "median")
+        controller.selectTab(0)
+        self.assertEqual(controller.currentConfig["preprocessing_filter"], "clahe")
+        self.assertEqual(controller.currentConfig["clahe_clip_limit"], 3.0)
+        self.assertEqual(controller.currentConfig["threshold_method"], "otsu")
+        self.assertTrue(controller.currentConfig["fill_holes"])
+        with tempfile.TemporaryDirectory() as directory:
+            run = Path(directory) / "old_run"
+            run.mkdir()
+            (run / "config.json").write_text(json.dumps({"model": "unet"}), encoding="utf-8")
+            importer = ConfigController(runs_root=directory)
+            with patch("gui.backend.config_controller._load_user_config", return_value=controller.currentConfig):
+                self.assertTrue(importer.importRunConfigs([str(run)]))
+            self.assertEqual(importer.currentConfig["preprocessing_filter"], "none")
+            self.assertEqual(importer.currentConfig["threshold_method"], "fixed")
+            self.assertFalse(importer.currentConfig["fill_holes"])
+
+    def test_otsu_source_is_displayed_as_automatic_and_rejects_prediction_override(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = root / "otsu_run"
+            run.mkdir()
+            config = {
+                "model": "unet", "eval_dataset": "consep", "preprocessing_filter": "clahe",
+                "postprocessing": "connected_components", "threshold_method": "otsu",
+            }
+            (run / "config.json").write_text(json.dumps(config), encoding="utf-8")
+            (run / "summary.json").write_text(json.dumps({"eval_prediction_threshold": 0.5}), encoding="utf-8")
+            (run / "checkpoint.pth").write_bytes(b"checkpoint")
+            (root / "datasets" / "ConSep").mkdir(parents=True)
+            image = root / "image.png"
+            image.write_bytes(b"image")
+            predictor = PredictionController(runs_root=root)
+            predictor.inspectSource(str(run))
+            self.assertTrue(predictor.sourceReady)
+            self.assertEqual(predictor.sourceDetails["thresholdSource"], "Otsu")
+            self.assertTrue(predictor.sourceDetails["automaticThreshold"])
+            self.assertFalse(predictor.startPrediction(str(run), str(image), "", "0.7", "CPU", False, False))
+            final_test = TestController(runs_root=root, dataset_root=root / "datasets")
+            final_test.inspectSource(str(run))
+            self.assertTrue(final_test.sourceReady)
+            self.assertEqual(final_test.sourceDetails["threshold"], "Otsu per image")
+            overview = RunEvaluationController(runs_root=root)
+            self.assertTrue(overview.openRun(str(run)))
+            self.assertEqual(overview.overview["Prediction threshold"], "Otsu per image")
+            self.assertEqual(overview.overview["Image filter"], "clahe")
+
     def test_english_dialog_buttons_preserve_confirmation_actions(self):
         from PySide6.QtCore import QLocale
 
@@ -316,6 +374,7 @@ ApplicationWindow {
     def test_main_qml_loads_without_warnings(self):
         engine = QQmlApplicationEngine()
         config_controller = ConfigController()
+        engine.addImageProvider("imagepreprocessing", config_controller.imagePreprocessingEditor.provider)
         log_model = LogModel()
         temporary_directory = tempfile.TemporaryDirectory()
         evaluation_root = Path(temporary_directory.name)
@@ -370,6 +429,55 @@ ApplicationWindow {
         self.assertTrue(engine.rootObjects())
         self.assertEqual(warnings, [])
         window = engine.rootObjects()[0]
+        settings_button = window.findChild(QObject, "imagePreprocessingSettingsButton")
+        enable = window.findChild(QObject, "imagePreprocessingEnable")
+        self.assertIsNotNone(settings_button)
+        self.assertIsNotNone(enable)
+        config_controller.setImagePreprocessingEnabled(True)
+        self.app.processEvents()
+        self.assertTrue(enable.property("checked"))
+        QMetaObject.invokeMethod(settings_button, "clicked")
+        self.app.processEvents()
+        image_window = window.findChild(QObject, "imagePreprocessingWindow")
+        self.assertIsNotNone(image_window)
+        self.assertTrue(image_window.property("visible"))
+        self.assertEqual(config_controller.imagePreprocessingEditor.filters.rowCount(), 15)
+        def find_preview_item(item, name):
+            if item.objectName() == name:
+                return item
+            for child in item.childItems():
+                found = find_preview_item(child, name)
+                if found is not None:
+                    return found
+            return None
+        amount = find_preview_item(image_window.contentItem(), "imagePreprocessingAmount_clahe")
+        self.assertIsNotNone(amount)
+        amount.setProperty("value", 64)
+        QMetaObject.invokeMethod(amount, "moved")
+        toggle = find_preview_item(image_window.contentItem(), "imagePreprocessingParameters_clahe")
+        toggle.setProperty("checked", True)
+        self.app.processEvents()
+        parameter = find_preview_item(image_window.contentItem(), "imagePreprocessingParameter_clahe_clip_limit")
+        self.assertIsNotNone(parameter)
+        parameter.setProperty("value", 2.25)
+        QMetaObject.invokeMethod(parameter, "moved")
+        apply_button = image_window.findChild(QObject, "imagePreprocessingApply")
+        QMetaObject.invokeMethod(apply_button, "clicked")
+        self.app.processEvents()
+        self.assertFalse(image_window.property("visible"))
+        steps = config_controller.currentConfig["image_preprocessing_steps"]
+        self.assertEqual(steps[0]["amount"], 64)
+        self.assertEqual(steps[0]["parameters"]["clip_limit"], 2.25)
+        self.assertEqual(warnings, [])
+        QMetaObject.invokeMethod(image_window, "close")
+        config_controller.setImagePreprocessingEnabled(False)
+        map_selector = window.findChild(QObject, "postprocessingFilterSelector")
+        self.assertIsNotNone(map_selector)
+        for method in config_controller.availablePostprocessingFilters:
+            config_controller.setStringValue("postprocessing_filter", method)
+            self.app.processEvents()
+            self.assertEqual(map_selector.property("currentText"), method)
+        self.assertEqual(warnings, [])
         english_boxes = window.findChildren(QObject, "englishDialogButtonBox")
         self.assertEqual(len(english_boxes), 6)
         buttons = [item for item in window.findChildren(QObject)

@@ -12,6 +12,9 @@ from config.benchmark_presets import (
     build_preset_config,
     load_benchmark_preset,
 )
+from pipeline.image_processing.settings import (
+    PREPROCESSING_FILTERS, processing_config_fields, preprocessing_definition, preprocessing_snapshot,
+)
 from config.sys_config import (
     CONFIG_SNAPSHOT_FILENAME,
     DEFAULT_POSTPROCESSING_BY_MODEL,
@@ -60,7 +63,53 @@ class ConfigController(QObject):
         self._tabs = []
         self._current_index = -1
         self._message = ""
+        from gui.backend.image_preprocessing_controller import ImagePreprocessingController
+        self._image_preprocessing_editor = ImagePreprocessingController(self)
+        self._image_preprocessing_editor.applied.connect(self._apply_image_preprocessing)
         self.addTab()
+
+    @Property(QObject, constant=True)
+    def imagePreprocessingEditor(self):
+        return self._image_preprocessing_editor
+
+    @Property(bool, notify=currentConfigChanged)
+    def imagePreprocessingEnabled(self):
+        return preprocessing_snapshot(self.currentConfig)["enabled"]
+
+    @Slot(bool)
+    def setImagePreprocessingEnabled(self, enabled):
+        tab = self._current_tab()
+        if not tab or not tab["enabled"]:
+            return
+        steps = preprocessing_definition(tab["config"])
+        tab["config"]["image_preprocessing_steps"] = steps
+        tab["config"]["image_preprocessing_enabled"] = enabled
+        if enabled:
+            requested = tab["config"].get("mode", [])
+            modes = PIPELINE_MODE_ORDER if "all" in requested else requested
+            tab["config"]["mode"] = [mode for mode in PIPELINE_MODE_ORDER if mode == "preprocess" or mode in modes]
+        self._refresh_preset_modified(tab)
+        self._emit_tab_update()
+
+    @Slot(result=bool)
+    def editImagePreprocessing(self):
+        tab = self._current_tab()
+        if not tab or not tab["enabled"]:
+            return False
+        self._image_preprocessing_editor.open(tab["id"], tab["config"])
+        return True
+
+    @Slot(str, object)
+    def _apply_image_preprocessing(self, tab_id, steps):
+        tab = next((tab for tab in self._tabs if tab["id"] == tab_id), None)
+        if tab is None:
+            self._set_message("The edited configuration no longer exists.")
+            return
+        enabled = preprocessing_snapshot(tab["config"])["enabled"]
+        tab["config"]["image_preprocessing_steps"] = deepcopy(steps)
+        tab["config"]["image_preprocessing_enabled"] = enabled
+        self._refresh_preset_modified(tab)
+        self._emit_tab_update()
 
     def _current_tab(self):
         if 0 <= self._current_index < len(self._tabs):
@@ -118,6 +167,22 @@ class ConfigController(QObject):
     @Property("QVariantList", constant=True)
     def availablePostprocessors(self):
         return get_available_postprocessor_names()
+
+    @Property("QVariantList", constant=True)
+    def availablePreprocessingFilters(self):
+        return list(PREPROCESSING_FILTERS)
+
+    @Property("QVariantList", constant=True)
+    def availablePostprocessingFilters(self):
+        return list(PREPROCESSING_FILTERS)
+
+    @Property("QVariantList", notify=currentConfigChanged)
+    def currentPreprocessingFields(self):
+        return processing_config_fields(self.currentConfig, "preprocessing")
+
+    @Property("QVariantList", notify=currentConfigChanged)
+    def currentPostprocessingFields(self):
+        return processing_config_fields(self.currentConfig, "postprocessing")
 
     @Property("QVariantList", constant=True)
     def availableTilingStrategies(self):
@@ -374,6 +439,10 @@ class ConfigController(QObject):
     def setModeEnabled(self, mode, enabled):
         tab = self._current_tab()
         if not tab or not tab["enabled"] or mode not in PIPELINE_MODE_ORDER:
+            return
+        if mode == "preprocess" and not enabled and tab["config"].get("image_preprocessing_enabled") is True:
+            self._set_message("Image Preprocessing requires the preprocessing stage.")
+            self.currentConfigChanged.emit()
             return
         current_modes = tab["config"].get("mode", ["all"])
         modes = set(PIPELINE_MODE_ORDER if "all" in current_modes else current_modes)

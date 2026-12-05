@@ -15,6 +15,7 @@ from pipeline.preprocessing.main import (
     load_pipeline_dataset,
     run_preprocessing,
 )
+from pipeline.preprocessing.workspace import save_processing_snapshot
 from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 from pipeline.training.main import TrainingService
 from pipeline.training.trainer import load_checkpoint
@@ -171,6 +172,16 @@ class PipelineRunner:
             self.output_paths,
             save_json,
         )
+        save_processing_snapshot(self.config, self.output_paths)
+
+    def close(self):
+        self.preprocessing_service.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
 
     def preprocess(self, roles=("train", "eval", "test")):
         self.preprocessing_service.run(roles)
@@ -226,11 +237,19 @@ class PipelineRunner:
         )
 
     def run(self):
+        try:
+            return self._run()
+        finally:
+            self.close()
+
+    def _run(self):
         print_project_header()
         self.config["split_ratios"] = dict(GENERATED_SPLIT_RATIOS)
         self.config["split_seed"] = GENERATED_SPLIT_SEED
         self.config["mode"] = normalize_modes(self.config["mode"])
         modes = self.config["mode"]
+        if self.config.get("image_preprocessing_enabled") is True and "preprocess" not in modes:
+            modes.insert(0, "preprocess")
         eval_checkpoint_path = None
         if "eval" in modes and "train" not in modes:
             eval_checkpoint_path = resolve_eval_checkpoint_path()
@@ -256,6 +275,7 @@ class PipelineRunner:
                 return None
 
         if "train" in modes or "eval" in modes:
+            self.preprocessing_service.prepare_source()
             active_roles = tuple(role for role in ("train", "eval") if role in modes)
             self.save_manifest(active_roles)
 

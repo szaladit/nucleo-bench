@@ -161,6 +161,9 @@ def predict_tiled_image(model, image, device, model_or_config, tile_size, stride
 
 
 def predict_image(model, image, device, config, use_tiling):
+    from pipeline.image_processing.rgb import apply_image_processing
+
+    image = apply_image_processing(image, config)
     if use_tiling:
         return predict_tiled_image(
             model,

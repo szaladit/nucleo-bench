@@ -19,6 +19,7 @@ from config.sys_config import (
     SUMMARY_FILENAME,
 )
 from models.model_factory import apply_model_defaults, create_model
+from pipeline.image_processing.settings import preprocessing_settings, processing_settings, diagnostics_settings, uses_otsu
 from pipeline.export.metadata import save_json
 from pipeline.export.main import count_instances, save_prediction_outputs
 from pipeline.inference.image import predict_image_artifact
@@ -126,6 +127,9 @@ class PredictionUseCase:
 
         print("PREDICTION_STAGE|load|started")
         config = load_run_config(run_dir)
+        automatic_threshold = uses_otsu(config, resolve_postprocessing_name(config))
+        if automatic_threshold and threshold_override is not None:
+            raise ValueError("An Otsu run computes thresholds per image and cannot use a fixed threshold override.")
         threshold = resolve_threshold(run_dir, threshold_override)
         checkpoint_path = run_dir / CHECKPOINT_FILENAME
         if not checkpoint_path.exists():
@@ -140,6 +144,9 @@ class PredictionUseCase:
         print("PREDICTION_STAGE|load|completed")
         settings = {
             "model": config["model"],
+            "image_filter": preprocessing_settings(config),
+            "map_filter": processing_settings(config, "postprocessing"),
+            "threshold_method": "otsu" if automatic_threshold else "fixed",
             "threshold": threshold,
             "threshold_overridden": threshold_override is not None,
             "use_tiling": use_tiling,
@@ -156,7 +163,7 @@ class PredictionUseCase:
         print("Input images:", len(image_paths))
         print("Model:", config["model"])
         print("Device:", device)
-        print("Threshold:", threshold)
+        print("Threshold:", "Otsu per image" if automatic_threshold else threshold)
         print("Tiled inference:", use_tiling)
         print("Output directory:", os.path.normpath(output_dir))
         print()
@@ -177,11 +184,27 @@ class PredictionUseCase:
             )
             segmentation = postprocessor.process(decoded, threshold, config)
             stem = safe_stem(image_path, root=input_path if input_path.is_dir() else None)
+            diagnostics = {}
+            for stage in ("preprocessing", "postprocessing"):
+                analysis = diagnostics_settings(config, stage)
+                if index > analysis["limit"] or not (analysis["save_histogram"] or analysis["save_feature_points"]):
+                    continue
+                from pipeline.image_processing import rgb, scalar
+
+                processing = rgb if stage == "preprocessing" else scalar
+                source = image if stage == "preprocessing" else decoded.probability_map
+                diagnostics[stage] = processing.save_processing_diagnostics(
+                    processing.apply_image_processing(source, config), config,
+                    output_dir / "image_processing" / stage / stem,
+                )
             image_result = {
                 "source_image": os.path.normpath(str(image_path)),
                 "image_shape": list(image.shape),
                 "instance_count": count_instances(segmentation.instance_mask),
+                **segmentation.metadata,
             }
+            if diagnostics:
+                image_result["image_processing_diagnostics"] = diagnostics
             save_prediction_outputs(
                 output_dir,
                 stem,

@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-from pipeline.postprocessing.connected_components import remove_small_instances
+from pipeline.image_processing.scalar import remove_small_objects
 
 
 def distances_to_polygon(distances, point):
@@ -142,4 +142,4 @@ def stardist_to_instances(
     labels = np.zeros(probability_map.shape, dtype=np.uint16)
     for instance_id, (polygon, _, _, _) in enumerate(reversed(selected), start=1):
         cv2.fillPoly(labels, [np.rint(polygon).astype(np.int32)], instance_id)
-    return remove_small_instances(labels, min_area)
+    return remove_small_objects(labels, min_area)

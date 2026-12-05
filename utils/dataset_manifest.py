@@ -184,7 +184,9 @@ def build_source_metadata_summary(dataset):
 
 
 def build_preprocess_fingerprint(config, dataset_name, split, role, variants, source_metadata_summary):
-    return {
+    from pipeline.image_processing.settings import preprocessing_settings
+
+    fingerprint = {
         "dataset": dataset_name.lower(),
         "split": split,
         "role": role,
@@ -212,6 +214,12 @@ def build_preprocess_fingerprint(config, dataset_name, split, role, variants, so
         "selected_sample_count": source_metadata_summary["selected_sample_count"],
         "selected_sample_ids_hash": source_metadata_summary["selected_sample_ids_hash"],
     }
+    filters = preprocessing_settings(config)
+    # Keep unfiltered legacy caches valid; active filters and their parameters
+    # must change the fingerprint even when image IDs and geometry are equal.
+    if filters["method"] != "none":
+        fingerprint["image_filter"] = filters
+    return fingerprint
 
 
 def build_split_manifest(config, dataset_name, split, role, variants, output_dir, sample_count, source_dataset):
@@ -276,6 +284,8 @@ def get_split_manifest(preprocessed_root, dataset_name, split):
 
 
 def validate_preprocessed_split_policy(preprocessed_root, dataset_name, split, config):
+    from pipeline.image_processing.settings import preprocessing_settings
+
     split_manifest = get_split_manifest(preprocessed_root, dataset_name, split)
     if not split_manifest:
         raise FileNotFoundError(
@@ -295,6 +305,8 @@ def validate_preprocessed_split_policy(preprocessed_root, dataset_name, split, c
         for key, value in expected.items()
         if fingerprint.get(key) != value
     ]
+    if fingerprint.get("image_filter", {"method": "none"}) != preprocessing_settings(config):
+        mismatches.append("image_filter")
     if mismatches:
         raise FileNotFoundError(
             f"Preprocessed dataset '{dataset_name}' role '{split}' does not match the "

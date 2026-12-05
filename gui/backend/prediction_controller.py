@@ -15,6 +15,7 @@ from config.sys_config import (
 )
 from gui.backend.tool_process_controller import ROOT_DIR, ToolProcessController
 from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
+from pipeline.image_processing.settings import uses_otsu
 
 
 class PredictionController(ToolProcessController):
@@ -178,6 +179,10 @@ class PredictionController(ToolProcessController):
         postprocessing = "Unavailable"
         if config_ready:
             postprocessing = resolve_postprocessing_name(config)
+        automatic_threshold = uses_otsu(config, postprocessing)
+        if automatic_threshold:
+            threshold_text = "Per image"
+            threshold_source = "Otsu"
 
         self._source_path = str(run)
         self._source_details = {
@@ -185,6 +190,7 @@ class PredictionController(ToolProcessController):
             "model": config.get("model", summary.get("model", "Unavailable")),
             "threshold": threshold_text,
             "thresholdSource": threshold_source,
+            "automaticThreshold": automatic_threshold,
             "postprocessing": postprocessing,
             "tiling": tiling,
         }
@@ -303,6 +309,8 @@ class PredictionController(ToolProcessController):
                 raise ValueError(f"Invalid prediction input: {input_value}")
             threshold = None
             if str(threshold_text).strip():
+                if self._source_details.get("automaticThreshold"):
+                    raise ValueError("Otsu uses automatic thresholds per image; a fixed override is unavailable.")
                 threshold = float(threshold_text)
                 if not 0.0 <= threshold <= 1.0:
                     raise ValueError("Prediction threshold must be between 0 and 1.")

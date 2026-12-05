@@ -5,6 +5,8 @@ from pathlib import Path
 from PySide6.QtCore import Property, QUrl, QObject, Signal, Slot
 
 from config.sys_config import CONFIG_SNAPSHOT_FILENAME, RUNS_ROOT, SUMMARY_FILENAME
+from pipeline.image_processing.settings import uses_otsu
+from pipeline.postprocessing.postprocessor import resolve_postprocessing_name
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -139,7 +141,9 @@ class RunEvaluationController(QObject):
             "Epochs": str(config.get("epochs", "—")),
             "Batches per epoch": str(config.get("train_steps_per_epoch") or "Full dataset"),
             "Training seed": str(config.get("training_seed", "Not recorded")),
-            "Prediction threshold": self._format_number(
+            "Image filter": config.get("preprocessing_filter", "none"),
+            "Prediction map filter": config.get("postprocessing_filter", "none"),
+            "Prediction threshold": "Otsu per image" if uses_otsu(config, resolve_postprocessing_name(config)) else self._format_number(
                 summary.get("eval_prediction_threshold", summary.get("prediction_threshold"))
             ),
             "Mean training loss": self._format_number(summary.get("loss_mean")),

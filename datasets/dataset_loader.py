@@ -74,6 +74,11 @@ def _combine_native_datasets(native_datasets):
     ])
 
 
+def load_native_datasets(name, root):
+    """Open original dataset partitions without assigning train/eval/test roles."""
+    return _native_datasets(name.lower(), root)
+
+
 def _load_generated_dataset(name, root, role, ratios, seed):
     full_dataset = _combine_native_datasets(_native_datasets(name, root))
     return split_dataset(

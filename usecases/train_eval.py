@@ -18,12 +18,14 @@ from utils.project_header import print_project_header
 class TrainEvaluationUseCase(PipelineRunner):
     """Application boundary for preprocessing, training, and validation evaluation."""
 
-    def run(self):
+    def _run(self):
         print_project_header()
         self.config["split_ratios"] = dict(GENERATED_SPLIT_RATIOS)
         self.config["split_seed"] = GENERATED_SPLIT_SEED
         self.config["mode"] = normalize_modes(self.config["mode"])
         modes = self.config["mode"]
+        if self.config.get("image_preprocessing_enabled") is True and "preprocess" not in modes:
+            modes.insert(0, "preprocess")
         checkpoint_path = None
         if "eval" in modes and "train" not in modes:
             checkpoint_path = resolve_eval_checkpoint_path()
@@ -49,6 +51,7 @@ class TrainEvaluationUseCase(PipelineRunner):
                 return None
 
         if "train" in modes or "eval" in modes:
+            self.preprocessing_service.prepare_source()
             self.save_manifest(tuple(role for role in ("train", "eval") if role in modes))
 
         model = self.create_model()

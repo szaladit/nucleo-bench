@@ -48,7 +48,7 @@ ConfigRow {
 
     Component {
         id: booleanEditor
-        Switch {
+        FormSwitch {
             checked: Boolean(root.config[root.field.key] ?? root.field.default)
             onClicked: configController.setBoolValue(root.field.key, checked)
         }

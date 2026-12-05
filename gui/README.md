@@ -21,6 +21,14 @@ python -m gui.main
 
 ## Jelenlegi funkciok
 
+A Train & Eval oldalon a **Load benchmark preset** mellett a **Save as preset**
+az aktualis konfiguracios ful teljes beallitasat menti JSON fajlba. A mentes es
+a **Load preset** tallozoja a `config/saved_presets` mappabol indul. A betoltes
+uj konfiguracios fuleket nyit, a meglevo fulek tartalmat megorzi.
+A konfiguracios muveletek az Enabled kapcsolo mellett, 36x36-as keretes
+ikonokkal jelennek meg. A teljes felirat ramutataskor es billentyuzetes
+fokusznal is lathato.
+
 - modern dark munkafelület es oldalsavos navigacio;
 - bongeszoszeru fuleken legfeljebb ot, teljes konfiguracio szerkesztese;
 - konfiguracionkenti enable/disable allapot;

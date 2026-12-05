@@ -344,6 +344,61 @@ ApplicationWindow {
         self.assertEqual(controller.currentPresetStatus, "Modified")
         self.assertIn("_benchmark_preset", controller.currentConfig)
 
+    def test_saved_presets_roundtrip_the_complete_train_eval_configuration(self):
+        controller = ConfigController()
+        controller.setCurrentName("Custom training")
+        controller.setStringValue("model", "unet")
+        controller.setIntValue("epochs", 13)
+        controller.setIntValue("training_seed", 123)
+        controller.setStringValue("train_dataset", "consep")
+        controller.setImagePreprocessingEnabled(True)
+        controller.editImagePreprocessing()
+        editor = controller.imagePreprocessingEditor
+        editor.setAmount("median", 47)
+        editor.setParameter("median", "kernel_size", 5)
+        editor.apply()
+        editor.discard()
+        expected = controller.currentConfig
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "gui.backend.config_controller.SAVED_PRESET_ROOT", Path(directory),
+        ):
+            self.assertTrue(controller.prepareSavedPresetFolder())
+            self.assertEqual(Path(QUrl(controller.savedPresetFolderUrl).toLocalFile()), Path(directory))
+            self.assertEqual(Path(QUrl(controller.presetSaveFileUrl).toLocalFile()).name, "Custom_training.json")
+            path = Path(directory) / "Custom preset"
+            self.assertTrue(controller.saveCurrentPreset(QUrl.fromLocalFile(str(path)).toString()))
+            saved_path = path.with_suffix(".json")
+            self.assertEqual(json.loads(saved_path.read_text(encoding="utf-8")), expected)
+            self.assertEqual(controller.count, 1)
+            self.assertTrue(controller.loadSavedPresetFiles([QUrl.fromLocalFile(str(saved_path))]))
+            self.assertEqual(controller.count, 2)
+            self.assertEqual(controller.currentName, "Custom preset")
+            self.assertEqual(controller.currentConfig, expected)
+            controller.setIntValue("epochs", 99)
+            controller.selectTab(0)
+            self.assertEqual(controller.currentConfig["epochs"], 13)
+
+    def test_saved_preset_loading_is_atomic_and_respects_the_tab_limit(self):
+        controller = ConfigController()
+        with tempfile.TemporaryDirectory() as directory:
+            valid = Path(directory) / "valid.json"
+            invalid = Path(directory) / "invalid.json"
+            self.assertTrue(controller.saveCurrentPreset(str(valid)))
+            invalid.write_text('{"model": "does_not_exist"}', encoding="utf-8")
+            before = controller.currentConfig
+            self.assertFalse(controller.loadSavedPresetFiles([str(valid), str(invalid)]))
+            self.assertEqual(controller.count, 1)
+            self.assertEqual(controller.currentConfig, before)
+            self.assertIn("Could not load saved presets", controller.message)
+            self.assertFalse(controller.saveCurrentPreset(str(Path(directory) / "wrong.txt")))
+            self.assertFalse((Path(directory) / "wrong.txt").exists())
+            for _ in range(MAX_EXPERIMENT_QUEUE_SIZE - 1):
+                controller.addTab()
+            self.assertFalse(controller.loadSavedPresetFiles([str(valid)]))
+            self.assertEqual(controller.count, MAX_EXPERIMENT_QUEUE_SIZE)
+            controller.clearTabs()
+            self.assertFalse(controller.saveCurrentPreset(str(valid)))
+
     def test_config_tabs_can_be_reordered(self):
         controller = ConfigController()
         controller.setCurrentName("First")
@@ -429,6 +484,30 @@ ApplicationWindow {
         self.assertTrue(engine.rootObjects())
         self.assertEqual(warnings, [])
         window = engine.rootObjects()[0]
+        benchmark_button = window.findChild(QObject, "trainEvalLoadBenchmarkPresetButton")
+        save_button = window.findChild(QObject, "trainEvalSavePresetButton")
+        load_button = window.findChild(QObject, "trainEvalLoadPresetButton")
+        self.assertEqual(save_button.property("text"), "Save as preset")
+        self.assertEqual(load_button.property("text"), "Load preset")
+        self.assertEqual(save_button.parentItem(), benchmark_button.parentItem())
+        self.assertEqual(load_button.parentItem(), benchmark_button.parentItem())
+        self.assertLess(benchmark_button.x(), save_button.x())
+        self.assertLess(save_button.x(), load_button.x())
+        enabled_switch = window.findChild(QObject, "trainEvalConfigEnabledSwitch")
+        self.assertEqual(enabled_switch.parentItem(), benchmark_button.parentItem())
+        self.assertLessEqual(enabled_switch.x() + enabled_switch.width(), benchmark_button.x())
+        for action in (benchmark_button, save_button, load_button,
+                       window.findChild(QObject, "trainEvalDefaultConfigButton"),
+                       window.findChild(QObject, "trainEvalCloseAllConfigsButton")):
+            self.assertEqual(action.width(), 36)
+            self.assertEqual(action.height(), 36)
+        for name in ("trainEvalSavePresetDialog", "trainEvalLoadPresetDialog"):
+            chooser = window.findChild(QObject, name)
+            self.assertIsNotNone(chooser)
+            self.assertEqual(chooser.property("acceptLabel"), "")
+            self.assertEqual(chooser.property("rejectLabel"), "")
+            self.assertEqual(chooser.property("currentFolder").toString(), config_controller.savedPresetFolderUrl)
+        self.assertIsNone(window.findChild(QObject, "imagePreprocessingSavePreset"))
         settings_button = window.findChild(QObject, "imagePreprocessingSettingsButton")
         enable = window.findChild(QObject, "imagePreprocessingEnable")
         self.assertIsNotNone(settings_button)

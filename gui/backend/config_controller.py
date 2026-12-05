@@ -27,17 +27,19 @@ from pipeline.postprocessing.postprocessor import (
     get_available_postprocessor_names,
     resolve_postprocessing_name,
 )
-from pipeline.tiling import get_available_tiling_strategy_names
+from pipeline.tiling import get_available_tiling_strategy_names, validate_tiling_config
 from models.model_factory import (
     apply_model_defaults,
     get_available_model_names,
     get_model_config_schema,
     get_model_definition,
+    validate_model_config,
 )
 from tools.run_queue import save_run_config
 
 
 PIPELINE_MODE_ORDER = ("preprocess", "train", "eval")
+SAVED_PRESET_ROOT = Path(__file__).resolve().parents[2] / "config" / "saved_presets"
 
 
 def _load_user_config():
@@ -196,6 +198,15 @@ class ConfigController(QObject):
     def benchmarkPresetFolder(self):
         project_root = Path(__file__).resolve().parents[2]
         return BUILTIN_PRESET_ROOT.relative_to(project_root).as_posix()
+
+    @Property(str, constant=True)
+    def savedPresetFolderUrl(self):
+        return QUrl.fromLocalFile(str(SAVED_PRESET_ROOT)).toString()
+
+    @Property(str, notify=currentConfigChanged)
+    def presetSaveFileUrl(self):
+        path = SAVED_PRESET_ROOT / f"{_safe_filename(self.currentName)}.json"
+        return QUrl.fromLocalFile(str(path)).toString()
 
     @Property(str, constant=True)
     def queueConfigFolder(self):
@@ -469,7 +480,7 @@ class ConfigController(QObject):
         tab["preset_baseline"] = None
         self.tabsChanged.emit()
         self.currentConfigChanged.emit()
-        self._set_message("Selected tab was reset from usr_config.py.")
+        self._set_message("Default configuration applied to the selected tab.")
 
     @staticmethod
     def _local_path(value):
@@ -516,6 +527,76 @@ class ConfigController(QObject):
         except (OSError, ValueError, TypeError, json.JSONDecodeError) as error:
             self._set_message(f"Could not load benchmark presets: {error}")
             return False
+        return True
+
+    @Slot(result=bool)
+    def prepareSavedPresetFolder(self):
+        try:
+            SAVED_PRESET_ROOT.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            self._set_message(f"Could not open preset folder: {error}")
+            return False
+        return True
+
+    @Slot(str, result=bool)
+    def saveCurrentPreset(self, file_path):
+        tab = self._current_tab()
+        if tab is None:
+            self._set_message("Select a Train & Eval configuration to save.")
+            return False
+        try:
+            if not file_path.strip():
+                raise ValueError("Select a preset filename.")
+            path = self._local_path(file_path)
+            if not path.suffix:
+                path = path.with_suffix(".json")
+            if path.suffix.lower() != ".json":
+                raise ValueError("Presets must use the .json extension.")
+            save_run_config(path, deepcopy(tab["config"]))
+        except (OSError, ValueError, TypeError) as error:
+            self._set_message(f"Could not save preset: {error}")
+            return False
+        self._set_message(f"Preset saved: {path.name}")
+        return True
+
+    @Slot("QVariantList", result=bool)
+    def loadSavedPresetFiles(self, file_paths):
+        file_paths = list(file_paths or [])
+        if not file_paths:
+            self._set_message("Select at least one saved preset.")
+            return False
+        if len(self._tabs) + len(file_paths) > MAX_EXPERIMENT_QUEUE_SIZE:
+            self._set_message(f"Only {MAX_EXPERIMENT_QUEUE_SIZE - len(self._tabs)} Train & Eval tab slot(s) are available.")
+            return False
+        imported = []
+        try:
+            base_config = _load_user_config()
+            for value in file_paths:
+                path = self._local_path(value)
+                if path.suffix.lower() != ".json":
+                    raise ValueError("Presets must use the .json extension.")
+                saved = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(saved, dict) or "model" not in saved:
+                    raise ValueError("A saved preset must contain a Train & Eval configuration.")
+                config = deepcopy(base_config)
+                config.update(saved)
+                apply_model_defaults(config, source_config=saved)
+                config["postprocessing"] = resolve_postprocessing_name(saved)
+                validate_model_config(config)
+                validate_tiling_config(config)
+                imported.append({
+                    "id": uuid4().hex[:10], "name": path.stem, "enabled": True,
+                    "config": config, "preset_baseline": None,
+                })
+        except (OSError, ValueError, TypeError) as error:
+            self._set_message(f"Could not load saved presets: {error}")
+            return False
+        self._tabs.extend(imported)
+        self._current_index = len(self._tabs) - 1
+        self.tabsChanged.emit()
+        self.currentIndexChanged.emit()
+        self.currentConfigChanged.emit()
+        self._set_message("")
         return True
 
     @Slot("QVariantList", bool, result=bool)

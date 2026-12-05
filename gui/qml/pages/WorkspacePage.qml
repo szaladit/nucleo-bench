@@ -34,20 +34,42 @@ Item {
         onAccepted: configController.loadPresetFiles(selectedFiles)
     }
 
+    FileDialog {
+        id: savePresetDialog
+        objectName: "trainEvalSavePresetDialog"
+        title: "Save Train & Eval preset"
+        currentFolder: configController.savedPresetFolderUrl
+        selectedFile: configController.presetSaveFileUrl
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "json"
+        nameFilters: ["Train & Eval presets (*.json)"]
+        onAccepted: configController.saveCurrentPreset(selectedFile.toString())
+    }
+
+    FileDialog {
+        id: loadPresetDialog
+        objectName: "trainEvalLoadPresetDialog"
+        title: "Load Train & Eval presets"
+        currentFolder: configController.savedPresetFolderUrl
+        fileMode: FileDialog.OpenFiles
+        nameFilters: ["Train & Eval presets (*.json)"]
+        onAccepted: configController.loadSavedPresetFiles(selectedFiles)
+    }
+
     Dialog {
         id: clearConfigsDialog
         parent: Overlay.overlay
         anchors.centerIn: parent
         width: 460
         modal: true
-        title: "Delete all configurations?"
+        title: "Close all configurations?"
         standardButtons: Dialog.Yes | Dialog.No
         footer: EnglishDialogButtonBox { }
         closePolicy: Popup.CloseOnEscape
         contentItem: Text {
             width: parent.width
-            text: "Are you sure you want to remove all " + configController.count
-                + " configurations from Train & Eval? Unsaved configuration changes will be lost."
+            text: "Close all " + configController.count
+                + " configuration tabs? Unsaved changes will be lost."
             color: Theme.textPrimary
             font.pixelSize: 12
             wrapMode: Text.WordWrap
@@ -55,7 +77,7 @@ Item {
         background: Rectangle {
             radius: Theme.radiusLarge
             color: Theme.surfaceRaised
-            border.color: Theme.red
+            border.color: Theme.amber
         }
         onAccepted: configController.clearTabs()
     }
@@ -190,39 +212,61 @@ Item {
                 }
 
                 RowLayout {
+                    objectName: "trainEvalConfigToolbar"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 62
                     Layout.leftMargin: 16
                     Layout.rightMargin: 16
-                    spacing: 12
+                    spacing: 8
                     FormTextField {
                         Layout.preferredWidth: 230
                         text: configController.currentName
                         enabled: configController.currentIndex >= 0 && !queueController.running
                         onEditingFinished: configController.setCurrentName(text)
                     }
-                    Switch {
+                    FormSwitch {
+                        objectName: "trainEvalConfigEnabledSwitch"
                         text: checked ? "Enabled" : "Disabled"
                         checked: configController.currentEnabled
                         enabled: configController.currentIndex >= 0 && !queueController.running
                         onClicked: configController.setCurrentEnabled(checked)
                     }
-                    Item { Layout.fillWidth: true }
-                    Button {
+                    ActionIconButton {
+                        objectName: "trainEvalLoadBenchmarkPresetButton"
                         text: "Load benchmark preset"
+                        icon.source: "../../assets/icons/actions/benchmark.svg"
                         enabled: !queueController.running
                         onClicked: presetFileDialog.open()
                     }
-                    Button {
-                        text: "Delete all configs"
-                        enabled: configController.count > 0 && !queueController.running
-                        onClicked: clearConfigsDialog.open()
+                    ActionIconButton {
+                        objectName: "trainEvalSavePresetButton"
+                        text: "Save as preset"
+                        icon.source: "../../assets/icons/actions/save-preset.svg"
+                        enabled: configController.currentIndex >= 0 && !queueController.running
+                        onClicked: { if (configController.prepareSavedPresetFolder()) savePresetDialog.open() }
                     }
-                    Button {
-                        text: "Reset user config"
+                    ActionIconButton {
+                        objectName: "trainEvalLoadPresetButton"
+                        text: "Load preset"
+                        icon.source: "../../assets/icons/actions/load-preset.svg"
+                        enabled: !queueController.running
+                        onClicked: { if (configController.prepareSavedPresetFolder()) loadPresetDialog.open() }
+                    }
+                    ActionIconButton {
+                        objectName: "trainEvalDefaultConfigButton"
+                        text: "Set default config"
+                        icon.source: "../../assets/icons/actions/default-config.svg"
                         enabled: configController.currentEnabled && !queueController.running
                         onClicked: configController.resetCurrentFromUserConfig()
                     }
+                    ActionIconButton {
+                        objectName: "trainEvalCloseAllConfigsButton"
+                        text: "Close all configs"
+                        icon.source: "../../assets/icons/actions/close-configs.svg"
+                        enabled: configController.count > 0 && !queueController.running
+                        onClicked: clearConfigsDialog.open()
+                    }
+                    Item { Layout.fillWidth: true }
                 }
 
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.border }
@@ -249,7 +293,7 @@ Item {
                             ConfigRow {
                                 label: "Enable"
                                 alignEditorLeft: true
-                                Switch {
+                                FormSwitch {
                                     objectName: "imagePreprocessingEnable"
                                     checked: configController.imagePreprocessingEnabled
                                     onClicked: configController.setImagePreprocessingEnabled(checked)
@@ -292,7 +336,7 @@ Item {
                             ConfigSubsection { title: "Tiling" }
                             ConfigRow {
                                 label: "Use tiling"
-                                Switch { checked: Boolean(page.cfg.use_tiling); onClicked: configController.setBoolValue("use_tiling", checked) }
+                                FormSwitch { checked: Boolean(page.cfg.use_tiling); onClicked: configController.setBoolValue("use_tiling", checked) }
                             }
                             ConfigRow {
                                 label: "Tiling strategy"
@@ -332,7 +376,7 @@ Item {
                             ConfigSubsection { title: "Augmentation" }
                             ConfigRow {
                                 label: "Offline augmentation"
-                                Switch { checked: Boolean(page.cfg.use_augmentation); onClicked: configController.setBoolValue("use_augmentation", checked) }
+                                FormSwitch { checked: Boolean(page.cfg.use_augmentation); onClicked: configController.setBoolValue("use_augmentation", checked) }
                             }
                             ConfigRow {
                                 label: "Variants"
@@ -526,7 +570,7 @@ Item {
                                 label: "Fill enclosed holes"
                                 description: "Applied after opening and closing"
                                 alignEditorLeft: true
-                                Switch {
+                                FormSwitch {
                                     checked: Boolean(page.cfg.fill_holes)
                                     onClicked: configController.setBoolValue("fill_holes", checked)
                                 }
@@ -571,7 +615,7 @@ Item {
                                     wrapMode: Text.WordWrap
                                 }
                             }
-                            ConfigRow { label: "Save visualizations"; Switch { checked: Boolean(page.cfg.save_eval_visuals); onClicked: configController.setBoolValue("save_eval_visuals", checked) } }
+                            ConfigRow { label: "Save visualizations"; FormSwitch { checked: Boolean(page.cfg.save_eval_visuals); onClicked: configController.setBoolValue("save_eval_visuals", checked) } }
                             ConfigRow { label: "Visualization limit"; FormSpinBox { Layout.fillWidth: true; from: 0; to: 1000; value: Number(page.cfg.eval_visuals_limit || 0); onValueModified: configController.setIntValue("eval_visuals_limit", value) } }
                         }
 

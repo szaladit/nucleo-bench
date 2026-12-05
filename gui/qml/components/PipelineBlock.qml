@@ -42,7 +42,7 @@ Rectangle {
             state: root.executionState
             activeColor: root.accentColor
         }
-        Switch {
+        FormSwitch {
             visible: root.toggleable
             checked: root.stageEnabled
             enabled: configController.currentEnabled && !queueController.running

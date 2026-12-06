@@ -29,6 +29,12 @@ A konfiguracios muveletek az Enabled kapcsolo mellett, 36x36-as keretes
 ikonokkal jelennek meg. A teljes felirat ramutataskor es billentyuzetes
 fokusznal is lathato.
 
+A run comparison riportok egyszeru Markdown szakaszokbol es tablazatokbol
+allnak. A GUI kulon formazza a cimeket, a tablazatfejleceket, a valtakozo
+sorhattereket es a jobb/rosszabb eredmenyek szineit. A korabbi, beagyazott
+HTML-tablazatos riportok is megnyithatok; a megjelenito egymas ala rendezi
+a szakaszokat, az eredeti riportfajl modosítása nelkul.
+
 - modern dark munkafelület es oldalsavos navigacio;
 - bongeszoszeru fuleken legfeljebb ot, teljes konfiguracio szerkesztese;
 - konfiguracionkenti enable/disable allapot;

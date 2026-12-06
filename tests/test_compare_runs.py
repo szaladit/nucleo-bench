@@ -55,25 +55,21 @@ class CompareRunsTests(unittest.TestCase):
                 SimpleNamespace(top_samples=1, max_config_diffs=10),
             )
 
-        self.assertIn(">Evaluation CSV statistics</h2>", report)
-        self.assertIn(">Eval resource statistics</h2>", report)
+        self.assertIn("## Evaluation CSV statistics", report)
+        self.assertIn("## Eval resource statistics", report)
         self.assertIn("| eval dice mean | 0.5 | 0.6 | +0.1 | +20.00% | better |", report)
         self.assertIn("- Baseline eval samples: 1", report)
         self.assertNotIn("| eval dice count |", report)
         self.assertNotIn("## Test CSV statistics", report)
-        self.assertEqual(report.count('data-layout="two-column"'), 1)
-        self.assertIn(
-            "&#160;\n\n&#160;\n\n<table width=\"100%\" data-layout=\"two-column\"",
-            report,
-        )
-        self.assertTrue(report.rstrip().endswith("&#160;"))
+        self.assertNotIn("<table", report)
+        self.assertNotIn("&#160;", report)
         self.assertLess(
-            report.index(">Summary metrics</h2>"),
-            report.index(">Evaluation CSV statistics</h2>"),
+            report.index("## Summary metrics"),
+            report.index("## Evaluation CSV statistics"),
         )
         self.assertLess(
-            report.index(">Evaluation CSV statistics</h2>"),
-            report.index(">Paired evaluation samples</h2>"),
+            report.index("## Evaluation CSV statistics"),
+            report.index("## Paired evaluation samples"),
         )
         document = QTextDocument()
         document.setMarkdown(report)
@@ -91,7 +87,7 @@ class CompareRunsTests(unittest.TestCase):
                 SimpleNamespace(top_samples=1, max_config_diffs=10),
             )
 
-        summary_section = report.split(">Evaluation CSV statistics</h2>", 1)[0]
+        summary_section = report.split("## Evaluation CSV statistics", 1)[0]
         self.assertNotIn("| dice mean |", summary_section)
         self.assertEqual(summary_section.count("| eval dice mean |"), 1)
         self.assertIn(
@@ -118,15 +114,13 @@ class CompareRunsTests(unittest.TestCase):
         render_paired_metrics(lines, paired)
         report = "\n".join(lines)
 
-        quality_grid = report.split('data-group="quality"', 1)[1].split(
-            'data-group="detection"', 1
-        )[0]
-        detection_grid = report.split('data-group="detection"', 1)[1]
-        self.assertEqual(quality_grid.count('<td width="32%" valign="top">'), 12)
-        self.assertEqual(detection_grid.count('<td width="32%" valign="top">'), 6)
-        self.assertIn(">Segmentation metric sample details</h2>", report)
-        self.assertIn(">Detection count sample details</h2>", report)
-        self.assertIn('cellspacing="16"', quality_grid)
+        quality, detection = report.split("## Detection count sample details", 1)
+        self.assertEqual(quality.count("### "), 12)
+        self.assertEqual(detection.count("### "), 6)
+        for metric in paired:
+            self.assertIn(f"### {metric.upper()} - Largest improvements", report)
+            self.assertIn(f"### {metric.upper()} - Largest regressions", report)
+        self.assertNotIn("<table", report)
         self.assertNotIn("&nbsp;", report)
         self.assertNotIn("<br>", report)
 

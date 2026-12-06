@@ -1,11 +1,8 @@
-import html
 import os
 from pathlib import Path
-import re
 import sys
 
 from PySide6.QtCore import Property, QProcess, QObject, Signal, Slot
-from PySide6.QtGui import QTextCursor, QTextDocument
 
 from config.sys_config import COMPARISONS_ROOT, RUNS_ROOT
 
@@ -158,58 +155,8 @@ class CompareController(QObject):
 
     @staticmethod
     def _report_text_for_display(report_text):
-        spacer_lines = {"<br>", "<br/>", "<br />", "&nbsp;"}
-        lines = []
-        for line in report_text.splitlines():
-            if line.strip().lower() in spacer_lines:
-                continue
-            else:
-                lines.append(line)
-        result = "\n".join(lines)
-        result = result.replace(
-            'data-layout="two-column" cellspacing="12"',
-            'data-layout="two-column" cellspacing="0"',
-        ).replace(
-            'data-layout="two-column" cellspacing="16"',
-            'data-layout="two-column" cellspacing="0"',
-        )
-        for title in (
-            "Segmentation metric sample details",
-            "Detection count sample details",
-        ):
-            result = result.replace(f"### {title}", f"## {title}")
-            result = re.sub(
-                rf'<h3\b[^>]*>{re.escape(title)}</h3>',
-                f"<h2>{title}</h2>",
-                result,
-            )
-        result = re.sub(
-            r"(?m)^## (.+)$",
-            lambda match: f"<h2>{html.escape(match.group(1))}</h2>",
-            result,
-        )
-        result = re.sub(
-            r"<h2\b[^>]*>",
-            '<h2 style="margin-top:36px; margin-bottom:10px; '
-            'font-size:18px; font-weight:600;">',
-            result,
-        )
-        vertical_gap = "&#160;\n\n&#160;\n\n"
-        resource_table_marker = '<table width="100%" data-layout="two-column"'
-        resource_table_index = result.find(resource_table_marker)
-        if resource_table_index >= 0:
-            before_resource_table = result[:resource_table_index]
-            if not before_resource_table.endswith(vertical_gap):
-                result = (
-                    before_resource_table
-                    + vertical_gap
-                    + result[resource_table_index:]
-                )
-        if not result.rstrip().endswith("&#160;"):
-            result = result.rstrip() + "\n\n" + vertical_gap
-        if report_text.endswith("\n"):
-            result += "\n"
-        return result
+        from gui.backend.comparison_report import normalize_report
+        return normalize_report(report_text)
 
     @Slot(str, result=bool)
     def openReport(self, value):
@@ -287,30 +234,8 @@ class CompareController(QObject):
 
     @staticmethod
     def _markdown_to_html(markdown_text):
-        document = QTextDocument()
-        document.setMarkdown(markdown_text)
-        block = document.begin()
-        while block.isValid():
-            block_format = block.blockFormat()
-            heading_level = block_format.headingLevel()
-            if heading_level:
-                cursor = QTextCursor(block)
-                top_margin = {
-                    2: 36,
-                    3: 28,
-                    4: 16,
-                }.get(heading_level, 12)
-                block_format.setTopMargin(top_margin)
-                block_format.setBottomMargin(10 if heading_level <= 2 else 8)
-                cursor.setBlockFormat(block_format)
-            block = block.next()
-        rendered_html = document.toHtml()
-        return re.sub(
-            r'(<(?:h2|p) style=" )margin-top:0px;'
-            r'([^\"]*"[^>]*><span style=" font-size:x-large; font-weight:600;">)',
-            r'\g<1>margin-top:36px;\g<2>',
-            rendered_html,
-        )
+        from gui.backend.comparison_report import render_report_html
+        return render_report_html(markdown_text)
 
     def _on_error(self, process_error):
         if self._process.state() == QProcess.NotRunning:

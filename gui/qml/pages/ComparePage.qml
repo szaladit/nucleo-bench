@@ -249,10 +249,14 @@ Item {
                     elide: Text.ElideMiddle
                 }
                 ScrollView {
+                    id: reportScroll
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
+                    contentWidth: availableWidth
                     TextArea {
+                        objectName: "comparisonReportBody"
+                        width: reportScroll.availableWidth
                         text: compareController.reportHtml
                         textFormat: Text.RichText
                         persistentSelection: true
@@ -262,7 +266,8 @@ Item {
                         color: Theme.textPrimary
                         selectionColor: Theme.accent
                         selectedTextColor: "white"
-                        font.pixelSize: 12
+                        font.pixelSize: 13
+                        padding: 12
                         background: Rectangle { color: "transparent" }
                     }
                 }

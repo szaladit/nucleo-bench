@@ -42,6 +42,36 @@ class PowerCfgResult:
 
 
 class GuiTests(unittest.TestCase):
+    def test_legacy_comparison_layout_preserves_both_resource_tables(self):
+        from gui.backend.comparison_report import normalize_report
+        source = ('<table data-layout="two-column"><tr><td>'
+                  '<h2>Training</h2><table><tr><th>Metric</th><th>Value</th></tr>'
+                  '<tr><td>CPU</td><td>12.5</td></tr></table></td><td></td><td>'
+                  '<h2>Evaluation</h2><table><tr><th>Metric</th><th>Value</th></tr>'
+                  '<tr><td>GPU</td><td>99</td></tr></table></td></tr></table>')
+        result = normalize_report(source)
+        self.assertIn('## Training', result)
+        self.assertIn('## Evaluation', result)
+        self.assertIn('| CPU | 12.5 |', result)
+        self.assertIn('| GPU | 99 |', result)
+        self.assertEqual(result.count('| Metric | Value |'), 2)
+        self.assertNotIn('<table', result)
+
+    def test_comparison_heading_after_list_is_a_separate_block(self):
+        source = ('# Run comparison\n\n- Baseline: `C:\\runs\\baseline`\n'
+                  '- Candidate: `C:\\runs\\candidate`\n\n'
+                  '<h2 style="margin-top:36px;">Run code legend</h2>\n\n'
+                  '| Run | ID |\n| --- | --- |\n| Baseline | example |\n')
+        document = QTextDocument()
+        document.setHtml(CompareController._markdown_to_html(source))
+        blocks = []
+        block = document.begin()
+        while block.isValid():
+            blocks.append(block.text())
+            block = block.next()
+        self.assertIn('Candidate: C:\\runs\\candidate', blocks)
+        self.assertIn('Run code legend', blocks)
+
     @classmethod
     def setUpClass(cls):
         QQuickStyle.setStyle("Basic")

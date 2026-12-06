@@ -75,6 +75,9 @@ tensorboard/
 # =========================
 # Local dataset files
 # =========================
+# User-created presets are local configuration, including all preset bundles.
+/config/saved_presets/
+
 datasets/raw_datasets/*
 !datasets/raw_datasets/.gitkeep
 datasets/processed/

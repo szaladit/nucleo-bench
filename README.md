@@ -63,6 +63,7 @@ Az eredeti run nem modosul. Az ujraertekeles csak az eval halmazon valaszt uj th
 
 ## Temporary working files
 
+- Keep `docs/ThesisFolder/leadas/` limited to the four submission files: `IYWOJD_Szaladi_Kozlovszky_BESZ.docx`, `IYWOJD_Szaladi_Kozlovszky_FELADATLAP.docx`, `IYWOJD_Szaladi_Kozlovszky_KONZ.pdf`, and `IYWOJD_Szaladi_Kozlovszky_PREZ.ppt`. Store presentation PPTX/PDF working copies, backups and previews under root `tmp/`, not in this submission folder.
 - Put all agent-created temporary files under the repository-root `tmp/` directory, grouped by task. This includes one-off scripts, document text extractions, PDF/Word/slide renders, contact sheets, intermediate documents, backups, logs, test reports and temporary test data.
 - Create `tmp/` when needed. It is ignored by Git; do not force-add its contents.
 - Keep `docs/` for maintained documentation and requested deliverables, `tools/` for maintained project tools, and `tests/` for maintained test source. Keep application outputs (runs, checkpoints, predictions, exports, comparisons and preprocessed datasets) in their configured `generated_files/` locations.

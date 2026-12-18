@@ -811,6 +811,52 @@ ApplicationWindow {
         self.assertIn("Preparing data", log_model.text)
         self.assertNotIn("Training batches", log_model.text)
 
+    def test_configuration_badges_follow_runs_and_preserve_pending_after_failure(self):
+        configs = ConfigController()
+        configs.addTab()
+        configs.addTab()
+        controller = QueueController(configs, LogModel())
+        ids = [tab["id"] for tab in configs.tabs]
+        with patch.object(configs, "enabled_config_paths", return_value=["unused.json"]), \
+                patch.object(controller._process, "start"):
+            self.assertTrue(controller.startQueue())
+        self.assertEqual(list(controller.configurationStates.values()), ["queued"] * 3)
+        controller._on_started()
+        self.assertEqual(controller.configurationStates[ids[0]], "running")
+        controller._consume_output("PIPELINE_STAGE|train|completed\n")
+        self.assertEqual(controller.configurationStates[ids[0]], "running")
+        controller._consume_output("End of run.\nPIPELINE_STAGE|preprocess|started\n")
+        self.assertEqual(list(controller.configurationStates.values()), ["completed", "running", "queued"])
+        controller._on_finished(1, None)
+        self.assertEqual(list(controller.configurationStates.values()), ["completed", "failed", "queued"])
+        # Editing a completed configuration must not leave a stale green badge.
+        configs.selectTab(0)
+        self.assertEqual(controller.configurationStates[ids[0]], "completed")
+        configs.setIntValue("epochs", configs.currentConfig["epochs"] + 1)
+        self.assertNotIn(ids[0], controller.configurationStates)
+        self.assertEqual(controller.configurationStates[ids[1]], "failed")
+
+    def test_configuration_badges_complete_stop_and_reset_for_next_queue(self):
+        configs = ConfigController()
+        controller = QueueController(configs, LogModel())
+        key = configs.tabs[0]["id"]
+        with patch.object(configs, "enabled_config_paths", return_value=["unused.json"]), \
+                patch.object(controller._process, "start"):
+            controller.startQueue()
+            controller._on_started()
+            controller._consume_output("End of run.\n")
+            controller._on_finished(0, None)
+            self.assertEqual(controller.configurationStates[key], "completed")
+            controller.startQueue()
+            self.assertEqual(controller.configurationStates[key], "queued")
+            controller._on_started()
+            controller._stop_requested = True
+            controller._on_finished(1, None)
+            self.assertEqual(controller.configurationStates[key], "stopped")
+            controller.startQueue()
+            controller._on_error("Failed to start")
+            self.assertEqual(controller.configurationStates[key], "failed")
+
     def test_training_progress_keeps_elapsed_time_visible_in_narrow_panel(self):
         controller = QueueController(ConfigController(), LogModel())
         controller._consume_output(

@@ -25,6 +25,7 @@ class QueueController(QObject):
     progressChanged = Signal()
     estimatedTimeChanged = Signal()
     stageStatesChanged = Signal()
+    configurationStatesChanged = Signal()
 
     def __init__(self, config_controller, log_model, parent=None):
         super().__init__(parent)
@@ -46,6 +47,10 @@ class QueueController(QObject):
         self._stage_run_index = 0
         self._queue_started_at = None
         self._run_plans = []
+        self._configuration_states = {}
+        self._configuration_keys = {}
+        config_controller.currentConfigChanged.connect(self._invalidate_changed_configurations)
+        config_controller.tabsChanged.connect(self._invalidate_changed_configurations)
         self._run_index = 0
         self._current_epoch = 1
         self._epoch_run_index = -1
@@ -74,6 +79,31 @@ class QueueController(QObject):
     @Property(bool, notify=runningChanged)
     def running(self):
         return self._running
+
+    @Property("QVariantMap", notify=configurationStatesChanged)
+    def configurationStates(self):
+        return dict(self._configuration_states)
+
+    def _invalidate_changed_configurations(self):
+        if self._running:
+            return
+        current = {plan["id"]: plan["configuration_key"]
+                   for plan in self._config_controller.enabled_run_plans()}
+        stale = [key for key in self._configuration_states
+                 if current.get(key) != self._configuration_keys.get(key)]
+        for key in stale:
+            self._configuration_states.pop(key, None)
+            self._configuration_keys.pop(key, None)
+        if stale:
+            self.configurationStatesChanged.emit()
+
+    def _set_current_configuration_state(self, state):
+        if self._run_index >= len(self._run_plans):
+            return
+        key = self._run_plans[self._run_index].get("id")
+        if key is not None and self._configuration_states.get(key) != state:
+            self._configuration_states[key] = state
+            self.configurationStatesChanged.emit()
 
     @Property(str, notify=statusChanged)
     def status(self):
@@ -314,6 +344,9 @@ class QueueController(QObject):
         self._output_decoder.reset()
         self._stop_requested = False
         self._run_plans = self._config_controller.enabled_run_plans()
+        self._configuration_states = {plan["id"]: "queued" for plan in self._run_plans}
+        self._configuration_keys = {plan["id"]: plan["configuration_key"] for plan in self._run_plans}
+        self.configurationStatesChanged.emit()
         self._run_index = 0
         self._reset_stage_states()
         self._current_epoch = 1
@@ -492,6 +525,7 @@ class QueueController(QObject):
                 self._reset_stage_states(self._run_index)
             self._sync_epoch_progress()
             if event == "started":
+                self._set_current_configuration_state("running")
                 self._row_timing[stage].start()
                 if stage == "train":
                     self._epoch_started = True
@@ -519,6 +553,7 @@ class QueueController(QObject):
             self._sync_epoch_progress(self._current_epoch - 1)
         elif stripped == "End of run.":
             if self._run_index < len(self._run_plans):
+                self._set_current_configuration_state("completed")
                 self._complete_current_run_stages()
                 completed = (
                     self._completed_stages_before_current_run()
@@ -572,6 +607,7 @@ class QueueController(QObject):
         )
 
     def _on_started(self):
+        self._set_current_configuration_state("running")
         self._set_status("Running")
 
     def _on_finished(self, exit_code, _exit_status):
@@ -581,6 +617,7 @@ class QueueController(QObject):
         self._eta_timer.stop()
         self._set_running(False)
         if self._stop_requested:
+            self._set_current_configuration_state("stopped")
             self._mark_active_stage_terminal("stopped")
             self._set_status("Stopped")
             self._set_progress("Stopped", "Execution was stopped by the user", 0.0)
@@ -597,6 +634,7 @@ class QueueController(QObject):
             )
             self._set_estimated_time("~ 0s")
         else:
+            self._set_current_configuration_state("failed")
             self._mark_active_stage_terminal("failed")
             self._set_status(f"Failed ({exit_code})")
             self._set_progress("Failed", f"Process exited with code {exit_code}", self._progress_value)
@@ -605,6 +643,7 @@ class QueueController(QObject):
     def _on_error(self, process_error):
         self._log_model.append(f"\nProcess error: {process_error}\n")
         if self._process.state() == QProcess.NotRunning:
+            self._set_current_configuration_state("stopped" if self._stop_requested else "failed")
             self._mark_active_stage_terminal("failed")
             self._eta_timer.stop()
             self._set_running(False)

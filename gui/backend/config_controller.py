@@ -686,6 +686,8 @@ class ConfigController(QObject):
                 else [mode for mode in PIPELINE_MODE_ORDER if mode in configured_modes]
             )
             plans.append({
+                "id": tab["id"],
+                "configuration_key": json.dumps(tab["config"], sort_keys=True),
                 "name": tab["name"],
                 "modes": modes,
                 "epochs": max(1, int(tab["config"].get("epochs", 1))),

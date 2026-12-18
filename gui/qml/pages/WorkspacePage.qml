@@ -239,18 +239,18 @@ Item {
                         onClicked: presetFileDialog.open()
                     }
                     ActionIconButton {
-                        objectName: "trainEvalSavePresetButton"
-                        text: "Save as preset"
-                        icon.source: "../../assets/icons/actions/save-preset.svg"
-                        enabled: configController.currentIndex >= 0 && !queueController.running
-                        onClicked: { if (configController.prepareSavedPresetFolder()) savePresetDialog.open() }
-                    }
-                    ActionIconButton {
                         objectName: "trainEvalLoadPresetButton"
                         text: "Load preset"
                         icon.source: "../../assets/icons/actions/load-preset.svg"
                         enabled: !queueController.running
                         onClicked: { if (configController.prepareSavedPresetFolder()) loadPresetDialog.open() }
+                    }
+                    ActionIconButton {
+                        objectName: "trainEvalSavePresetButton"
+                        text: "Save as preset"
+                        icon.source: "../../assets/icons/actions/save-preset.svg"
+                        enabled: configController.currentIndex >= 0 && !queueController.running
+                        onClicked: { if (configController.prepareSavedPresetFolder()) savePresetDialog.open() }
                     }
                     ActionIconButton {
                         objectName: "trainEvalDefaultConfigButton"
@@ -693,8 +693,26 @@ Item {
                                 model: configController.tabs
                                 delegate: StatusBadge {
                                     required property var modelData
+                                    readonly property string executionState: queueController.configurationStates[modelData.id] || "pending"
+                                    objectName: "trainEvalConfigurationBadge_" + modelData.id
                                     text: modelData.name
-                                    tone: modelData.enabled ? "success" : "neutral"
+                                    busy: executionState === "running"
+                                    tone: executionState === "completed" ? "success"
+                                        : executionState === "failed" ? "error"
+                                        : executionState === "running" ? "active"
+                                        : executionState === "stopped" ? "warning" : "neutral"
+                                    ToolTip.visible: badgeMouse.containsMouse
+                                    ToolTip.text: !modelData.enabled ? "Disabled"
+                                        : executionState === "completed" ? "Completed"
+                                        : executionState === "failed" ? "Failed"
+                                        : executionState === "running" ? "Running"
+                                        : executionState === "stopped" ? "Stopped" : "Waiting"
+                                    MouseArea {
+                                        id: badgeMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        acceptedButtons: Qt.NoButton
+                                    }
                                 }
                             }
                         }
